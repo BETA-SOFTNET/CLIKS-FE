@@ -341,7 +341,7 @@ export default function Landing() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', cursor: 'pointer' }} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
                         <img src={logoPng} alt="CLIKS" style={{ width: '34px', height: '34px', objectFit: 'contain' }} />
                         <span style={{ fontSize: '1.133rem', fontWeight: '900', color: '#1B6B3A', letterSpacing: '-0.02em' }}>
-                            CLIKS Books Sridharan Sriram
+                            CLIKS Books
                         </span>
                     </div>
 

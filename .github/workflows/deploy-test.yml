@@ -1,0 +1,22 @@
+name: Deploy CLIKS FE (Test) via Coolify
+
+on:
+  push:
+    branches:
+      - test
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cliks-fe-test
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Trigger Coolify deployment
+        run: |
+          curl --fail-with-body -sS \
+            -H "Authorization: Bearer ${{ secrets.COOLIFY_CLIKS_FE_TOKEN }}" \
+            "${{ secrets.COOLIFY_CLIKS_FE_URL }}"

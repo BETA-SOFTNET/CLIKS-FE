@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { DollarSign, IndianRupee, Trash2, Pencil, Briefcase, Plus, Search, Filter, X, ArrowUpDown, ChevronDown, SortAsc, SortDesc, TrendingUp, TrendingDown, PieChart, ShieldCheck, Bell, Home, Heart, ArrowUpRight } from 'lucide-react';
 import { useAuth } from '../../context';
-import { transactionsService, homeService, financePlusService, investmentsService, accountsService } from '../../services';
+import { transactionsService, homeService, financePlusService, investmentsService, accountsService, incomeService, expensesService } from '../../services';
+import { findMatchingBookRecord } from '../../lib/bookEntry';
 import { useQueryClient, useQuery, useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -18,6 +19,7 @@ import { plannedPaymentsService } from '../../services';
 import FinanceAnalytics from './components/FinanceAnalytics';
 import FinanceReports from './components/FinanceReports';
 import FinanceSettings from './components/FinanceSettings';
+import AccountingDescriptionCell, { AccountingDescriptionDialog } from './components/AccountingDescription';
 
 /* ─── Storage keys scoped per user ────────────────────────────── */
 const incomeKey = (uid) => `cliks_finance_income_v2_${uid}`;
@@ -188,19 +190,23 @@ const Accounting = () => {
 
     // ── Mutations ───────────────────────────────────────────────────────────
 
-    const goalCreateMutation = useMutation({ mutationFn: (data) => financePlusService.createGoal(data), onSuccess: () => queryClient.invalidateQueries(['finance-goals']) });
-    const goalUpdateMutation = useMutation({ mutationFn: ({ id, data }) => financePlusService.updateGoal(id, data), onSuccess: () => queryClient.invalidateQueries(['finance-goals']) });
-    const goalDeleteMutation = useMutation({ mutationFn: (id) => financePlusService.deleteGoal(id), onSuccess: () => queryClient.invalidateQueries(['finance-goals']) });
+    const goalCreateMutation = useMutation({ mutationFn: (data) => financePlusService.createGoal(data), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['finance-goals'] }) });
+    const goalUpdateMutation = useMutation({ mutationFn: ({ id, data }) => financePlusService.updateGoal(id, data), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['finance-goals'] }) });
+    const goalDeleteMutation = useMutation({ mutationFn: (id) => financePlusService.deleteGoal(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['finance-goals'] }) });
 
-    const salaryMutation = useMutation({ mutationFn: (data) => financePlusService.createSalaryRecord(data), onSuccess: () => { queryClient.invalidateQueries(['salary-records']); queryClient.invalidateQueries(['finance-dashboard-enhanced']); queryClient.invalidateQueries(['transactions']); } });
-    const propertyMutation = useMutation({ mutationFn: (data) => financePlusService.createProperty(data), onSuccess: () => queryClient.invalidateQueries(['property-records']) });
-    const rentMutation = useMutation({ mutationFn: ({ id, ...data }) => financePlusService.recordRent(id, data), onSuccess: () => { queryClient.invalidateQueries(['property-records']); queryClient.invalidateQueries(['finance-dashboard-enhanced']); queryClient.invalidateQueries(['transactions']); } });
-    const pensionMutation = useMutation({ mutationFn: (data) => financePlusService.recordPension(data), onSuccess: () => { queryClient.invalidateQueries(['pension-records']); queryClient.invalidateQueries(['finance-dashboard-enhanced']); queryClient.invalidateQueries(['transactions']); } });
+    const salaryMutation = useMutation({ mutationFn: (data) => financePlusService.createSalaryRecord(data), onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['salary-records'] }); queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] }); queryClient.invalidateQueries({ queryKey: ['transactions'] }); } });
+    const propertyMutation = useMutation({ mutationFn: (data) => financePlusService.createProperty(data), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['property-records'] }) });
+    const rentMutation = useMutation({ mutationFn: ({ id, ...data }) => financePlusService.recordRent(id, data), onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['property-records'] }); queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] }); queryClient.invalidateQueries({ queryKey: ['transactions'] }); } });
+    const pensionMutation = useMutation({ mutationFn: (data) => financePlusService.recordPension(data), onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['pension-records'] }); queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] }); queryClient.invalidateQueries({ queryKey: ['transactions'] }); } });
 
-    const investmentCreateMutation = useMutation({ mutationFn: (data) => investmentsService.createInvestment(data), onSuccess: () => queryClient.invalidateQueries(['finance-dashboard-enhanced']) });
-    const investmentDeleteMutation = useMutation({ mutationFn: (id) => investmentsService.deleteInvestment(id), onSuccess: () => queryClient.invalidateQueries(['finance-dashboard-enhanced']) });
+    const refreshInvestments = () => {
+        queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
+        queryClient.invalidateQueries({ queryKey: ['investments'] });
+    };
+    const investmentCreateMutation = useMutation({ mutationFn: (data) => investmentsService.createInvestment(data), onSuccess: refreshInvestments });
+    const investmentDeleteMutation = useMutation({ mutationFn: (id) => investmentsService.deleteInvestment(id), onSuccess: refreshInvestments });
 
-    const accountUpdateMutation = useMutation({ mutationFn: ({ id, data }) => accountsService.updateAccount(id, data), onSuccess: () => { queryClient.invalidateQueries(['finance-dashboard-enhanced']); queryClient.invalidateQueries(['transactions']); } });
+    const accountUpdateMutation = useMutation({ mutationFn: ({ id, data }) => accountsService.updateAccount(id, data), onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] }); queryClient.invalidateQueries({ queryKey: ['transactions'] }); } });
 
     const budgetKey = (uid) => `cliks_finance_budget_${uid}`;
     const [budget, setBudget] = useState(() => {
@@ -217,7 +223,7 @@ const Accounting = () => {
     const budgetMutation = useMutation({
         mutationFn: (val) => financePlusService.updateSettings({ global_budget: val }),
         onSuccess: () => {
-            queryClient.invalidateQueries(['finance-dashboard-enhanced']);
+            queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
         },
         onError: (err) => {
             console.warn('Backend updateSettings failed, budget persisted locally:', err);
@@ -310,17 +316,17 @@ const Accounting = () => {
     // Wallet adjustment helpers (Local Rollbacks / Optimistic UI can be added here if needed)
     const adjustWalletBalance = (walletId, amount, isIncome) => {
         // Now handled by backend automation
-        queryClient.invalidateQueries(['finance-dashboard-enhanced']);
+        queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
     };
 
     const handleUpdateWalletOnEdit = (oldWalletId, oldAmount, newWalletId, newAmount, isIncome) => {
         // Now handled by backend automation
-        queryClient.invalidateQueries(['finance-dashboard-enhanced']);
+        queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
     };
 
     const handleUpdateWalletOnDelete = (walletId, amount, isIncome) => {
         // Now handled by backend automation
-        queryClient.invalidateQueries(['finance-dashboard-enhanced']);
+        queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
     };
 
     // Form states
@@ -360,6 +366,7 @@ const Accounting = () => {
     const [addExpenseSortRef] = [useRef(null)];
 
     // Filter states
+    const [selectedDescription, setSelectedDescription] = useState(null);
     const [incomeFilters, setIncomeFilters] = useState({ name: { search: '', sort: '' }, description: { search: '', sort: '' }, amount: { search: '', sort: '' }, date: { search: '', sort: '' } });
     const [expenseFilters, setExpenseFilters] = useState({ name: { search: '', sort: '' }, description: { search: '', sort: '' }, amount: { search: '', sort: '' }, date: { search: '', sort: '' } });
     const [addIncomeFilters, setAddIncomeFilters] = useState({ name: { search: '', sort: '' }, description: { search: '', sort: '' }, amount: { search: '', sort: '' }, date: { search: '', sort: '' } });
@@ -714,12 +721,13 @@ const Accounting = () => {
         if (e && e.preventDefault) e.preventDefault();
         if (!newIncome.name.trim() || !newIncome.amount) return;
         let entry;
+        const isEdit = Boolean(editingIncomeId);
+        const oldEntry = isEdit ? incomeSources.find(i => i.id === editingIncomeId) : null;
         const now = new Date();
         const defaultDate = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
         const defaultTime = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
         if (editingIncomeId) {
-            const oldEntry = incomeSources.find(i => i.id === editingIncomeId);
             entry = {
                 ...oldEntry,
                 ...newIncome,
@@ -742,50 +750,99 @@ const Accounting = () => {
         setNewIncome(BLANK_INCOME);
 
         try {
+            const isoDate = formatAPIDate(entry.date);
+            const category = entry.category || mapCategory(entry.name);
             const data = { 
                 type: 'income', 
                 title: entry.name, 
                 name: entry.name,
                 description: entry.description || '',
-                category: entry.category || mapCategory(entry.name), 
+                category, 
                 amount: entry.amount, 
-                date: formatAPIDate(entry.date), 
+                date: isoDate, 
                 time: entry.time || '',
                 schedule: entry.schedule || 'Monthly',
                 notes: entry.walletId || entry.schedule || 'Monthly', 
                 status: 'Completed'
             };
-            if (entry.transactionId) {
-                await transactionsService.updateTransaction(entry.transactionId, data);
+            const incomePayload = {
+                source: entry.name,
+                title: entry.name,
+                name: entry.name,
+                description: entry.description || entry.name,
+                amount: entry.amount,
+                category,
+                date: isoDate,
+                payment_mode: 'Bank Transfer',
+                payment_method: 'Bank Transfer',
+                notes: entry.description || entry.schedule || '',
+                recurring: true
+            };
+            let txId = entry.transactionId;
+            if (txId) {
+                await transactionsService.updateTransaction(txId, data);
             } else {
                 const res = await transactionsService.createTransaction(data);
-                const txId = res?.id || res?.data?.id;
-                entry.transactionId = txId;
-                setIncomeSources(prev => prev.map(i => i.id === entry.id ? { ...i, transactionId: txId } : i));
+                txId = res?.id || res?.data?.id || null;
             }
+            let incId = entry.incomeId;
+            if (!incId && isEdit) {
+                const existing = await incomeService.getIncome();
+                const matched = findMatchingBookRecord(existing, { type: 'income', title: oldEntry?.name || entry.name, amount: oldEntry?.amount ?? entry.amount, date: oldEntry?.date ? formatAPIDate(oldEntry.date) : isoDate });
+                incId = matched?.id ?? null;
+            }
+            if (incId) {
+                await incomeService.updateIncome(incId, incomePayload);
+            } else {
+                const incRes = await incomeService.createIncome(incomePayload);
+                incId = incRes?.id || incRes?.data?.id || null;
+            }
+            setIncomeSources(prev => prev.map(i => i.id === entry.id ? { ...i, transactionId: txId ?? i.transactionId, incomeId: incId ?? i.incomeId } : i));
             queryClient.invalidateQueries({ queryKey: ['transactions'] });
             queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
             queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             queryClient.invalidateQueries({ queryKey: ['income'] });
             queryClient.invalidateQueries({ queryKey: ['expenses'] });
-            queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            queryClient.invalidateQueries({ queryKey: ['budgets'] });
             if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'income', amount: entry.amount } }));
             }
-        } catch (err) { console.error(err); }
+        } catch (err) {
+            console.error(err);
+            window.alert(err?.message || 'Failed to save income source.');
+        }
     };
 
     const handleDeleteIncomeSource = async (id) => {
         const entry = incomeSources.find(i => i.id === id);
         if (entry) {
             handleUpdateWalletOnDelete(entry.walletId, entry.amount, true);
-            if (entry.transactionId) {
-                try {
+            try {
+                if (entry.transactionId) {
                     await transactionsService.deleteTransaction(entry.transactionId);
-                    queryClient.invalidateQueries({ queryKey: ['transactions'] });
-                    queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
-                } catch (err) { console.error(err); }
+                }
+                let incId = entry.incomeId;
+                if (!incId) {
+                    const existing = await incomeService.getIncome();
+                    const matched = findMatchingBookRecord(existing, { type: 'income', title: entry.name, amount: entry.amount, date: formatAPIDate(entry.date) });
+                    incId = matched?.id ?? null;
+                }
+                if (incId) {
+                    await incomeService.deleteIncome(incId);
+                }
+                queryClient.invalidateQueries({ queryKey: ['transactions'] });
+                queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
+                queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
+                queryClient.invalidateQueries({ queryKey: ['income'] });
+                queryClient.invalidateQueries({ queryKey: ['accounts'] });
+                queryClient.invalidateQueries({ queryKey: ['budgets'] });
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'income', action: 'delete' } }));
+                }
+            } catch (err) {
+                console.error(err);
+                window.alert(err?.message || 'Failed to delete income source.');
             }
         }
         setIncomeSources(prev => prev.filter(i => i.id !== id));
@@ -804,12 +861,13 @@ const Accounting = () => {
         ev.preventDefault();
         if (!expense.name.trim() || !expense.amount) return;
         let entry;
+        const isEdit = Boolean(editingId);
+        const oldEntry = isEdit ? expenses.find(e => e.id === editingId) : null;
         const now = new Date();
         const defaultDate = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
         const defaultTime = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
         if (editingId) {
-            const oldEntry = expenses.find(e => e.id === editingId);
             entry = { 
                 ...oldEntry, 
                 ...expense, 
@@ -832,50 +890,97 @@ const Accounting = () => {
         setExpense(BLANK_EXPENSE);
 
         try {
+            const isoDate = formatAPIDate(entry.date);
+            const category = entry.category || mapCategory(entry.name);
             const data = { 
                 type: 'expense', 
                 title: entry.name, 
                 name: entry.name,
                 description: entry.description || '',
-                category: entry.category || mapCategory(entry.name), 
+                category, 
                 amount: entry.amount, 
-                date: formatAPIDate(entry.date), 
+                date: isoDate, 
                 time: entry.time || '',
                 schedule: entry.schedule || 'Monthly',
                 notes: entry.walletId || entry.schedule || 'Monthly', 
                 status: 'Completed'
             };
-            if (entry.transactionId) {
-                await transactionsService.updateTransaction(entry.transactionId, data);
+            const expensePayload = {
+                description: entry.name,
+                name: entry.name,
+                title: entry.name,
+                amount: entry.amount,
+                category,
+                date: isoDate,
+                payment_mode: 'Bank Transfer',
+                payment_method: 'Bank Transfer',
+                notes: entry.description || entry.schedule || ''
+            };
+            let txId = entry.transactionId;
+            if (txId) {
+                await transactionsService.updateTransaction(txId, data);
             } else {
                 const res = await transactionsService.createTransaction(data);
-                const txId = res?.id || res?.data?.id;
-                entry.transactionId = txId;
-                setExpenses(prev => prev.map(e => e.id === entry.id ? { ...e, transactionId: txId } : e));
+                txId = res?.id || res?.data?.id || null;
             }
+            let expId = entry.expenseId;
+            if (!expId && isEdit) {
+                const existing = await expensesService.getExpenses();
+                const matched = findMatchingBookRecord(existing, { type: 'expense', title: oldEntry?.name || entry.name, amount: oldEntry?.amount ?? entry.amount, date: oldEntry?.date ? formatAPIDate(oldEntry.date) : isoDate });
+                expId = matched?.id ?? null;
+            }
+            if (expId) {
+                await expensesService.updateExpense(expId, expensePayload);
+            } else {
+                const expRes = await expensesService.createExpense(expensePayload);
+                expId = expRes?.id || expRes?.data?.id || null;
+            }
+            setExpenses(prev => prev.map(e => e.id === entry.id ? { ...e, transactionId: txId ?? e.transactionId, expenseId: expId ?? e.expenseId } : e));
             queryClient.invalidateQueries({ queryKey: ['transactions'] });
             queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
             queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             queryClient.invalidateQueries({ queryKey: ['income'] });
             queryClient.invalidateQueries({ queryKey: ['expenses'] });
-            queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            queryClient.invalidateQueries({ queryKey: ['budgets'] });
             if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'expense', amount: entry.amount } }));
             }
-        } catch (err) { console.error(err); }
+        } catch (err) {
+            console.error(err);
+            window.alert(err?.message || 'Failed to save expense.');
+        }
     };
 
     const handleDeleteExpense = async (id) => {
         const entry = expenses.find(e => e.id === id);
         if (entry) {
             handleUpdateWalletOnDelete(entry.walletId, entry.amount, false);
-            if (entry.transactionId) {
-                try {
+            try {
+                if (entry.transactionId) {
                     await transactionsService.deleteTransaction(entry.transactionId);
-                    queryClient.invalidateQueries({ queryKey: ['transactions'] });
-                    queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
-                } catch (err) { console.error(err); }
+                }
+                let expId = entry.expenseId;
+                if (!expId) {
+                    const existing = await expensesService.getExpenses();
+                    const matched = findMatchingBookRecord(existing, { type: 'expense', title: entry.name, amount: entry.amount, date: formatAPIDate(entry.date) });
+                    expId = matched?.id ?? null;
+                }
+                if (expId) {
+                    await expensesService.deleteExpense(expId);
+                }
+                queryClient.invalidateQueries({ queryKey: ['transactions'] });
+                queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
+                queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
+                queryClient.invalidateQueries({ queryKey: ['expenses'] });
+                queryClient.invalidateQueries({ queryKey: ['accounts'] });
+                queryClient.invalidateQueries({ queryKey: ['budgets'] });
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'expense', action: 'delete' } }));
+                }
+            } catch (err) {
+                console.error(err);
+                window.alert(err?.message || 'Failed to delete expense.');
             }
         }
         setExpenses(prev => prev.filter(e => e.id !== id));
@@ -894,12 +999,13 @@ const Accounting = () => {
         if (e && e.preventDefault) e.preventDefault();
         if (!newAdditionalIncome.name.trim() || !newAdditionalIncome.amount) return;
         let entry;
+        const isEdit = Boolean(editingAdditionalIncomeId);
+        const oldEntry = isEdit ? additionalIncomeSources.find(i => i.id === editingAdditionalIncomeId) : null;
         const now = new Date();
         const defaultDate = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
         const defaultTime = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
         if (editingAdditionalIncomeId) {
-            const oldEntry = additionalIncomeSources.find(i => i.id === editingAdditionalIncomeId);
             entry = {
                 ...oldEntry,
                 ...newAdditionalIncome,
@@ -922,50 +1028,99 @@ const Accounting = () => {
         setNewAdditionalIncome(BLANK_INCOME);
 
         try {
+            const isoDate = formatAPIDate(entry.date);
+            const category = entry.category || mapCategory(entry.name);
             const data = { 
                 type: 'income', 
                 title: `[Add] ${entry.name}`, 
                 name: `[Add] ${entry.name}`, 
                 description: entry.description || '',
-                category: entry.category || mapCategory(entry.name), 
+                category, 
                 amount: entry.amount, 
-                date: formatAPIDate(entry.date), 
+                date: isoDate, 
                 time: entry.time || '',
                 schedule: entry.schedule || 'Monthly',
                 notes: entry.walletId || entry.schedule || 'Monthly', 
                 status: 'Completed'
             };
-            if (entry.transactionId) {
-                await transactionsService.updateTransaction(entry.transactionId, data);
+            const incomePayload = {
+                source: entry.name,
+                title: entry.name,
+                name: entry.name,
+                description: entry.description || entry.name,
+                amount: entry.amount,
+                category,
+                date: isoDate,
+                payment_mode: 'Bank Transfer',
+                payment_method: 'Bank Transfer',
+                notes: entry.description || entry.schedule || '',
+                recurring: false
+            };
+            let txId = entry.transactionId;
+            if (txId) {
+                await transactionsService.updateTransaction(txId, data);
             } else {
                 const res = await transactionsService.createTransaction(data);
-                const txId = res?.id || res?.data?.id;
-                entry.transactionId = txId;
-                setAdditionalIncomeSources(prev => prev.map(i => i.id === entry.id ? { ...i, transactionId: txId } : i));
+                txId = res?.id || res?.data?.id || null;
             }
+            let incId = entry.incomeId;
+            if (!incId && isEdit) {
+                const existing = await incomeService.getIncome();
+                const matched = findMatchingBookRecord(existing, { type: 'income', title: oldEntry?.name || entry.name, amount: oldEntry?.amount ?? entry.amount, date: oldEntry?.date ? formatAPIDate(oldEntry.date) : isoDate });
+                incId = matched?.id ?? null;
+            }
+            if (incId) {
+                await incomeService.updateIncome(incId, incomePayload);
+            } else {
+                const incRes = await incomeService.createIncome(incomePayload);
+                incId = incRes?.id || incRes?.data?.id || null;
+            }
+            setAdditionalIncomeSources(prev => prev.map(i => i.id === entry.id ? { ...i, transactionId: txId ?? i.transactionId, incomeId: incId ?? i.incomeId } : i));
             queryClient.invalidateQueries({ queryKey: ['transactions'] });
             queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
             queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             queryClient.invalidateQueries({ queryKey: ['income'] });
             queryClient.invalidateQueries({ queryKey: ['expenses'] });
-            queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            queryClient.invalidateQueries({ queryKey: ['budgets'] });
             if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'income', amount: entry.amount } }));
             }
-        } catch (err) { console.error(err); }
+        } catch (err) {
+            console.error(err);
+            window.alert(err?.message || 'Failed to save additional income.');
+        }
     };
 
     const handleDeleteAddIncomeSource = async (id) => {
         const entry = additionalIncomeSources.find(i => i.id === id);
         if (entry) {
             handleUpdateWalletOnDelete(entry.walletId, entry.amount, true);
-            if (entry.transactionId) {
-                try {
+            try {
+                if (entry.transactionId) {
                     await transactionsService.deleteTransaction(entry.transactionId);
-                    queryClient.invalidateQueries({ queryKey: ['transactions'] });
-                    queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
-                } catch (err) { console.error(err); }
+                }
+                let incId = entry.incomeId;
+                if (!incId) {
+                    const existing = await incomeService.getIncome();
+                    const matched = findMatchingBookRecord(existing, { type: 'income', title: entry.name, amount: entry.amount, date: formatAPIDate(entry.date) });
+                    incId = matched?.id ?? null;
+                }
+                if (incId) {
+                    await incomeService.deleteIncome(incId);
+                }
+                queryClient.invalidateQueries({ queryKey: ['transactions'] });
+                queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
+                queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
+                queryClient.invalidateQueries({ queryKey: ['income'] });
+                queryClient.invalidateQueries({ queryKey: ['accounts'] });
+                queryClient.invalidateQueries({ queryKey: ['budgets'] });
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'income', action: 'delete' } }));
+                }
+            } catch (err) {
+                console.error(err);
+                window.alert(err?.message || 'Failed to delete additional income.');
             }
         }
         setAdditionalIncomeSources(prev => prev.filter(i => i.id !== id));
@@ -984,12 +1139,13 @@ const Accounting = () => {
         ev.preventDefault();
         if (!additionalExpense.name.trim() || !additionalExpense.amount) return;
         let entry;
+        const isEdit = Boolean(editingAdditionalId);
+        const oldEntry = isEdit ? additionalExpenses.find(e => e.id === editingAdditionalId) : null;
         const now = new Date();
         const defaultDate = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
         const defaultTime = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
         if (editingAdditionalId) {
-            const oldEntry = additionalExpenses.find(e => e.id === editingAdditionalId);
             entry = { 
                 ...oldEntry, 
                 ...additionalExpense, 
@@ -1012,50 +1168,97 @@ const Accounting = () => {
         setAdditionalExpense(BLANK_EXPENSE);
 
         try {
+            const isoDate = formatAPIDate(entry.date);
+            const category = entry.category || mapCategory(entry.name);
             const data = { 
                 type: 'expense', 
                 title: `[Add] ${entry.name}`, 
                 name: `[Add] ${entry.name}`, 
                 description: entry.description || '',
-                category: entry.category || mapCategory(entry.name), 
+                category, 
                 amount: entry.amount, 
-                date: formatAPIDate(entry.date), 
+                date: isoDate, 
                 time: entry.time || '',
                 schedule: entry.schedule || 'Monthly',
                 notes: entry.walletId || entry.schedule || 'Monthly', 
                 status: 'Completed'
             };
-            if (entry.transactionId) {
-                await transactionsService.updateTransaction(entry.transactionId, data);
+            const expensePayload = {
+                description: entry.name,
+                name: entry.name,
+                title: entry.name,
+                amount: entry.amount,
+                category,
+                date: isoDate,
+                payment_mode: 'Bank Transfer',
+                payment_method: 'Bank Transfer',
+                notes: entry.description || entry.schedule || ''
+            };
+            let txId = entry.transactionId;
+            if (txId) {
+                await transactionsService.updateTransaction(txId, data);
             } else {
                 const res = await transactionsService.createTransaction(data);
-                const txId = res?.id || res?.data?.id;
-                entry.transactionId = txId;
-                setAdditionalExpenses(prev => prev.map(e => e.id === entry.id ? { ...e, transactionId: txId } : e));
+                txId = res?.id || res?.data?.id || null;
             }
+            let expId = entry.expenseId;
+            if (!expId && isEdit) {
+                const existing = await expensesService.getExpenses();
+                const matched = findMatchingBookRecord(existing, { type: 'expense', title: oldEntry?.name || entry.name, amount: oldEntry?.amount ?? entry.amount, date: oldEntry?.date ? formatAPIDate(oldEntry.date) : isoDate });
+                expId = matched?.id ?? null;
+            }
+            if (expId) {
+                await expensesService.updateExpense(expId, expensePayload);
+            } else {
+                const expRes = await expensesService.createExpense(expensePayload);
+                expId = expRes?.id || expRes?.data?.id || null;
+            }
+            setAdditionalExpenses(prev => prev.map(e => e.id === entry.id ? { ...e, transactionId: txId ?? e.transactionId, expenseId: expId ?? e.expenseId } : e));
             queryClient.invalidateQueries({ queryKey: ['transactions'] });
             queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
             queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             queryClient.invalidateQueries({ queryKey: ['income'] });
             queryClient.invalidateQueries({ queryKey: ['expenses'] });
-            queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            queryClient.invalidateQueries({ queryKey: ['budgets'] });
             if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'expense', amount: entry.amount } }));
             }
-        } catch (err) { console.error(err); }
+        } catch (err) {
+            console.error(err);
+            window.alert(err?.message || 'Failed to save additional expense.');
+        }
     };
 
     const handleDeleteAddExpense = async (id) => {
         const entry = additionalExpenses.find(e => e.id === id);
         if (entry) {
             handleUpdateWalletOnDelete(entry.walletId, entry.amount, false);
-            if (entry.transactionId) {
-                try {
+            try {
+                if (entry.transactionId) {
                     await transactionsService.deleteTransaction(entry.transactionId);
-                    queryClient.invalidateQueries({ queryKey: ['transactions'] });
-                    queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
-                } catch (err) { console.error(err); }
+                }
+                let expId = entry.expenseId;
+                if (!expId) {
+                    const existing = await expensesService.getExpenses();
+                    const matched = findMatchingBookRecord(existing, { type: 'expense', title: entry.name, amount: entry.amount, date: formatAPIDate(entry.date) });
+                    expId = matched?.id ?? null;
+                }
+                if (expId) {
+                    await expensesService.deleteExpense(expId);
+                }
+                queryClient.invalidateQueries({ queryKey: ['transactions'] });
+                queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
+                queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
+                queryClient.invalidateQueries({ queryKey: ['expenses'] });
+                queryClient.invalidateQueries({ queryKey: ['accounts'] });
+                queryClient.invalidateQueries({ queryKey: ['budgets'] });
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'expense', action: 'delete' } }));
+                }
+            } catch (err) {
+                console.error(err);
+                window.alert(err?.message || 'Failed to delete additional expense.');
             }
         }
         setAdditionalExpenses(prev => prev.filter(e => e.id !== id));
@@ -1098,10 +1301,11 @@ const Accounting = () => {
             queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             queryClient.invalidateQueries({ queryKey: ['income'] });
             queryClient.invalidateQueries({ queryKey: ['expenses'] });
-            queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            queryClient.invalidateQueries({ queryKey: ['budgets'] });
+            const totalAdditionalAmount = additionalIncomeSources.reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0);
             if (typeof window !== 'undefined') {
-                window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'income', amount: entry.amount } }));
+                window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'income', amount: totalAdditionalAmount } }));
             }
         } catch (err) { alert(err.message); }
     };
@@ -1151,7 +1355,7 @@ const Accounting = () => {
                     border: 1px solid #E2E8F0;
                     border-radius: 16px;
                     background: #fff;
-                    padding: 1.359rem;
+                    padding: 1rem 1.359rem 1.359rem;
                     box-shadow: 0 4px 12px rgba(0,0,0,0.05);
                     position: relative;
                     display: flex;
@@ -1164,7 +1368,7 @@ const Accounting = () => {
                     grid-template-columns: minmax(0, 1fr) auto auto;
                     align-items: center;
                     gap: 0.68rem;
-                    margin-bottom: 1.359rem;
+                    margin-bottom: 0.85rem;
                     background: #F8FAFC;
                     padding: 0.75rem 1rem;
                     border-radius: 16px;
@@ -1242,6 +1446,30 @@ const Accounting = () => {
                     scrollbar-width: thin;
                     -ms-overflow-style: auto;
                     flex: 1;
+                    min-height: 0;
+                    display: flex;
+                    flex-direction: column;
+                }
+                .finance-table-wrapper > table {
+                    flex-shrink: 0;
+                }
+                .finance-table-empty {
+                    flex: 1;
+                    min-height: 0;
+                    width: 100%;
+                    box-sizing: border-box;
+                    position: sticky;
+                    left: 0;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    text-align: center;
+                    padding: 1.359rem;
+                    font-size: 0.68rem;
+                    color: #94A3B8;
+                }
+                [data-theme='dark'] .finance-table-empty {
+                    color: var(--dm-text-muted);
                 }
                 .finance-table-wrapper th {
                     position: sticky;
@@ -1414,9 +1642,6 @@ const Accounting = () => {
             <div className="finance-premium-container" style={{ marginBottom: '3.625rem' }}>
                 {/* Income panel */}
                 <div className="finance-panel-left">
-                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.359rem' }}>
-                        <h2 style={{ fontSize: '1.087rem', fontWeight: 950, color: '#1E40AF', margin: 0, textTransform: 'uppercase' }}>Additional Source</h2>
-                    </div>
                     <div className="source-box-control-row">
                         <div style={{ textAlign: 'left', minWidth: 0 }}>
                             <h3 className="source-box-heading">ADDITIONAL INCOME</h3>
@@ -1534,14 +1759,12 @@ const Accounting = () => {
                                     <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>ACTION</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                {filteredAdditionalIncome.length === 0 ? (
-                                    <tr><td colSpan="6" style={{ padding: '1.359rem', textAlign: 'center', color: '#94A3B8' }}>No income sources added yet</td></tr>
-                                ) : (
-                                    filteredAdditionalIncome.map(i => (
+                            {filteredAdditionalIncome.length > 0 && (
+                                <tbody>
+                                    {filteredAdditionalIncome.map(i => (
                                         <tr key={i.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                                             <td style={{ padding: '0.544rem 0.68rem', fontWeight: 700, color: '#10B981', textAlign: 'center' }}>{i.name}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{i.description || '—'}</td>
+                                            <AccountingDescriptionCell name={i.name} description={i.description} onOpen={setSelectedDescription} />
                                             <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>{formatDateDisplay(i.date)}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>{formatTimeDisplay(i.time, i.date)}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', fontWeight: 800, textAlign: 'center' }}>{currencySymbol}{parseFloat(i.amount).toLocaleString('en-IN')}</td>
@@ -1556,17 +1779,17 @@ const Accounting = () => {
                                                 </div>
                                             </td>
                                         </tr>
-                                    ))
-                                )}
-                            </tbody>
+                                    ))}
+                                </tbody>
+                            )}
                         </table>
+                        {filteredAdditionalIncome.length === 0 && (
+                            <div className="finance-table-empty">No income sources added yet</div>
+                        )}
                     </div>
                 </div>
                 {/* Expense panel */}
                 <div className="finance-panel-right">
-                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.359rem' }}>
-                        <h2 style={{ fontSize: '1.087rem', fontWeight: 950, color: '#1E40AF', margin: 0, textTransform: 'uppercase' }}>Additional Source</h2>
-                    </div>
                     <div className="source-box-control-row">
                         <div style={{ textAlign: 'left', minWidth: 0 }}>
                             <h3 className="source-box-heading">ADDITIONAL EXPENSE</h3>
@@ -1684,14 +1907,12 @@ const Accounting = () => {
                                     <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>ACTION</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                {filteredAdditionalExpenses.length === 0 ? (
-                                    <tr><td colSpan="6" style={{ padding: '1.359rem', textAlign: 'center', color: '#94A3B8' }}>No additional expenses added yet.</td></tr>
-                                ) : (
-                                    filteredAdditionalExpenses.map(e => (
+                            {filteredAdditionalExpenses.length > 0 && (
+                                <tbody>
+                                    {filteredAdditionalExpenses.map(e => (
                                         <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                                             <td style={{ padding: '0.544rem 0.68rem', fontWeight: 700, color: '#EF4444', textAlign: 'center' }}>{e.name}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{e.description || '—'}</td>
+                                            <AccountingDescriptionCell name={e.name} description={e.description} onOpen={setSelectedDescription} />
                                             <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>{formatDateDisplay(e.date)}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>{formatTimeDisplay(e.time, e.date)}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', fontWeight: 800, textAlign: 'center' }}>{currencySymbol}{parseFloat(e.amount).toLocaleString('en-IN')}</td>
@@ -1706,10 +1927,13 @@ const Accounting = () => {
                                                 </div>
                                             </td>
                                         </tr>
-                                    ))
-                                )}
-                            </tbody>
+                                    ))}
+                                </tbody>
+                            )}
                         </table>
+                        {filteredAdditionalExpenses.length === 0 && (
+                            <div className="finance-table-empty">No additional expenses added yet.</div>
+                        )}
                     </div>
                 </div>
             </div>
@@ -1738,9 +1962,6 @@ const Accounting = () => {
             <div className="finance-premium-container">
                 {/* Income panel */}
                 <div className="finance-panel-left">
-                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.359rem' }}>
-                        <h2 style={{ fontSize: '1.087rem', fontWeight: 950, color: '#1E40AF', margin: 0, textTransform: 'uppercase' }}>Fixed Source</h2>
-                    </div>
                     <div className="source-box-control-row">
                         <div style={{ textAlign: 'left', minWidth: 0 }}>
                             <h3 className="source-box-heading">FIXED INCOME</h3>
@@ -1885,14 +2106,12 @@ const Accounting = () => {
                                     <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>Action</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                {filteredIncome.length === 0 ? (
-                                    <tr><td colSpan="7" style={{ padding: '1.359rem', textAlign: 'center', color: '#94A3B8' }}>No income sources added yet</td></tr>
-                                ) : (
-                                    filteredIncome.map(i => (
+                            {filteredIncome.length > 0 && (
+                                <tbody>
+                                    {filteredIncome.map(i => (
                                         <tr key={i.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                                             <td style={{ padding: '0.544rem 0.68rem', fontWeight: 700, color: '#10B981', textAlign: 'center' }}>{i.name}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{i.description || '—'}</td>
+                                            <AccountingDescriptionCell name={i.name} description={i.description} onOpen={setSelectedDescription} />
                                             <td style={{ padding: '0.544rem 0.68rem', color: '#1E293B', fontWeight: 500, textAlign: 'center' }}>{formatDateDisplay(i.date)}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', color: '#1E293B', fontWeight: 500, textAlign: 'center' }}>{formatTimeDisplay(i.time, i.date)}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{i.schedule || 'Monthly'}</td>
@@ -1908,17 +2127,17 @@ const Accounting = () => {
                                                 </div>
                                             </td>
                                         </tr>
-                                    ))
-                                )}
-                            </tbody>
+                                    ))}
+                                </tbody>
+                            )}
                         </table>
+                        {filteredIncome.length === 0 && (
+                            <div className="finance-table-empty">No income sources added yet</div>
+                        )}
                     </div>
                 </div>
                 {/* Expense panel */}
                 <div className="finance-panel-right">
-                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.359rem' }}>
-                        <h2 style={{ fontSize: '1.087rem', fontWeight: 950, color: '#1E40AF', margin: 0, textTransform: 'uppercase' }}>Fixed Source</h2>
-                    </div>
                     <div className="source-box-control-row">
                         <div style={{ textAlign: 'left', minWidth: 0 }}>
                             <h3 className="source-box-heading">FIXED EXPENSE</h3>
@@ -2056,14 +2275,12 @@ const Accounting = () => {
                                     <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>ACTION</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                {filteredExpenses.length === 0 ? (
-                                    <tr><td colSpan="7" style={{ padding: '1.359rem', textAlign: 'center', color: '#94A3B8' }}>No expenses added yet</td></tr>
-                                ) : (
-                                    filteredExpenses.map(e => (
+                            {filteredExpenses.length > 0 && (
+                                <tbody>
+                                    {filteredExpenses.map(e => (
                                         <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                                             <td style={{ padding: '0.544rem 0.68rem', fontWeight: 700, color: '#EF4444', textAlign: 'center' }}>{e.name}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{e.description || '—'}</td>
+                                            <AccountingDescriptionCell name={e.name} description={e.description} onOpen={setSelectedDescription} />
                                             <td style={{ padding: '0.544rem 0.68rem', color: '#1E293B', fontWeight: 500, textAlign: 'center' }}>{formatDateDisplay(e.date)}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', color: '#1E293B', fontWeight: 500, textAlign: 'center' }}>{formatTimeDisplay(e.time, e.date)}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{e.schedule || 'Monthly'}</td>
@@ -2079,13 +2296,20 @@ const Accounting = () => {
                                                 </div>
                                             </td>
                                         </tr>
-                                    ))
-                                )}
-                            </tbody>
+                                    ))}
+                                </tbody>
+                            )}
                         </table>
+                        {filteredExpenses.length === 0 && (
+                            <div className="finance-table-empty">No expenses added yet</div>
+                        )}
                     </div>
                 </div>
             </div>
+
+            {selectedDescription && (
+                <AccountingDescriptionDialog {...selectedDescription} onClose={() => setSelectedDescription(null)} />
+            )}
 
             {/* INCOME MANAGERS SECTION */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2.266rem', marginBottom: '3.625rem' }}>

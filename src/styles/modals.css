@@ -268,3 +268,254 @@
   background: #FEE2E2;
   color: #B91C1C;
 }
+
+/* ── Download Document Modal (Optional PDF Password Protection) ── */
+.pdf-download-modal-card[open] {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  margin: auto;
+  padding: 0;
+  width: calc(100% - 1.25rem);
+  max-width: 470px;
+  max-height: calc(100dvh - 1.25rem);
+  overflow: hidden;
+  color: var(--text-main);
+  animation: scaleIn 0.2s ease-out;
+}
+
+.pdf-download-modal-card::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+body:has(.pdf-download-modal-card[open]),
+body:has(.pdf-download-modal-card[open]) .content-scrollable {
+  overflow: hidden;
+}
+
+.pdf-download-modal-card :is(.pdf-download-modal-header, .pdf-download-body, .modal-footer) {
+  margin: 0;
+  padding: 0.8rem clamp(0.75rem, 4vw, 1.35rem);
+}
+
+.pdf-download-modal-header {
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.pdf-download-modal-header .modal-close-btn {
+  flex-shrink: 0;
+}
+
+.pdf-download-modal-card .modal-form {
+  min-height: 0;
+  gap: 0;
+}
+
+.pdf-download-body,
+.pdf-download-fields {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.pdf-download-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pdf-download-modal-card .modal-footer {
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border-color);
+}
+
+.pdf-download-modal-card button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.pdf-download-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.pdf-download-icon-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-tint, #ECFDF5);
+  color: var(--primary, #1B6B3A);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pdf-download-title-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.pdf-download-filename {
+  margin: 0.15rem 0 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pdf-download-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.pdf-download-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-color);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.pdf-download-option input[type="radio"] {
+  margin-top: 0.2rem;
+  accent-color: var(--primary, #1B6B3A);
+  flex-shrink: 0;
+}
+
+.pdf-download-option.is-selected {
+  border-color: var(--primary, #1B6B3A);
+  background: var(--accent-tint, #F0FDF4);
+}
+
+.pdf-download-option-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.pdf-download-option-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-main);
+  flex-wrap: wrap;
+}
+
+.pdf-download-option-body p {
+  margin: 0.2rem 0 0;
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.pdf-password-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.8rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-color);
+}
+
+.pdf-password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pdf-password-input-wrap .modal-input {
+  padding-right: 2.35rem;
+}
+
+.pdf-password-toggle {
+  position: absolute;
+  right: 0.55rem;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+}
+
+.pdf-password-hint-error {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent-error, #B91C1C);
+}
+
+.pdf-privacy-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  font-size: 0.71rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.pdf-download-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.pdf-download-error {
+  background: #FEE2E2;
+  color: #991B1B;
+}
+
+.pdf-download-success {
+  background: #DCFCE7;
+  color: #166534;
+}
+
+.pdf-download-submit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+[data-theme='dark'] .pdf-download-error {
+  background: rgba(220, 38, 38, 0.2);
+  color: #FCA5A5;
+}
+
+[data-theme='dark'] .pdf-download-success {
+  background: rgba(22, 163, 74, 0.2);
+  color: #86EFAC;
+}
+
+@media (max-width: 480px) {
+  .pdf-password-input-wrap .modal-input {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pdf-download-modal-card[open] {
+    animation: none;
+  }
+}

@@ -33,7 +33,6 @@ const Books = React.lazy(() => import('./pages/Books'));
 const BooksDashboard = React.lazy(() => import('./pages/books/Dashboard'));
 const Auditor = React.lazy(() => import('./pages/Auditor'));
 const Public = React.lazy(() => import('./pages/Public'));
-const Stock = React.lazy(() => import('./pages/Stock'));
 const Wallet = React.lazy(() => import('./pages/finance/Wallet'));
 const FinancialPlan = React.lazy(() => import('./pages/financial-plan/FinancialPlan'));
 const BusinessCA = React.lazy(() => import('./pages/BusinessCA'));
@@ -58,6 +57,7 @@ const SimpleBilling = React.lazy(() => import('./pages/books/SimpleBilling'));
 const BillingRecords = React.lazy(() => import('./pages/books/BillingRecords'));
 const Accounting = React.lazy(() => import('./pages/books/Accounting'));
 const PurchaseDetails = React.lazy(() => import('./pages/books/PurchaseDetails'));
+const Renewals = React.lazy(() => import('./pages/Renewals'));
 const StaffDetails = React.lazy(() => import('./pages/StaffDetails'));
 const BusinessBranches = React.lazy(() => import('./pages/BusinessBranches'));
 const PermissionManager = React.lazy(() => import('./components/PermissionManager'));
@@ -151,7 +151,6 @@ function AuthenticatedApp() {
                 <Route path="/books/expenses" element={<Expenses />} />
                 <Route path="/books/expense" element={<Expenses />} />
                 <Route path="/books/dashboard" element={<BooksDashboard />} />
-                <Route path="/books/stock" element={<Stock />} />
                 <Route path="/books/people" element={<Navigate to="/payments/people" replace />} />
                 <Route path="/books/people/overview" element={<Navigate to="/payments/people/overview" replace />} />
                 <Route path="/books/people/:id" element={<PersonProfile />} />
@@ -168,6 +167,8 @@ function AuthenticatedApp() {
                 <Route path="/books/track/billing-records" element={<BillingRecords />} />
                 <Route path="/books/accounting" element={<Accounting />} />
                 <Route path="/books/purchase-details" element={<PurchaseDetails />} />
+                <Route path="/books/renewals" element={<Renewals />} />
+                <Route path="/renewals" element={<Navigate to="/books/renewals" replace />} />
                 <Route path="/books/finance/staff-details" element={<StaffDetails />} />
 
                 {/* Public / Social Section */}

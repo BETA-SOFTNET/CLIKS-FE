@@ -5,6 +5,7 @@ import Topbar from '../components/Topbar';
 import AuditPanel from '../components/AuditPanel';
 import ReferralModal from '../components/ReferralModal';
 import RightSidebar from '../components/RightSidebar';
+import RenewalExpiryAlertHost from '../components/renewals/RenewalExpiryAlertHost';
 import '../App.css';
 
 // Width constants — must match App.css and cliks-bus-fe
@@ -105,6 +106,7 @@ const MainLayout = ({ children }) => {
                     }}
                 >
                     <div className="content-scrollable">
+                        <RenewalExpiryAlertHost />
                         {children || <Outlet />}
                     </div>
                 </div>

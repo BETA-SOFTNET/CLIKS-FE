@@ -106,69 +106,10 @@ const Books = () => {
         }
     }, [dashboardData]);
 
-    const allTransactions = useMemo(() => {
-        // If backend returned a successful array (even empty []), respect the real backend response
-        if (Array.isArray(dbTransactions) && !transactionsError) {
-            return dbTransactions.map(tx => {
-                let type = tx.type || '';
-                if (type.toLowerCase() === 'income') type = 'Income';
-                if (type.toLowerCase() === 'expense') type = 'Expense';
-
-                let name = tx.name || tx.incomeName || tx.expenseName || tx.sourceName || tx.title || '';
-                if (name.startsWith('[Add] ')) {
-                    name = name.slice(6);
-                }
-
-                return {
-                    ...tx,
-                    type,
-                    name,
-                    amount: parseFloat(tx.amount) || 0
-                };
-            });
-        }
-
-        // Only when there is an actual network error or unauthenticated offline session, check local records
-        let list = [];
-        if (transactionsError) {
-            try {
-                const incomeKey = `cliks_finance_income_v2_${uid}`;
-                const expensesKey = `cliks_finance_expenses_${uid}`;
-                const addIncomeKey = `cliks_finance_add_income_${uid}`;
-                const addExpensesKey = `cliks_finance_add_expenses_${uid}`;
-
-                const localInc = JSON.parse(localStorage.getItem(incomeKey) || '[]');
-                const localExp = JSON.parse(localStorage.getItem(expensesKey) || '[]');
-                const localAddInc = JSON.parse(localStorage.getItem(addIncomeKey) || '[]');
-                const localAddExp = JSON.parse(localStorage.getItem(addExpensesKey) || '[]');
-
-                list = [
-                    ...localInc.map(i => ({ ...i, type: 'Income' })),
-                    ...localExp.map(e => ({ ...e, type: 'Expense' })),
-                    ...localAddInc.map(i => ({ ...i, type: 'Income' })),
-                    ...localAddExp.map(e => ({ ...e, type: 'Expense' })),
-                ];
-            } catch {}
-        }
-
-        return list.map(tx => {
-            let type = tx.type || '';
-            if (type.toLowerCase() === 'income') type = 'Income';
-            if (type.toLowerCase() === 'expense') type = 'Expense';
-            
-            let name = tx.name || tx.incomeName || tx.expenseName || tx.sourceName || tx.title || '';
-            if (name.startsWith('[Add] ')) {
-                name = name.slice(6);
-            }
-
-            return {
-                ...tx,
-                type,
-                name,
-                amount: parseFloat(tx.amount) || 0
-            };
-        });
-    }, [dbTransactions, transactionsError, uid]);
+    const allTransactions = useMemo(() => dbTransactions.map(tx => {
+        const name = tx.name || tx.incomeName || tx.expenseName || tx.sourceName || tx.title || '';
+        return { ...tx, name: name.startsWith('[Add] ') ? name.slice(6) : name };
+    }), [dbTransactions]);
 
     return (
         <>
@@ -184,19 +125,6 @@ const Books = () => {
                     />
                 </div>
                 <div className="dashboard-grid books-dashboard-grid">
-
-                    {/* Stock Overview */}
-                    <OverviewCard
-                        title="Stock"
-                        icon={TrendingUp}
-                        color="#10B981"
-                        path="/books/stock"
-                        stats={[
-                            { label: 'Total Items', value: '26' },
-                            { label: 'Total Value', value: '₹2,60,500' },
-                            { label: 'Low Stock', value: '1 Item' }
-                        ]}
-                    />
 
                     {/* People Overview */}
                     <OverviewCard

@@ -3,3 +3,150 @@ export const BOOK_ENTRY_EVENT = 'cliks:book-entry';
 export function openBookEntry(type, record) {
     window.dispatchEvent(new CustomEvent(BOOK_ENTRY_EVENT, { detail: { type, record } }));
 }
+
+export function normalizeEntryDate(value) {
+    if (!value) return '';
+    const str = String(value).trim();
+    const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (isoMatch) return isoMatch[1];
+    const parsed = new Date(str);
+    if (Number.isNaN(parsed.getTime())) return '';
+    const y = parsed.getFullYear();
+    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+    const d = String(parsed.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+export function formatEntryDisplayDate(value, options = { month: 'short', day: 'numeric', year: 'numeric' }) {
+    if (!value) return '—';
+    const str = String(value).trim();
+    const isoDateOnly = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (isoDateOnly) {
+        const localDate = new Date(Number(isoDateOnly[1]), Number(isoDateOnly[2]) - 1, Number(isoDateOnly[3]));
+        return localDate.toLocaleDateString('en-US', options);
+    }
+    const parsed = new Date(str);
+    if (Number.isNaN(parsed.getTime())) return str || '—';
+    return parsed.toLocaleDateString('en-US', options);
+}
+
+export function extractBookEntries(response, type) {
+    return extractFinancialRows(response, type === 'income' ? 'income' : 'expenses');
+}
+
+export function extractFinancialRows(response, collection) {
+    if (response == null) return [];
+    let value = response;
+    while (value && typeof value === 'object' && !Array.isArray(value)) {
+        value = value[collection] ?? value.data ?? value.items ?? value.records ?? value.rows ?? value.results;
+    }
+    if (Array.isArray(value)) return value;
+    throw new Error(`The server returned an invalid ${collection} list.`);
+}
+
+const firstText = (...values) => values.find(value =>
+    (typeof value === 'string' || typeof value === 'number') && String(value).trim()
+)?.toString().trim() || '';
+
+export function parseEntryAmount(...values) {
+    for (const value of values) {
+        if (typeof value !== 'number' && typeof value !== 'string') continue;
+        const text = String(value).trim().replaceAll(',', '');
+        if (text && /^-?\d+(\.\d+)?$/.test(text) && Number.isFinite(Number(text))) return Number(text);
+    }
+    return null;
+}
+
+export function normalizeBookEntry(record, type) {
+    const entry = { ...record };
+    let value = record?.[type] ?? record?.data;
+    while (value && typeof value === 'object' && !Array.isArray(value)) {
+        Object.assign(entry, value);
+        value = value[type] ?? value.data;
+    }
+    const title = type === 'income'
+        ? firstText(entry.source, entry.source_name, entry.sourceName, entry.income_name, entry.incomeName, entry.title, entry.name, entry.description)
+        : firstText(entry.expense_description, entry.expenseDescription, entry.expense_name, entry.expenseName, entry.description, entry.name, entry.title);
+    const category = entry.category;
+    return {
+        id: entry.id ?? (type === 'income' ? entry.income_id ?? entry.incomeId : entry.expense_id ?? entry.expenseId),
+        transactionId: entry.transaction_id ?? entry.transactionId ?? null,
+        title,
+        amount: parseEntryAmount(
+            ...(type === 'income' ? [entry.income_amount, entry.incomeAmount] : [entry.expense_amount, entry.expenseAmount]),
+            entry.amount, entry.total_amount, entry.totalAmount, entry.value, entry.total,
+        ),
+        category: firstText(entry.category_name, entry.categoryName, category?.name, category?.label, typeof category === 'string' ? category : ''),
+        date: normalizeEntryDate(firstText(entry.date, entry.expense_date, entry.expenseDate, entry.income_date, entry.incomeDate, entry.transaction_date, entry.transactionDate)),
+        paymentMethod: firstText(entry.payment_method, entry.payment_mode, entry.paymentMethod, entry.paymentMode, entry.mode),
+        notes: String(entry.notes ?? entry.note ?? entry.remarks ?? ''),
+        reference: firstText(entry.reference, entry.reference_number, entry.referenceNumber),
+        recurring: entry.recurring === true || entry.recurring === 1 || entry.recurring === 'true' || entry.recurring === '1',
+    };
+}
+
+const currencyFormatter = new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+});
+
+export function formatBookEntryAmount(amount) {
+    return amount == null ? '—' : currencyFormatter.format(amount);
+}
+
+export function refreshBookEntryViews(queryClient, { type, recordsRefreshed = false, ...detail }) {
+    const recordKey = type === 'income' ? 'income' : 'expenses';
+    for (const key of [...(recordsRefreshed ? [] : [recordKey]), 'transactions', 'books-dashboard-data', 'finance-dashboard-enhanced', 'accounts', 'budgets']) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+    }
+    window.dispatchEvent(new CustomEvent('transaction-added', {
+        detail: { type, ...detail, bookViewsInvalidated: true },
+    }));
+}
+
+const stripAddPrefix = (val) => {
+    const s = String(val || '').trim();
+    return s.startsWith('[Add] ') ? s.slice(6).trim() : s;
+};
+
+export function findMatchingTransaction(transactions, { type, title, amount, date, transactionId, recordId, requireUnique = false }) {
+    if (!Array.isArray(transactions)) return null;
+
+    const normType = String(type || '').toLowerCase();
+    const typed = transactions.filter(tx => String(tx.type || '').toLowerCase() === normType);
+    if (transactionId != null) {
+        return typed.find(tx => String(tx.id) === String(transactionId)) ?? null;
+    }
+    if (recordId != null) {
+        const linked = typed.filter(tx => {
+            const id = type === 'income' ? tx.income_id ?? tx.incomeId : tx.expense_id ?? tx.expenseId;
+            return id != null && String(id) === String(recordId);
+        });
+        if (linked.length) return linked.length === 1 ? linked[0] : null;
+    }
+
+    const normTitle = stripAddPrefix(title).toLowerCase();
+    const normAmount = parseEntryAmount(amount);
+    const normDate = normalizeEntryDate(date);
+    if (!normTitle || normAmount === null || !normDate) return null;
+
+    const candidates = typed.filter(tx => {
+        const rawTitle = firstText(tx.title, tx.name, tx.source, tx.description);
+        const txAmount = parseEntryAmount(tx.amount);
+        return rawTitle.toLowerCase() === normTitle &&
+            txAmount !== null && Math.abs(txAmount - normAmount) <= 0.001 &&
+            normalizeEntryDate(tx.date || tx.created_at) === normDate;
+    });
+    if (candidates.length > 1 && requireUnique) {
+        throw new Error('Multiple financial records match this entry.');
+    }
+    return candidates.length === 1 ? candidates[0] : null;
+}
+
+export function findMatchingBookRecord(records, { type, title, amount, date, recordId }) {
+    if (!Array.isArray(records)) return null;
+    const entries = records.map(record => ({ ...normalizeBookEntry(record, type), type }));
+    return findMatchingTransaction(entries, { type, title, amount, date, transactionId: recordId, requireUnique: true });
+}

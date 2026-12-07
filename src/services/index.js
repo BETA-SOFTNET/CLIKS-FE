@@ -23,7 +23,6 @@ export * from './publicService';
 export * from './profileService';
 export * from './settingsService';
 export * from './meetupsService';
-export * from './stockService';
 export * from './goalWalletService';
 export * from './calculatorService';
 export * from './pitchesService';
@@ -42,4 +41,5 @@ export * from './staffingService';
 export * from './customerLoyaltyService';
 export * from './branchService';
 export * from './productsService';
+export * from './renewalService';
 

@@ -1043,7 +1043,7 @@ const BusinessPeople = () => {
     }, [transactions, searchTerm]);
 
     return (
-        <div className="people-page" style={{ background: 'var(--bg-color, #F0F9F4)', fontFamily: "'Inter', sans-serif" }}>
+        <div className="people-page" style={{ fontFamily: "'Inter', sans-serif" }}>
             {/* Header */}
             <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.042rem', flexWrap: 'wrap', gap: '0.68rem' }}>
                 <div>

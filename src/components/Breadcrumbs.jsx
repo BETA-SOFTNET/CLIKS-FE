@@ -28,7 +28,6 @@ const Breadcrumbs = ({ items }) => {
         'expenses': 'Expenses',
         'budget': 'Budget',
         'profile': 'Profile',
-        'stock': 'Stock',
         'reports': 'Reports',
         'statistics': 'Statistics',
         'budgets': 'Budgets',

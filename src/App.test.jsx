@@ -89,7 +89,7 @@ describe('App Smoke Tests', () => {
 
         // Should NOT see Sidebar
         await waitFor(() => {
-            expect(screen.queryByText('Stock')).not.toBeInTheDocument();
+            expect(screen.queryByText('Accounts')).not.toBeInTheDocument();
         });
     });
 });

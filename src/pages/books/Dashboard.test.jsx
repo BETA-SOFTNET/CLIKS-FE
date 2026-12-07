@@ -1,0 +1,208 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { goalWalletService, homeService, investmentsService, incomeService, expensesService, peopleService } from '../../services';
+import Dashboard from './Dashboard';
+import { refreshBookEntryViews } from '../../lib/bookEntry';
+
+vi.mock('../../context', () => ({
+    useAuth: () => ({ user: { id: 'shortcut-test' } }),
+    useCurrency: () => ({ formatCurrency: value => String(value) }),
+    useLanguage: () => ({ t: (_key, fallback) => fallback }),
+}));
+
+vi.mock('../../services', () => ({
+    homeService: { getBooksDashboardData: vi.fn(async () => ({})) },
+    incomeService: { getIncome: vi.fn(async () => []) },
+    expensesService: { getExpenses: vi.fn(async () => []) },
+    peopleService: { getPeople: vi.fn(async () => []) },
+    investmentsService: { getInvestments: vi.fn(async () => []) },
+    goalWalletService: { getWallets: vi.fn(async () => []) },
+}));
+
+// The browser check exercises the real exit animation. These tests cover selection state.
+vi.mock('framer-motion', () => ({
+    AnimatePresence: ({ children }) => children,
+    motion: { div: ({ initial, animate, exit, transition, ...props }) => <div {...props} /> },
+}));
+
+const storageKey = 'cliks_books_shortcuts_shortcut-test';
+const legacyKey = 'cliks_books_shortcuts';
+
+function renderDashboard() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = render(
+        <QueryClientProvider client={queryClient}>
+            <MemoryRouter><Dashboard /></MemoryRouter>
+        </QueryClientProvider>
+    );
+    return { ...page, queryClient };
+}
+
+async function openManager() {
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage Shortcuts' }));
+    return within(screen.getByRole('dialog', { name: 'Configure Quick Actions' }));
+}
+
+function savedButtons() {
+    return within(document.querySelector('.dashboard-shortcuts-container'));
+}
+
+function toggle(manager, name) {
+    fireEvent.click(manager.getByRole('checkbox', { name }));
+}
+
+function expectClosed() {
+    expect(document.querySelector('.dashboard-configure-modal')).toBeNull();
+}
+
+describe('Manage Shortcuts', { timeout: 12000 }, () => {
+    beforeEach(() => {
+        localStorage.clear();
+        vi.clearAllMocks();
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('applies an add and a remove only after Save and restores them after reloading', async () => {
+        localStorage.setItem(storageKey, JSON.stringify(['income']));
+        const write = vi.spyOn(Storage.prototype, 'setItem');
+        const page = renderDashboard();
+        const manager = await openManager();
+        const save = manager.getByRole('button', { name: 'Save Configuration' });
+        const initialRequests = homeService.getBooksDashboardData.mock.calls.length;
+        expect(save).toBeDisabled();
+        toggle(manager, 'Planner');
+        toggle(manager, 'Income');
+        expect(savedButtons().getByRole('button', { name: 'Income' })).toBeInTheDocument();
+        expect(savedButtons().queryByRole('button', { name: 'Planner' })).not.toBeInTheDocument();
+        expect(write).not.toHaveBeenCalled();
+        expect(homeService.getBooksDashboardData).toHaveBeenCalledTimes(initialRequests);
+
+        expect(save).toBeEnabled();
+        fireEvent.click(save);
+        expectClosed();
+        expect(write).toHaveBeenCalledExactlyOnceWith(storageKey, '["planner"]');
+        expect(savedButtons().getByRole('button', { name: 'Planner' })).toBeInTheDocument();
+        expect(savedButtons().queryByRole('button', { name: 'Income' })).not.toBeInTheDocument();
+
+        page.unmount();
+        renderDashboard();
+        const reopened = await openManager();
+        expect(reopened.getByRole('checkbox', { name: 'Planner' })).toBeChecked();
+        expect(reopened.getByRole('checkbox', { name: 'Income' })).not.toBeChecked();
+        expect(reopened.getByRole('button', { name: 'Save Configuration' })).toBeDisabled();
+        expect(write).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['Cancel', 'Close modal', 'backdrop', 'Escape'])('discards edits on %s', async (dismissal) => {
+        localStorage.setItem(legacyKey, JSON.stringify(['accounts', 'income']));
+        const write = vi.spyOn(Storage.prototype, 'setItem');
+        renderDashboard();
+        const manager = await openManager();
+        toggle(manager, 'Income');
+        toggle(manager, 'Income');
+        expect(manager.getByRole('button', { name: 'Save Configuration' })).toBeDisabled();
+        toggle(manager, 'Accounts');
+        toggle(manager, 'Planner');
+
+        const dialog = screen.getByRole('dialog');
+        if (dismissal === 'backdrop') fireEvent.click(dialog.parentElement);
+        else if (dismissal === 'Escape') fireEvent.keyDown(dialog, { key: 'Escape' });
+        else fireEvent.click(manager.getByRole('button', { name: dismissal }));
+        expectClosed();
+
+        const reopened = await openManager();
+        expect(reopened.getByRole('checkbox', { name: 'Accounts' })).toBeChecked();
+        expect(reopened.getByRole('checkbox', { name: 'Planner' })).not.toBeChecked();
+        expect(reopened.getByRole('button', { name: 'Save Configuration' })).toBeDisabled();
+        expect(write).not.toHaveBeenCalled();
+    });
+
+    it('persists an intentionally empty selection and ignores unsaved changes on reload', async () => {
+        localStorage.setItem(storageKey, JSON.stringify(['income']));
+        const firstPage = renderDashboard();
+        toggle(await openManager(), 'Income');
+        firstPage.unmount();
+
+        const secondPage = renderDashboard();
+        const manager = await openManager();
+        expect(manager.getByRole('checkbox', { name: 'Income' })).toBeChecked();
+        toggle(manager, 'Income');
+        fireEvent.click(manager.getByRole('button', { name: 'Save Configuration' }));
+        expectClosed();
+        expect(localStorage.getItem(storageKey)).toBe('[]');
+        secondPage.unmount();
+
+        renderDashboard();
+        expect((await openManager()).queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
+    });
+});
+
+
+
+const card = name => within(screen.getByText(name).closest('.dashboard-stat-card'));
+
+it('refreshes income and expense totals from the saved record queries after create, edit and delete', async () => {
+    homeService.getBooksDashboardData.mockResolvedValue({ income: 0, expenses: 0, people: { total: 0 } });
+    incomeService.getIncome.mockResolvedValue([{ income_amount: '500', amount: 0 }]);
+    expensesService.getExpenses.mockResolvedValue([{ expense_amount: '120.25' }]);
+    investmentsService.getInvestments.mockResolvedValue({ data: { rows: [
+        { current_value: '355' }, { status: 'sold', current_value: '100' },
+    ] } });
+    goalWalletService.getWallets.mockResolvedValue([{ id: 1 }, { id: 2, status: 'claimed' }]);
+    peopleService.getPeople.mockResolvedValue({ data: [{ id: 1 }], meta: { summary: { total_contacts: 2 } } });
+
+    const page = renderDashboard();
+    await screen.findByText('Total Income');
+    await waitFor(() => {
+        expect(card('Total Income').getByText('500')).toBeInTheDocument();
+        expect(card('Total Expenses').getByText('120.25')).toBeInTheDocument();
+        expect(card('Net Balance').getByText('379.75')).toBeInTheDocument();
+        expect(card('Active Investments').getByText('355')).toBeInTheDocument();
+        expect(card('Active Segregations').getByText('1 Records')).toBeInTheDocument();
+        expect(card('Active People').getByText('2 Contacts')).toBeInTheDocument();
+    });
+    for (const [action, rows, balance] of [
+        ['create', [{ amount: 120.25 }, { amount: 30 }], '349.75'],
+        ['update', [{ amount: 120.25 }, { amount: 50 }], '329.75'],
+        ['delete', [], '500'],
+    ]) {
+        expensesService.getExpenses.mockResolvedValue(rows);
+        refreshBookEntryViews(page.queryClient, { type: 'expense', action });
+        await waitFor(() => expect(card('Net Balance').getByText(balance)).toBeInTheDocument());
+    }
+    expect(card('Total Expenses').getByText('0')).toBeInTheDocument();
+
+    for (const [action, rows, balance] of [
+        ['create', [{ amount: 500 }, { amount: 25 }], '525'],
+        ['update', [{ amount: 500 }, { amount: 75 }], '575'],
+        ['delete', [], '0'],
+    ]) {
+        incomeService.getIncome.mockResolvedValue(rows);
+        refreshBookEntryViews(page.queryClient, { type: 'income', action });
+        await waitFor(() => expect(card('Total Income').getByText(balance)).toBeInTheDocument());
+        expect(card('Net Balance').getByText(balance)).toBeInTheDocument();
+    }
+});
+
+it('distinguishes a failed or incomplete response from a confirmed empty response', async () => {
+    homeService.getBooksDashboardData.mockRejectedValue(new Error('Summary unavailable'));
+    incomeService.getIncome.mockRejectedValue(new Error('Income unavailable'));
+    expensesService.getExpenses.mockResolvedValue([]);
+    investmentsService.getInvestments.mockResolvedValue([{ id: 1 }]);
+    goalWalletService.getWallets.mockResolvedValue([]);
+    peopleService.getPeople.mockRejectedValue(new Error('People unavailable'));
+    renderDashboard();
+
+    await screen.findByText('Total Income');
+    await waitFor(() => {
+        for (const name of ['Total Income', 'Net Balance', 'Active Investments', 'Active People']) {
+            expect(card(name).getByRole('heading', { level: 2 })).toHaveTextContent(/^\s*$/);
+        }
+        expect(screen.queryByText(/^(unavailable|live)$/i)).toBeNull();
+        expect(card('Total Expenses').getByText('0')).toBeInTheDocument();
+        expect(card('Active Segregations').getByText('0 Records')).toBeInTheDocument();
+    });
+});

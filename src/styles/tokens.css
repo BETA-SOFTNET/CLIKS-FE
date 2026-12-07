@@ -6,8 +6,8 @@
     --primary-hover: color-mix(in srgb, var(--primary) 78%, black);
     --primary-gradient: linear-gradient(135deg, var(--primary), var(--primary-hover));
     --accent-ink: color-mix(in srgb, var(--primary) 86%, black);
-    --accent-tint: color-mix(in srgb, var(--accent) 13%, white);
-    --accent-sidebar: color-mix(in srgb, var(--accent) 6%, white);
+    --accent-tint: #DCF2E4;
+    --accent-sidebar: #F0FDF4;
     --accent-focus: var(--accent-ink);
     --accent-shadow: color-mix(in srgb, var(--accent) 27%, transparent);
     --accent-topbar: color-mix(in srgb, var(--primary) 75%, black);
@@ -18,6 +18,8 @@
     --text-muted: #4B635A;
     --card-bg: #FFFFFF;
     --border-color: #DCF2E4;
+    --table-header-bg: #F8FAFC;
+    --table-header-color: #64748B;
     /* Slightly greener border to match bg */
 
     --card-blue: #10B981;
@@ -49,12 +51,20 @@
    DARK MODE THEME
    Triggered by data-theme="dark" on <html>
 ══════════════════════════════════════════════════════════════ */
-[data-theme='dark'] {
+:root[data-custom-accent='true'] {
+    --accent-tint: color-mix(in srgb, var(--accent) 13%, white);
+    --accent-sidebar: color-mix(in srgb, var(--accent) 6%, white);
+}
+
+[data-theme='dark'],
+:root[data-custom-accent='true'][data-theme='dark'] {
     --bg-color:     var(--dm-bg);
     --text-main:    var(--dm-text);
     --text-muted:   var(--dm-text-muted);
     --card-bg:      var(--dm-surface);
     --border-color: var(--dm-border);
+    --table-header-bg: var(--dm-surface-2);
+    --table-header-color: var(--dm-text-muted);
     --accent-ink: color-mix(in srgb, var(--accent) 39%, white);
     --accent-tint: color-mix(in srgb, var(--accent) 23%, var(--dm-surface));
     --accent-sidebar: color-mix(in srgb, var(--accent) 14%, #0B111E);

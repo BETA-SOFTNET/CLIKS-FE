@@ -36,7 +36,7 @@ import {
 } from 'lucide-react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { goalWalletService, homeService, investmentsService, peopleService } from '../../services';
+import { goalWalletService, homeService, investmentsService, peopleService, transactionsService } from '../../services';
 import { bookEntriesQuery } from '../../hooks/useBookEntries';
 import { isWalletClaimed } from '../../services/goalWalletService';
 import { extractFinancialRows, parseEntryAmount } from '../../lib/bookEntry';
@@ -92,8 +92,9 @@ const focusShortcutDialog = (element) => {
 
 function sumAmounts(rows, getAmount) {
     if (!rows) return null;
-    const amounts = rows.map(getAmount);
-    return amounts.some(amount => amount == null) ? null : amounts.reduce((sum, amount) => sum + amount, 0);
+    if (rows.length === 0) return 0;
+    const amounts = rows.map(getAmount).filter(amount => amount != null);
+    return amounts.length === 0 ? null : amounts.reduce((sum, amount) => sum + amount, 0);
 }
 
 const BooksDashboard = () => {
@@ -167,7 +168,7 @@ const BooksDashboard = () => {
         }
     };
 
-    const { data: stats, refetch } = useQuery({
+    const homeQuery = useQuery({
         queryKey: ['books-dashboard-data'],
         queryFn: homeService.getBooksDashboardData,
         select: (res) => res?.data || res,
@@ -175,22 +176,37 @@ const BooksDashboard = () => {
         refetchOnMount: true,
         refetchOnWindowFocus: true
     });
+    const { data: stats, refetch } = homeQuery;
 
-    const incomeQuery = useQuery(bookEntriesQuery('income'));
-    const expenseQuery = useQuery(bookEntriesQuery('expense'));
+    const liveQueryOptions = {
+        staleTime: 0,
+        refetchOnMount: true,
+        refetchOnWindowFocus: true,
+    };
+
+    const incomeQuery = useQuery({ ...bookEntriesQuery('income'), ...liveQueryOptions });
+    const expenseQuery = useQuery({ ...bookEntriesQuery('expense'), ...liveQueryOptions });
+    const transactionsQuery = useQuery({
+        queryKey: ['transactions'],
+        queryFn: () => transactionsService.getTransactions(),
+        ...liveQueryOptions,
+    });
     const investmentQuery = useQuery({
         queryKey: ['investments'],
         queryFn: async () => extractFinancialRows(await investmentsService.getInvestments(), 'investments'),
+        ...liveQueryOptions,
     });
     const walletQuery = useQuery({
         queryKey: ['purpose-wallets'],
         queryFn: () => goalWalletService.getWallets(),
+        ...liveQueryOptions,
     });
     const peopleQuery = useQuery({
         queryKey: ['people-list', ''],
         queryFn: () => peopleService.getPeople({ search: '' }),
         select: response => parseEntryAmount(response?.meta?.summary?.total_contacts, response?.meta?.total) ??
             extractFinancialRows(response, 'people').length,
+        ...liveQueryOptions,
     });
 
     React.useEffect(() => {
@@ -202,16 +218,60 @@ const BooksDashboard = () => {
     }, [refetch]);
 
     const summaryPeople = stats?.people;
-    const contactsCount = peopleQuery.data ?? (Array.isArray(summaryPeople) ? summaryPeople.length :
-        parseEntryAmount(summaryPeople?.total, summaryPeople?.count, summaryPeople));
-    const income = sumAmounts(incomeQuery.data, entry => entry.amount);
-    const expenses = sumAmounts(expenseQuery.data, entry => entry.amount);
+    const summaryPeopleCount = Array.isArray(summaryPeople) ? summaryPeople.length :
+        parseEntryAmount(summaryPeople?.total, summaryPeople?.count, summaryPeople);
+    const summaryIncome = parseEntryAmount(stats?.income);
+    const summaryExpenses = parseEntryAmount(stats?.expenses);
+    const summaryInvestments = parseEntryAmount(stats?.investments);
+    const summarySegregations = typeof stats?.wallets === 'object' && stats?.wallets !== null
+        ? parseEntryAmount(stats.wallets.total, stats.wallets.count)
+        : parseEntryAmount(stats?.segregation_count, stats?.segregations);
+
+    const txRows = Array.isArray(transactionsQuery.data) ? transactionsQuery.data : [];
+    const txIncomeRows = txRows.filter(tx => String(tx?.type ?? '').toLowerCase() === 'income');
+    const txExpenseRows = txRows.filter(tx => String(tx?.type ?? '').toLowerCase() === 'expense');
+    const txIncome = txIncomeRows.length > 0
+        ? sumAmounts(txIncomeRows, tx => parseEntryAmount(tx.amount))
+        : null;
+    const txExpenses = txExpenseRows.length > 0
+        ? sumAmounts(txExpenseRows, tx => parseEntryAmount(tx.amount))
+        : null;
+
+    const listIncome = sumAmounts(incomeQuery.data, entry => entry.amount);
+    const listExpenses = sumAmounts(expenseQuery.data, entry => entry.amount);
+
+    const contactsCount = peopleQuery.data ?? summaryPeopleCount;
+    const income = (listIncome != null && (listIncome > 0 || txIncome == null))
+        ? listIncome
+        : (txIncome ?? summaryIncome);
+    const expenses = (listExpenses != null && (listExpenses > 0 || txExpenses == null))
+        ? listExpenses
+        : (txExpenses ?? summaryExpenses);
     const balance = income == null || expenses == null ? null : income - expenses;
     const activeInvestments = investmentQuery.data?.filter(record =>
         !['closed', 'sold', 'inactive'].includes(String(record.status ?? '').trim().toLowerCase()),
     );
-    const investmentValue = sumAmounts(activeInvestments, record => parseEntryAmount(record.current_value, record.currentValue));
-    const segregationsCount = walletQuery.data?.filter(wallet => !isWalletClaimed(wallet)).length;
+    const investmentValue = sumAmounts(activeInvestments, record => parseEntryAmount(
+        record.current_value,
+        record.currentValue,
+        record.current_amount,
+        record.currentAmount,
+        record.invested_amount,
+        record.investedAmount,
+        record.amount,
+        record.value,
+    )) ?? summaryInvestments;
+    const segregationsCount = (walletQuery.data
+        ? walletQuery.data.filter(wallet => !isWalletClaimed(wallet)).length
+        : null) ?? summarySegregations;
+
+    const failedMetrics = [
+        income == null && incomeQuery.isError && 'Income',
+        expenses == null && expenseQuery.isError && 'Expenses',
+        investmentValue == null && investmentQuery.isError && 'Investments',
+        contactsCount == null && peopleQuery.isError && 'People',
+        segregationsCount == null && walletQuery.isError && 'Segregations',
+    ].filter(Boolean);
 
     const currencyValue = value => value == null ? null : formatCurrency(value);
     const metrics = [
@@ -295,6 +355,11 @@ const BooksDashboard = () => {
             </div>
 
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: '0.906rem' }}>
+                {failedMetrics.length > 0 && (
+                    <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', fontSize: '0.816rem', fontWeight: 600, margin: '0 0 0.75rem 0' }}>
+                        Unable to load {failedMetrics.join(', ')} data from the server.
+                    </p>
+                )}
                 <div className="dashboard-stats-grid">
                     {metrics.map((stat, idx) => (
                         <div
@@ -352,7 +417,7 @@ const BooksDashboard = () => {
                                     textOverflow: 'ellipsis'
                                 }}
                             >
-                                {stat.value ?? '\u00a0'}
+                                {stat.value ?? '—'}
                             </h2>
                         </div>
                     ))}

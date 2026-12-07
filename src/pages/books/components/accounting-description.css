@@ -1,6 +1,6 @@
 .finance-table-wrapper .accounting-description-cell {
     padding: 0.544rem 0.68rem;
-    color: var(--text-muted);
+    color: var(--text-main);
     text-align: center;
 }
 
@@ -20,10 +20,9 @@
 }
 
 button.accounting-description-preview {
-    color: var(--accent-ink);
+    color: var(--text-main);
     cursor: pointer;
-    text-decoration: underline;
-    text-underline-offset: 0.15em;
+    text-decoration: none;
 }
 
 button.accounting-description-preview:focus-visible {
@@ -86,6 +85,101 @@ button.accounting-description-preview:focus-visible {
 .accounting-description-body p {
     margin: 0;
     white-space: pre-wrap;
+}
+
+.accounting-income-row {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.accounting-income-row:hover {
+    background-color: var(--bg-subtle, rgba(15, 23, 42, 0.03));
+}
+
+.income-details-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.income-details-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0;
+}
+
+.income-details-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.income-details-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.income-details-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+}
+
+.income-details-value {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--text-main);
+    overflow-wrap: anywhere;
+}
+
+.income-details-name {
+    font-weight: 700;
+}
+
+.income-details-description {
+    white-space: pre-wrap;
+    line-height: 1.5;
+}
+
+.income-details-amount {
+    font-weight: 800;
+    color: #10B981;
+}
+
+.income-details-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border-color, #E2E8F0);
+}
+
+.income-details-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.45rem 0.8rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.income-details-edit-btn {
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    color: #2563EB;
+}
+
+.income-details-delete-btn {
+    background: #FEF2F2;
+    border: 1px solid #FECACA;
+    color: #EF4444;
 }
 
 @media (prefers-reduced-motion: reduce) {

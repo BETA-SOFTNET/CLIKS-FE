@@ -107,6 +107,7 @@ const Segregation = () => {
 
     const refreshSavedWallet = async (id, payload, message) => {
         await queryClient.invalidateQueries({ queryKey: ['purpose-wallets'] });
+        queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
         if (Object.hasOwn(payload, 'target_date')) {
             const state = queryClient.getQueryState(['purpose-wallets']);
             const saved = id == null ? undefined : state?.data?.find(wallet => String(wallet.id) === String(id));
@@ -144,6 +145,7 @@ const Segregation = () => {
                 });
             });
             queryClient.invalidateQueries({ queryKey: ['purpose-wallets'] });
+            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             closeAddMoneyModal();
             showToast("Funds allocated successfully!");
         },
@@ -156,6 +158,7 @@ const Segregation = () => {
         mutationFn: goalWalletService.claimWallet,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['purpose-wallets'] });
+            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             showToast("Congratulations! Wallet target achieved and claimed successfully!");
         },
         onError: (err) => {
@@ -167,6 +170,7 @@ const Segregation = () => {
         mutationFn: goalWalletService.deleteWallet,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['purpose-wallets'] });
+            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
         }
     });
 

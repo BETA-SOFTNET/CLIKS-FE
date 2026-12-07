@@ -51,13 +51,7 @@
    DARK MODE THEME
    Triggered by data-theme="dark" on <html>
 ══════════════════════════════════════════════════════════════ */
-:root[data-custom-accent='true'] {
-    --accent-tint: color-mix(in srgb, var(--accent) 13%, white);
-    --accent-sidebar: color-mix(in srgb, var(--accent) 6%, white);
-}
-
-[data-theme='dark'],
-:root[data-custom-accent='true'][data-theme='dark'] {
+[data-theme='dark'] {
     --bg-color:     var(--dm-bg);
     --text-main:    var(--dm-text);
     --text-muted:   var(--dm-text-muted);

@@ -28,6 +28,8 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { paymentService } from '../services/paymentService';
 import { transactionsService } from '../services/transactionsService';
+import { incomeService } from '../services/incomeService';
+import { expensesService } from '../services/expensesService';
 import { apiClient } from '../api/client';
 import '../App.css';
 import { useCurrency } from '../context';
@@ -310,33 +312,47 @@ const BusinessPayments = () => {
         }
 
         try {
-            if (txForm.type === 'income') {
-                await paymentService.receivePayment({
-                    customer_name: txForm.title,
-                    invoice_id: txForm.reference || `TXN-${Date.now().toString().slice(-6)}`,
-                    amount: amt,
-                    payment_mode: txForm.payment_mode,
-                    reference_number: txForm.reference || `REF-${Date.now().toString().slice(-6)}`
-                }).catch(() => {});
-            } else {
-                await paymentService.paySupplier({
-                    supplier_name: txForm.title,
-                    purchase_id: txForm.reference || `TXN-${Date.now().toString().slice(-6)}`,
-                    amount: amt,
-                    payment_mode: txForm.payment_mode,
-                    reference_number: txForm.reference || `REF-${Date.now().toString().slice(-6)}`
-                }).catch(() => {});
-            }
+            const title = txForm.title.trim();
+            const category = txForm.category || (txForm.type === 'income' ? 'Sales & Revenue' : 'Other Expense');
+            const notes = txForm.notes || txForm.reference || '';
+            const isIncome = txForm.type === 'income';
 
-            // Sync with transactions ledger
             await transactionsService.createTransaction({
-                type: txForm.type === 'income' ? 'Income' : 'Expense',
-                title: txForm.title,
-                category: txForm.category || (txForm.type === 'income' ? 'Sales & Revenue' : 'Other Expense'),
+                type: isIncome ? 'Income' : 'Expense',
+                title,
+                name: title,
+                description: title,
+                category,
                 amount: amt,
                 date: txForm.date,
-                notes: txForm.notes || txForm.reference || ''
-            }).catch(() => {});
+                notes
+            });
+
+            if (isIncome) {
+                await incomeService.createIncome({
+                    title,
+                    name: title,
+                    source: title,
+                    category,
+                    amount: amt,
+                    date: txForm.date,
+                    payment_mode: txForm.payment_mode,
+                    payment_method: txForm.payment_mode,
+                    notes
+                }).catch(() => {});
+            } else {
+                await expensesService.createExpense({
+                    title,
+                    name: title,
+                    description: title,
+                    category,
+                    amount: amt,
+                    date: txForm.date,
+                    payment_mode: txForm.payment_mode,
+                    payment_method: txForm.payment_mode,
+                    notes
+                }).catch(() => {});
+            }
 
             queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
             queryClient.invalidateQueries({ queryKey: ['transactions'] });
@@ -345,6 +361,7 @@ const BusinessPayments = () => {
             queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            queryClient.invalidateQueries({ queryKey: ['budgets'] });
 
             if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: txForm.type, amount: amt } }));

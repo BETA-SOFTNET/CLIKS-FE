@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { goalWalletService, homeService, investmentsService, incomeService, expensesService, peopleService } from '../../services';
+import { goalWalletService, homeService, investmentsService, incomeService, expensesService, peopleService, transactionsService } from '../../services';
 import Dashboard from './Dashboard';
 import { refreshBookEntryViews } from '../../lib/bookEntry';
 
@@ -19,6 +19,7 @@ vi.mock('../../services', () => ({
     peopleService: { getPeople: vi.fn(async () => []) },
     investmentsService: { getInvestments: vi.fn(async () => []) },
     goalWalletService: { getWallets: vi.fn(async () => []) },
+    transactionsService: { getTransactions: vi.fn(async () => []) },
 }));
 
 // The browser check exercises the real exit animation. These tests cover selection state.
@@ -199,10 +200,68 @@ it('distinguishes a failed or incomplete response from a confirmed empty respons
     await screen.findByText('Total Income');
     await waitFor(() => {
         for (const name of ['Total Income', 'Net Balance', 'Active Investments', 'Active People']) {
-            expect(card(name).getByRole('heading', { level: 2 })).toHaveTextContent(/^\s*$/);
+            expect(card(name).getByRole('heading', { level: 2 })).toHaveTextContent('—');
         }
-        expect(screen.queryByText(/^(unavailable|live)$/i)).toBeNull();
+        expect(screen.getByRole('alert')).toHaveTextContent(/Unable to load Income, People data/i);
+        expect(screen.queryByText(/^(unavailable|live|loading|last known)$/i)).toBeNull();
         expect(card('Total Expenses').getByText('0')).toBeInTheDocument();
         expect(card('Active Segregations').getByText('0 Records')).toBeInTheDocument();
+    });
+});
+
+it('falls back to homeService summary when list queries fail and syncs investments, people, and segregations on invalidation', async () => {
+    homeService.getBooksDashboardData.mockResolvedValue({
+        income: 1200,
+        expenses: 450,
+        investments: 800,
+        people: 5,
+        wallets: { total: 3 },
+    });
+    incomeService.getIncome.mockRejectedValue(new Error('List unavailable'));
+    expensesService.getExpenses.mockRejectedValue(new Error('List unavailable'));
+    investmentsService.getInvestments.mockRejectedValue(new Error('List unavailable'));
+    goalWalletService.getWallets.mockRejectedValue(new Error('List unavailable'));
+    peopleService.getPeople.mockRejectedValue(new Error('List unavailable'));
+
+    const page = renderDashboard();
+    await screen.findByText('Total Income');
+    await waitFor(() => {
+        expect(card('Total Income').getByText('1200')).toBeInTheDocument();
+        expect(card('Total Expenses').getByText('450')).toBeInTheDocument();
+        expect(card('Net Balance').getByText('750')).toBeInTheDocument();
+        expect(card('Active Investments').getByText('800')).toBeInTheDocument();
+        expect(card('Active People').getByText('5 Contacts')).toBeInTheDocument();
+        expect(card('Active Segregations').getByText('3 Records')).toBeInTheDocument();
+    });
+
+    investmentsService.getInvestments.mockResolvedValue({ data: { rows: [{ current_value: 950 }] } });
+    goalWalletService.getWallets.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+    peopleService.getPeople.mockResolvedValue({ data: [{ id: 1 }, { id: 2 }, { id: 3 }], meta: { summary: { total_contacts: 6 } } });
+
+    await page.queryClient.invalidateQueries({ queryKey: ['investments'] });
+    await page.queryClient.invalidateQueries({ queryKey: ['purpose-wallets'] });
+    await page.queryClient.invalidateQueries({ queryKey: ['people-list'] });
+
+    await waitFor(() => {
+        expect(card('Active Investments').getByText('950')).toBeInTheDocument();
+        expect(card('Active Segregations').getByText('2 Records')).toBeInTheDocument();
+        expect(card('Active People').getByText('6 Contacts')).toBeInTheDocument();
+    });
+});
+
+it('reflects income and expense totals from transactions when /income or /expenses are empty', async () => {
+    incomeService.getIncome.mockResolvedValue([]);
+    expensesService.getExpenses.mockResolvedValue([]);
+    transactionsService.getTransactions.mockResolvedValue([
+        { id: 't1', type: 'Income', amount: 6000 },
+        { id: 't2', type: 'Expense', amount: 5000 },
+    ]);
+
+    renderDashboard();
+    await screen.findByText('Total Income');
+    await waitFor(() => {
+        expect(card('Total Income').getByText('6000')).toBeInTheDocument();
+        expect(card('Total Expenses').getByText('5000')).toBeInTheDocument();
+        expect(card('Net Balance').getByText('1000')).toBeInTheDocument();
     });
 });

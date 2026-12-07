@@ -845,13 +845,13 @@
 }
 
 .top-nav-links {
-    position: relative;
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
     display: flex;
-    flex: 1;
-    min-width: 0;
     align-items: center;
     justify-content: center;
-    margin: 0 0.5rem;
+    margin: 0;
     z-index: 10;
     pointer-events: auto;
     transition: all 0.3s ease;

@@ -551,6 +551,7 @@ const BusinessPeople = () => {
         mutationFn: (data) => peopleService.createPerson(data),
         onSuccess: async (data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['people-list'] });
+            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             setIsContactModalOpen(false);
             setContactForm({ name: '', role_type: 'friend', phone: '', email: '', company: '', relationship: '', contact_info: '' });
             alert('Contact added and invitation request sent.');
@@ -602,6 +603,7 @@ const BusinessPeople = () => {
         onSuccess: async (_, variables) => {
             queryClient.invalidateQueries({ queryKey: ['people-list'] });
             queryClient.invalidateQueries({ queryKey: ['person-detail', variables.id] });
+            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             setIsContactModalOpen(false);
             setEditingContactId(null);
             setContactForm({ name: '', role_type: 'friend', phone: '', email: '', company: '', relationship: '', contact_info: '' });
@@ -641,6 +643,7 @@ const BusinessPeople = () => {
         mutationFn: (id) => peopleService.deletePerson(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['people-list'] });
+            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             alert('Contact deleted successfully.');
         }
     });

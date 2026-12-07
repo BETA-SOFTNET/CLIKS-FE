@@ -602,7 +602,35 @@ export default function BetaClub({ openAuthModal = null }) {
             {/* Marketplace Tab */}
             {activeTab === 'directory' && (
                 <div>
-                    {isMarketplaceLoading ? (
+                    {true ? (
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minHeight: '240px',
+                            background: 'var(--card-bg, #ffffff)',
+                            borderRadius: '16px',
+                            border: '1px dashed var(--border-color, #cbd5e1)',
+                            padding: '2.5rem 1.5rem'
+                        }}>
+                            <span style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                padding: '0.55rem 1.4rem',
+                                borderRadius: '999px',
+                                background: '#FFF7ED',
+                                color: '#EA580C',
+                                border: '1px solid #FDBA74',
+                                fontSize: '0.85rem',
+                                fontWeight: '800',
+                                letterSpacing: '0.08em',
+                                textTransform: 'uppercase'
+                            }}>
+                                COMING SOON
+                            </span>
+                        </div>
+                    ) : isMarketplaceLoading ? (
                         <div style={{ textAlign: 'center', padding: '3.625rem', color: '#64748b' }}>Loading verified deals...</div>
                     ) : marketplacePitches.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '3.625rem 1.812rem', background: 'white', borderRadius: '16px', border: '1px dashed #cbd5e1', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>

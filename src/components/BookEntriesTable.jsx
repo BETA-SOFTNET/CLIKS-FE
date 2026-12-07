@@ -5,7 +5,7 @@ import BookEntryDialog from './BookEntryDialog';
 
 const MISSING = '\u2014';
 
-export default function BookEntriesTable({ type, entries, onDelete, isDeleting }) {
+export default function BookEntriesTable({ type, entries, onDelete, isDeleting, isError = false }) {
     const [viewing, setViewing] = useState(null);
     const pendingEdit = useRef(null);
     const isIncome = type === 'income';
@@ -17,7 +17,7 @@ export default function BookEntriesTable({ type, entries, onDelete, isDeleting }
                 <table className={`book-entries-table ${isIncome ? 'income-table' : 'expense-table'}`}>
                     <thead>
                         <tr>
-                            <th scope="col">{isIncome ? 'Source Name' : 'Description'}</th>
+                            <th scope="col">Source Name</th>
                             <th scope="col">Category</th>
                             <th scope="col">Date</th>
                             {!isIncome && <th scope="col">Method</th>}
@@ -28,7 +28,9 @@ export default function BookEntriesTable({ type, entries, onDelete, isDeleting }
                     <tbody>
                         {entries.length === 0 ? (
                             <tr className="entry-empty-row">
-                                <td colSpan={isIncome ? 5 : 6}>No {type} records found.</td>
+                                <td colSpan={isIncome ? 5 : 6}>
+                                    {isError ? `Unable to load ${type} records.` : `No ${type} records found.`}
+                                </td>
                             </tr>
                         ) : entries.map((entry, index) => (
                             <tr key={entry.id ?? index} className="entry-book-row" onClick={() => setViewing(entry)}>
@@ -96,7 +98,7 @@ export default function BookEntriesTable({ type, entries, onDelete, isDeleting }
                     <>
                         <dl className="book-entry-fields book-entry-details-fields">
                             <div>
-                                <dt className="book-entry-label">{isIncome ? 'Income source' : 'Description'}</dt>
+                                <dt className="book-entry-label">Source Name</dt>
                                 <dd>{viewing.title || MISSING}</dd>
                             </div>
                             <div className="book-entry-grid">

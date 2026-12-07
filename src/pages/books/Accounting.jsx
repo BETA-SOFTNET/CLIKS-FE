@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { DollarSign, IndianRupee, Trash2, Pencil, Briefcase, Plus, Search, Filter, X, ArrowUpDown, ChevronDown, SortAsc, SortDesc, TrendingUp, TrendingDown, PieChart, ShieldCheck, Bell, Home, Heart, ArrowUpRight } from 'lucide-react';
 import { useAuth } from '../../context';
 import { transactionsService, homeService, financePlusService, investmentsService, accountsService, incomeService, expensesService } from '../../services';
-import { findMatchingBookRecord } from '../../lib/bookEntry';
+import { findMatchingBookRecord, normalizeEntryDate } from '../../lib/bookEntry';
+import { bookEntriesQuery } from '../../hooks/useBookEntries';
 import { useQueryClient, useQuery, useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,7 +20,7 @@ import { plannedPaymentsService } from '../../services';
 import FinanceAnalytics from './components/FinanceAnalytics';
 import FinanceReports from './components/FinanceReports';
 import FinanceSettings from './components/FinanceSettings';
-import AccountingDescriptionCell, { AccountingDescriptionDialog } from './components/AccountingDescription';
+import AccountingDescriptionCell, { AccountingDescriptionDialog, IncomeDetailsDialog } from './components/AccountingDescription';
 
 /* ─── Storage keys scoped per user ────────────────────────────── */
 const incomeKey = (uid) => `cliks_finance_income_v2_${uid}`;
@@ -179,6 +180,7 @@ const Accounting = () => {
     const { data: pensionRecords = [] } = useQuery({ queryKey: ['pension-records'], queryFn: financePlusService.getPensionRecords, enabled: !!uid && uid !== 'guest' });
     const { data: notifications = [] } = useQuery({ queryKey: ['finance-notifications'], queryFn: financePlusService.getNotifications, enabled: !!uid && uid !== 'guest' });
     const { data: dbTransactions } = useQuery({ queryKey: ['transactions'], queryFn: () => transactionsService.getTransactions(), enabled: !!uid && uid !== 'guest' });
+    const { data: bookExpenseEntries = [] } = useQuery({ ...bookEntriesQuery('expense'), enabled: !!uid && uid !== 'guest' });
     const { data: plannedPayments = [], isLoading: isPlannedLoading } = useQuery({
         queryKey: ['planned-payments'],
         queryFn: async () => {
@@ -202,6 +204,7 @@ const Accounting = () => {
     const refreshInvestments = () => {
         queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
         queryClient.invalidateQueries({ queryKey: ['investments'] });
+        queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
     };
     const investmentCreateMutation = useMutation({ mutationFn: (data) => investmentsService.createInvestment(data), onSuccess: refreshInvestments });
     const investmentDeleteMutation = useMutation({ mutationFn: (id) => investmentsService.deleteInvestment(id), onSuccess: refreshInvestments });
@@ -367,6 +370,7 @@ const Accounting = () => {
 
     // Filter states
     const [selectedDescription, setSelectedDescription] = useState(null);
+    const [selectedIncomeRecord, setSelectedIncomeRecord] = useState(null);
     const [incomeFilters, setIncomeFilters] = useState({ name: { search: '', sort: '' }, description: { search: '', sort: '' }, amount: { search: '', sort: '' }, date: { search: '', sort: '' } });
     const [expenseFilters, setExpenseFilters] = useState({ name: { search: '', sort: '' }, description: { search: '', sort: '' }, amount: { search: '', sort: '' }, date: { search: '', sort: '' } });
     const [addIncomeFilters, setAddIncomeFilters] = useState({ name: { search: '', sort: '' }, description: { search: '', sort: '' }, amount: { search: '', sort: '' }, date: { search: '', sort: '' } });
@@ -647,62 +651,46 @@ const Accounting = () => {
         const today = new Date();
         const currentYear = today.getFullYear();
         const currentMonthIdx = today.getMonth(); // 0-11
-        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const currentMonthName = months[currentMonthIdx];
+        const currentMonthPrefix = `${currentYear}-${String(currentMonthIdx + 1).padStart(2, '0')}`;
 
         const allExpenses = [...expenses, ...additionalExpenses];
-        return allExpenses.reduce((sum, e) => {
-            if (!e.date) {
-                // If expense has no date, treat as monthly recurring current expense
-                return sum + (parseFloat(e.amount) || 0);
-            }
-            const dateStr = String(e.date).trim();
-            let match = false;
+        const isCurrentMonthDate = (rawDate) => {
+            if (!rawDate) return true;
+            const normalized = normalizeEntryDate(rawDate);
+            if (normalized && normalized.startsWith(currentMonthPrefix)) return true;
+            const dateStr = String(rawDate).trim();
             if (dateStr.includes('-')) {
-                // e.g. YYYY-MM-DD or DD-MM-YYYY
                 const parts = dateStr.split('-');
                 if (parts[0].length === 4) {
-                    const yr = parseInt(parts[0], 10);
-                    const mo = parseInt(parts[1], 10);
-                    match = (yr === currentYear && mo === (currentMonthIdx + 1));
-                } else if (parts[2] && parts[2].length === 4) {
-                    const yr = parseInt(parts[2], 10);
-                    const mo = parseInt(parts[1], 10);
-                    match = (yr === currentYear && mo === (currentMonthIdx + 1));
+                    return parseInt(parts[0], 10) === currentYear && parseInt(parts[1], 10) === (currentMonthIdx + 1);
+                }
+                if (parts[2] && parts[2].length === 4) {
+                    return parseInt(parts[2], 10) === currentYear && parseInt(parts[1], 10) === (currentMonthIdx + 1);
                 }
             } else if (dateStr.includes('/')) {
-                // e.g. DD/MM/YYYY or YYYY/MM/DD
                 const parts = dateStr.split('/');
                 if (parts[0].length === 4) {
-                    const yr = parseInt(parts[0], 10);
-                    const mo = parseInt(parts[1], 10);
-                    match = (yr === currentYear && mo === (currentMonthIdx + 1));
-                } else if (parts[2] && parts[2].length === 4) {
-                    const yr = parseInt(parts[2], 10);
-                    const mo = parseInt(parts[1], 10);
-                    match = (yr === currentYear && mo === (currentMonthIdx + 1));
+                    return parseInt(parts[0], 10) === currentYear && parseInt(parts[1], 10) === (currentMonthIdx + 1);
                 }
-            } else {
-                const parts = dateStr.split(' ');
-                if (parts.length === 3) {
-                    // e.g. "15 Nov 2026" or "15 Nov, 2026"
-                    const monthPart = parts[1].replace(',', '').substring(0, 3);
-                    const yearPart = parts[2].replace(',', '');
-                    match = (monthPart.toLowerCase() === currentMonthName.toLowerCase() && yearPart === String(currentYear));
+                if (parts[2] && parts[2].length === 4) {
+                    return parseInt(parts[2], 10) === currentYear && parseInt(parts[1], 10) === (currentMonthIdx + 1);
                 }
             }
+            const parsedDate = new Date(dateStr);
+            return !isNaN(parsedDate.getTime()) && parsedDate.getFullYear() === currentYear && parsedDate.getMonth() === currentMonthIdx;
+        };
 
-            // Fallback: try parsing with native Date if not matched
-            if (!match) {
-                const parsedDate = new Date(dateStr);
-                if (!isNaN(parsedDate.getTime())) {
-                    match = (parsedDate.getFullYear() === currentYear && parsedDate.getMonth() === currentMonthIdx);
-                }
-            }
+        const txMonthlyTotal = allExpenses.reduce((sum, e) => (
+            isCurrentMonthDate(e.date) ? sum + (parseFloat(e.amount) || 0) : sum
+        ), 0);
 
-            return match ? sum + (parseFloat(e.amount) || 0) : sum;
-        }, 0);
-    }, [expenses, additionalExpenses]);
+        if (txMonthlyTotal > 0 || !Array.isArray(bookExpenseEntries) || bookExpenseEntries.length === 0) {
+            return txMonthlyTotal;
+        }
+        return bookExpenseEntries.reduce((sum, e) => (
+            isCurrentMonthDate(e.date) ? sum + (parseFloat(e.amount) || 0) : sum
+        ), 0);
+    }, [expenses, additionalExpenses, bookExpenseEntries]);
 
     const budgetRemaining = budget - currentMonthExpenses;
 
@@ -1762,18 +1750,23 @@ const Accounting = () => {
                             {filteredAdditionalIncome.length > 0 && (
                                 <tbody>
                                     {filteredAdditionalIncome.map(i => (
-                                        <tr key={i.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                        <tr
+                                            key={i.id}
+                                            className="accounting-income-row"
+                                            style={{ borderBottom: '1px solid #F1F5F9' }}
+                                            onClick={() => setSelectedIncomeRecord({ section: 'additional', record: i })}
+                                        >
                                             <td style={{ padding: '0.544rem 0.68rem', fontWeight: 700, color: '#10B981', textAlign: 'center' }}>{i.name}</td>
-                                            <AccountingDescriptionCell name={i.name} description={i.description} onOpen={setSelectedDescription} />
+                                            <AccountingDescriptionCell name={i.name} description={i.description} />
                                             <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>{formatDateDisplay(i.date)}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>{formatTimeDisplay(i.time, i.date)}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', fontWeight: 800, textAlign: 'center' }}>{currencySymbol}{parseFloat(i.amount).toLocaleString('en-IN')}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>
                                                 <div style={{ display: 'flex', gap: '0.363rem', justifyContent: 'center' }}>
-                                                    <button onClick={() => handleEditAddIncomeSource(i)} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#2563EB' }}>
+                                                    <button onClick={(e) => { e.stopPropagation(); handleEditAddIncomeSource(i); }} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#2563EB' }}>
                                                         <Pencil size={14} />
                                                     </button>
-                                                    <button onClick={() => handleDeleteAddIncomeSource(i.id)} style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#EF4444' }}>
+                                                    <button onClick={(e) => { e.stopPropagation(); handleDeleteAddIncomeSource(i.id); }} style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#EF4444' }}>
                                                         <Trash2 size={14} />
                                                     </button>
                                                 </div>
@@ -2109,19 +2102,24 @@ const Accounting = () => {
                             {filteredIncome.length > 0 && (
                                 <tbody>
                                     {filteredIncome.map(i => (
-                                        <tr key={i.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                        <tr
+                                            key={i.id}
+                                            className="accounting-income-row"
+                                            style={{ borderBottom: '1px solid #F1F5F9' }}
+                                            onClick={() => setSelectedIncomeRecord({ section: 'fixed', record: i })}
+                                        >
                                             <td style={{ padding: '0.544rem 0.68rem', fontWeight: 700, color: '#10B981', textAlign: 'center' }}>{i.name}</td>
-                                            <AccountingDescriptionCell name={i.name} description={i.description} onOpen={setSelectedDescription} />
+                                            <AccountingDescriptionCell name={i.name} description={i.description} />
                                             <td style={{ padding: '0.544rem 0.68rem', color: '#1E293B', fontWeight: 500, textAlign: 'center' }}>{formatDateDisplay(i.date)}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', color: '#1E293B', fontWeight: 500, textAlign: 'center' }}>{formatTimeDisplay(i.time, i.date)}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{i.schedule || 'Monthly'}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', fontWeight: 800, color: '#10B981', textAlign: 'center' }}>{currencySymbol}{(parseFloat(i.amount) || 0).toLocaleString('en-IN')}</td>
                                             <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>
                                                 <div style={{ display: 'flex', gap: '0.363rem', justifyContent: 'center' }}>
-                                                    <button onClick={() => handleEditIncomeSource(i)} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#2563EB' }}>
+                                                    <button onClick={(e) => { e.stopPropagation(); handleEditIncomeSource(i); }} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#2563EB' }}>
                                                         <Pencil size={14} />
                                                     </button>
-                                                    <button onClick={() => handleDeleteIncomeSource(i.id)} style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#EF4444' }}>
+                                                    <button onClick={(e) => { e.stopPropagation(); handleDeleteIncomeSource(i.id); }} style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#EF4444' }}>
                                                         <Trash2 size={14} />
                                                     </button>
                                                 </div>
@@ -2309,6 +2307,18 @@ const Accounting = () => {
 
             {selectedDescription && (
                 <AccountingDescriptionDialog {...selectedDescription} onClose={() => setSelectedDescription(null)} />
+            )}
+
+            {selectedIncomeRecord && (
+                <IncomeDetailsDialog
+                    record={selectedIncomeRecord.record}
+                    dateLabel={formatDateDisplay(selectedIncomeRecord.record.date)}
+                    timeLabel={formatTimeDisplay(selectedIncomeRecord.record.time, selectedIncomeRecord.record.date)}
+                    amountLabel={`${currencySymbol}${(parseFloat(selectedIncomeRecord.record.amount) || 0).toLocaleString('en-IN')}`}
+                    onEdit={selectedIncomeRecord.section === 'additional' ? handleEditAddIncomeSource : handleEditIncomeSource}
+                    onDelete={selectedIncomeRecord.section === 'additional' ? handleDeleteAddIncomeSource : handleDeleteIncomeSource}
+                    onClose={() => setSelectedIncomeRecord(null)}
+                />
             )}
 
             {/* INCOME MANAGERS SECTION */}

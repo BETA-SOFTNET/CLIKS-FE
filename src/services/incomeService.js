@@ -1,6 +1,15 @@
 import { apiClient } from '../api/client';
 import { extractBookEntries } from '../lib/bookEntry';
 
+function toIncomePayload(data = {}) {
+    const source = data.source ?? data.title ?? data.name ?? '';
+    return {
+        ...data,
+        source,
+        frequency: data.frequency ?? (data.recurring ? 'monthly' : 'one-time'),
+    };
+}
+
 /**
  * Income Service
  */
@@ -9,10 +18,10 @@ export const incomeService = {
         return extractBookEntries(await apiClient.get('/income'), 'income');
     },
     createIncome: async (data) => {
-        return await apiClient.post('/income', data);
+        return await apiClient.post('/income', toIncomePayload(data));
     },
     updateIncome: async (id, data) => {
-        return await apiClient.put(`/income/${id}`, data);
+        return await apiClient.put(`/income/${id}`, toIncomePayload(data));
     },
     deleteIncome: async (id) => {
         return await apiClient.delete(`/income/${id}`);

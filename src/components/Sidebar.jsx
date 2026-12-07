@@ -284,44 +284,66 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                     category: ledgerFields.category,
                     amount: amt,
                     date: ledgerFields.date,
-                    notes: ledgerFields.notes,
                     paymentMethod: bookTxForm.payment_mode,
-                    ...(isIncome && { recurring: Boolean(bookTxForm.recurring) }),
                 };
-                const missing = Object.keys(fields).filter(key =>
-                    String(saved?.[key] ?? '').trim() !== String(fields[key] ?? '').trim(),
-                );
+                const missing = Object.keys(fields).filter(key => {
+                    if (key === 'amount') {
+                        return saved?.amount == null || Math.abs(Number(saved.amount) - Number(fields.amount)) > 0.001;
+                    }
+                    return String(saved?.[key] ?? '').trim() !== String(fields[key] ?? '').trim();
+                });
+                const expectedNotes = String(bookTxForm.notes || '').trim();
+                const actualNotes = String(saved?.notes || (expectedNotes ? saved?.reference : '') || '').trim();
+                if (actualNotes !== expectedNotes) {
+                    missing.push('notes');
+                }
                 if (!saved || missing.length) {
                     const reason = saved ? `Fields could not be verified: ${missing.join(', ')}.` : 'The record could not be found.';
-                    throw new Error(`The server accepted the save, but its record list did not confirm the details. ${reason}`);
+                    const persistenceError = `The server accepted the save, but its record list did not confirm the details. ${reason}`;
+                    refreshBookEntryViews(queryClient, { type: bookModalType, recordsRefreshed, amount: amt, action: isEdit ? 'update' : 'create' });
+                    setBookEntryError(persistenceError);
+                    window.alert(persistenceError);
+                    return;
                 }
 
-                const txPayload = { ...ledgerFields, type: isIncome ? 'Income' : 'Expense' };
+                const txPayload = {
+                    ...ledgerFields,
+                    payment_mode: bookTxForm.payment_mode,
+                    payment_method: bookTxForm.payment_mode,
+                    type: isIncome ? 'Income' : 'Expense',
+                };
                 if (isEdit) {
                     const transactions = await queryClient.fetchQuery({
                         queryKey: ['transactions'],
                         queryFn: () => transactionsService.getTransactions(),
                         staleTime: 0,
                     });
-                    const matched = findMatchingTransaction(transactions, editingBookOriginalRef.current);
+                    const matched = findMatchingTransaction(transactions, {
+                        ...editingBookOriginalRef.current,
+                        requireUnique: true,
+                    });
                     if (matched?.id == null) throw new Error('No unique matching transaction was found.');
                     await transactionsService.updateTransaction(matched.id, txPayload);
                 } else {
-                    if (saved.transactionId == null && receipt.transactionId == null) {
-                        const transactions = await queryClient.fetchQuery({
-                            queryKey: ['transactions'],
-                            queryFn: () => transactionsService.getTransactions(),
-                            staleTime: 0,
-                        });
-                        const linked = transactions.some(transaction => {
-                            const entryId = isIncome
-                                ? transaction.income_id ?? transaction.incomeId
-                                : transaction.expense_id ?? transaction.expenseId;
-                            return String(transaction.type).toLowerCase() === bookModalType &&
-                                entryId != null && String(entryId) === String(saved.id);
-                        });
-                        if (!linked) await transactionsService.createTransaction(txPayload);
+                    const transactions = await queryClient.fetchQuery({
+                        queryKey: ['transactions'],
+                        queryFn: () => transactionsService.getTransactions(),
+                        staleTime: 0,
+                    });
+                    const transactionId = saved.transactionId ?? receipt.transactionId;
+                    const matched = findMatchingTransaction(transactions, {
+                        type: bookModalType,
+                        title,
+                        amount: amt,
+                        date: ledgerFields.date,
+                        transactionId,
+                        recordId: saved.id,
+                        requireUnique: true,
+                    });
+                    if (transactionId != null && !matched) {
+                        throw new Error('The saved entry references a transaction that could not be found.');
                     }
+                    if (transactionId == null && !matched) await transactionsService.createTransaction(txPayload);
                 }
             } catch (error) {
                 window.alert(`Transaction history could not be synchronized. ${error?.message || ''}`);
@@ -826,7 +848,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                         </div>
                         <div style={{ textAlign: 'left', minWidth: 0 }}>
                             <span style={{ fontSize: '0.62rem', fontWeight: '900', color: '#F8FAFC', display: 'block', letterSpacing: '-0.01em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                BOOK
+                                BOOKS
                             </span>
                             <span style={{ fontSize: '0.54rem', fontWeight: '800', color: '#FCD34D', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block', lineHeight: 1.1 }}>
                                 ELITE
@@ -1225,10 +1247,11 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
 
                         {/* Description / Source */}
                         <div>
-                            <label className="book-entry-label">
-                                {bookModalType === 'income' ? 'Income Source / Received From' : 'Expense / Paid To Description'} *
+                            <label htmlFor="book-entry-source-name" className="book-entry-label">
+                                Source Name *
                             </label>
                             <input
+                                id="book-entry-source-name"
                                 required
                                 type="text"
                                 placeholder={bookModalType === 'income' ? 'e.g. Client Payment, Product Sales, Salary' : 'e.g. Office Rent, Hardware Supplies, Tea'}

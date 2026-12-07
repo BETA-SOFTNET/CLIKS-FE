@@ -34,8 +34,9 @@ describe('Books HTTP contract fixtures', () => {
 
         expect(normalizeBookEntry(await create(payload), type).id).toBe(10);
         expect(fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(new RegExp('/' + collection + '$')), expect.objectContaining({
-            method: 'POST', body: JSON.stringify(payload),
+            method: 'POST',
         }));
+        expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject(payload);
         const [saved] = await list();
         expect(normalizeBookEntry(saved, type)).toMatchObject({
             id: 10, title: payload.title, amount: 123.45, category: 'Utilities',
@@ -66,5 +67,85 @@ describe('Books HTTP contract fixtures', () => {
         const meta = { summary: { total_contacts: 24 } };
         vi.stubGlobal('fetch', vi.fn(async () => json({ data: { data }, meta })));
         expect(await peopleService.getPeople()).toEqual({ data, meta });
+    });
+
+    it('accepts plural income wrappers and null/empty list envelopes without throwing', async () => {
+        vi.stubGlobal('fetch', vi.fn()
+            .mockImplementationOnce(async () => json({ success: true, data: { incomes: [{ id: 1, source: 'Salary', amount: 1000 }] } }))
+            .mockImplementationOnce(async () => json({ success: true, data: null })));
+
+        expect(await incomeService.getIncome()).toEqual([{ id: 1, source: 'Salary', amount: 1000 }]);
+        expect(await incomeService.getIncome()).toEqual([]);
+    });
+
+    it('round-trips an expense response using the fields sent by the expense API adapter', async () => {
+        const payload = {
+            title: 'Rent',
+            name: 'Rent',
+            description: 'Rent',
+            amount: 18000,
+            date: '2026-12-07',
+            category: 'Office Rent',
+            payment_mode: 'UPI',
+            payment_method: 'UPI',
+            notes: 'User-entered reference',
+        };
+        const fetch = vi.fn()
+            .mockImplementationOnce(async (_url, options) => {
+                const request = JSON.parse(options.body);
+                expect(request).toMatchObject({
+                    subcategory: 'Rent',
+                    payee_name: 'Rent',
+                    expense_amount: 18000,
+                    expense_date: '2026-12-07',
+                    category_name: 'Office Rent',
+                    payment_mode: 'UPI',
+                    payment_method: 'UPI',
+                    notes: 'User-entered reference',
+                });
+                return json({ data: { id: 'expense-1' } });
+            })
+            .mockImplementationOnce(async () => json({
+                data: {
+                    expenses: {
+                        rows: [{
+                            id: 'expense-1',
+                            subcategory: 'Rent',
+                            payee_name: 'Rent',
+                            expense_amount: '18000',
+                            expense_date: '2026-12-07',
+                            category_name: 'Office Rent',
+                            payment_mode: 'UPI',
+                            notes: 'User-entered reference',
+                        }],
+                    },
+                },
+            }));
+        vi.stubGlobal('fetch', fetch);
+
+        await expensesService.createExpense(payload);
+        const [saved] = await expensesService.getExpenses();
+
+        expect(normalizeBookEntry(saved, 'expense')).toMatchObject({
+            id: 'expense-1',
+            title: 'Rent',
+            amount: 18000,
+            date: '2026-12-07',
+            category: 'Office Rent',
+            paymentMethod: 'UPI',
+            notes: 'User-entered reference',
+        });
+    });
+
+    it('does not invent a zero expense amount when a caller omits it', async () => {
+        const fetch = vi.fn(async (_url, options) => {
+            expect(JSON.parse(options.body)).not.toHaveProperty('expense_amount');
+            return json({ id: 'expense-without-amount' });
+        });
+        vi.stubGlobal('fetch', fetch);
+
+        await expensesService.createExpense({ title: 'Unpriced expense' });
+
+        expect(fetch).toHaveBeenCalledTimes(1);
     });
 });

@@ -24,13 +24,18 @@ const IncomeStr = (props) => {
 };
 
 const Income = () => {
-    const { data: incomeData = [], isLoading, isError, error, deleteEntry, isDeleting } = useBookEntries('income');
+    const { data: incomeData, isLoading, isError, error, deleteEntry, isDeleting } = useBookEntries('income');
+    const entries = incomeData ?? [];
+    const dataUnavailable = isError && incomeData === undefined;
 
-    const totalIncome = incomeData.reduce((sum, item) => sum + (item.amount ?? 0), 0);
-    const recurringIncome = incomeData.filter(item => item.recurring).reduce((sum, item) => sum + (item.amount ?? 0), 0);
+    const totalIncome = dataUnavailable ? null : entries.reduce((sum, item) => sum + (item.amount ?? 0), 0);
+    const recurringIncome = dataUnavailable
+        ? null
+        : entries.filter(item => item.recurring).reduce((sum, item) => sum + (item.amount ?? 0), 0);
 
     // Compute month-over-month growth from real transaction dates if available
     const momIncomeGrowth = (() => {
+        if (dataUnavailable) return 'Unable to load data';
         const now = new Date();
         const thisMonth = now.getMonth();
         const thisYear = now.getFullYear();
@@ -39,7 +44,7 @@ const Income = () => {
 
         let thisMonthSum = 0;
         let lastMonthSum = 0;
-        incomeData.forEach(item => {
+        entries.forEach(item => {
             if (!item.date) return;
             const d = new Date(item.date);
             if (isNaN(d.getTime())) return;
@@ -60,11 +65,11 @@ const Income = () => {
         return 'Updated live';
     })();
 
-    const missingAmounts = incomeData.filter(entry => entry.amount === null).length;
-    const incompleteCount = incomeData.filter(entry =>
+    const missingAmounts = entries.filter(entry => entry.amount === null).length;
+    const incompleteCount = entries.filter(entry =>
         !entry.title || !entry.category || !entry.date || !entry.paymentMethod || entry.amount === null
     ).length;
-    const filters = useBookEntryFilters(incomeData, item => item.title);
+    const filters = useBookEntryFilters(entries, item => item.title);
 
     if (isLoading) {
         return (
@@ -104,22 +109,22 @@ const Income = () => {
                 <div className="income-stats-grid">
                     <IncomeStr
                         label="Total Income"
-                        value={formatBookEntryAmount(incomeData.length > 0 && missingAmounts === incomeData.length ? null : totalIncome)}
+                        value={formatBookEntryAmount(dataUnavailable || (entries.length > 0 && missingAmounts === entries.length) ? null : totalIncome)}
                         subtext={momIncomeGrowth}
                         icon={IndianRupee}
                         colorClass="icon-green"
                     />
                     <IncomeStr
                         label="Recurring Revenue"
-                        value={formatBookEntryAmount(incomeData.some(entry => entry.recurring) && !incomeData.some(entry => entry.recurring && entry.amount !== null) ? null : recurringIncome)}
+                        value={formatBookEntryAmount(dataUnavailable || (entries.some(entry => entry.recurring) && !entries.some(entry => entry.recurring && entry.amount !== null)) ? null : recurringIncome)}
                         subtext="Monthly stable income"
                         icon={Calendar}
                         colorClass="icon-blue"
                     />
                     <IncomeStr
                         label="Active Sources"
-                        value={incomeData.length}
-                        subtext={`Across ${new Set(incomeData.map(i => i.category).filter(Boolean)).size} categories`}
+                        value={dataUnavailable ? '—' : entries.length}
+                        subtext={dataUnavailable ? 'Unable to load categories' : `Across ${new Set(entries.map(i => i.category).filter(Boolean)).size} categories`}
                         icon={PieChart}
                         colorClass="icon-purple"
                     />
@@ -129,7 +134,7 @@ const Income = () => {
                 <BookEntryFilters label="Search income sources..." categoryLabel="All categories" filters={filters} />
 
                 {/* Income Table */}
-                <BookEntriesTable type="income" entries={filters.visibleRecords} onDelete={deleteEntry} isDeleting={isDeleting} />
+                <BookEntriesTable type="income" entries={filters.visibleRecords} onDelete={deleteEntry} isDeleting={isDeleting} isError={dataUnavailable} />
             </div>
 
             <style>{`

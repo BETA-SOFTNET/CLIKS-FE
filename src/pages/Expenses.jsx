@@ -24,13 +24,16 @@ const ExpenseStat = (props) => {
 };
 
 const Expenses = () => {
-    const { data: expenseData = [], isLoading, isError, error, deleteEntry, isDeleting } = useBookEntries('expense');
+    const { data: expenseData, isLoading, isError, error, deleteEntry, isDeleting } = useBookEntries('expense');
+    const entries = expenseData ?? [];
+    const dataUnavailable = isError && expenseData === undefined;
 
-    const totalExpenses = expenseData.reduce((sum, item) => sum + (item.amount ?? 0), 0);
-    const avgDaily = totalExpenses / 30; // Using a 30-day baseline
+    const totalExpenses = dataUnavailable ? null : entries.reduce((sum, item) => sum + (item.amount ?? 0), 0);
+    const avgDaily = totalExpenses === null ? null : totalExpenses / 30;
 
     // Compute month-over-month change from real transaction dates if available
     const momExpenseChange = (() => {
+        if (dataUnavailable) return 'Unable to load data';
         const now = new Date();
         const thisMonth = now.getMonth();
         const thisYear = now.getFullYear();
@@ -39,7 +42,7 @@ const Expenses = () => {
 
         let thisMonthSum = 0;
         let lastMonthSum = 0;
-        expenseData.forEach(item => {
+        entries.forEach(item => {
             if (!item.date) return;
             const d = new Date(item.date);
             if (isNaN(d.getTime())) return;
@@ -60,11 +63,11 @@ const Expenses = () => {
         return 'Updated live';
     })();
 
-    const missingAmounts = expenseData.filter(entry => entry.amount === null).length;
-    const incompleteCount = expenseData.filter(entry =>
+    const missingAmounts = entries.filter(entry => entry.amount === null).length;
+    const incompleteCount = entries.filter(entry =>
         !entry.title || !entry.category || !entry.date || !entry.paymentMethod || entry.amount === null
     ).length;
-    const filters = useBookEntryFilters(expenseData, item => item.title);
+    const filters = useBookEntryFilters(entries, item => item.title);
 
     if (isLoading) {
         return (
@@ -104,22 +107,22 @@ const Expenses = () => {
                 <div className="expense-stats-grid">
                     <ExpenseStat
                         label="Total Spend"
-                        value={formatBookEntryAmount(expenseData.length > 0 && missingAmounts === expenseData.length ? null : totalExpenses)}
+                        value={formatBookEntryAmount(dataUnavailable || (entries.length > 0 && missingAmounts === entries.length) ? null : totalExpenses)}
                         subtext={momExpenseChange}
                         icon={TrendingDown}
                         colorClass="icon-red"
                     />
                     <ExpenseStat
                         label="Daily Average"
-                        value={formatBookEntryAmount(expenseData.length > 0 && missingAmounts === expenseData.length ? null : avgDaily)}
+                        value={formatBookEntryAmount(dataUnavailable || (entries.length > 0 && missingAmounts === entries.length) ? null : avgDaily)}
                         subtext="Per day analysis"
                         icon={Calendar}
                         colorClass="icon-orange"
                     />
                     <ExpenseStat
                         label="Total Transactions"
-                        value={expenseData.length}
-                        subtext={`Across ${new Set(expenseData.map(e => e.category).filter(Boolean)).size} categories`}
+                        value={dataUnavailable ? '—' : entries.length}
+                        subtext={dataUnavailable ? 'Unable to load categories' : `Across ${new Set(entries.map(e => e.category).filter(Boolean)).size} categories`}
                         icon={Receipt}
                         colorClass="icon-blue"
                     />
@@ -129,7 +132,7 @@ const Expenses = () => {
                 <BookEntryFilters label="Search expenses..." categoryLabel="All categories" filters={filters} />
 
                 {/* Detailed List */}
-                <BookEntriesTable type="expense" entries={filters.visibleRecords} onDelete={deleteEntry} isDeleting={isDeleting} />
+                <BookEntriesTable type="expense" entries={filters.visibleRecords} onDelete={deleteEntry} isDeleting={isDeleting} isError={dataUnavailable} />
             </div>
 
             <style>{`

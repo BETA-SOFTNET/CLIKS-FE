@@ -34,13 +34,44 @@ export function extractBookEntries(response, type) {
     return extractFinancialRows(response, type === 'income' ? 'income' : 'expenses');
 }
 
+const COLLECTION_KEYS = {
+    income: ['income', 'incomes'],
+    expenses: ['expenses', 'expense'],
+    transactions: ['transactions', 'txns'],
+    investments: ['investments', 'portfolio'],
+    wallets: ['wallets', 'goal_wallets', 'goalWallets'],
+    people: ['people', 'contacts'],
+};
+
 export function extractFinancialRows(response, collection) {
     if (response == null) return [];
+    const keys = [
+        ...(COLLECTION_KEYS[collection] || [collection]),
+        'data',
+        'items',
+        'records',
+        'rows',
+        'results',
+        'list',
+        'entries',
+    ];
     let value = response;
-    while (value && typeof value === 'object' && !Array.isArray(value)) {
-        value = value[collection] ?? value.data ?? value.items ?? value.records ?? value.rows ?? value.results;
+    const seen = new Set();
+    while (value && typeof value === 'object' && !Array.isArray(value) && !seen.has(value)) {
+        seen.add(value);
+        let next;
+        for (const key of keys) {
+            if (value[key] !== undefined) {
+                next = value[key];
+                break;
+            }
+        }
+        if (next === undefined) break;
+        value = next;
     }
     if (Array.isArray(value)) return value;
+    if (value == null) return [];
+    if (typeof value === 'object' && Object.keys(value).length === 0) return [];
     throw new Error(`The server returned an invalid ${collection} list.`);
 }
 
@@ -66,7 +97,21 @@ export function normalizeBookEntry(record, type) {
     }
     const title = type === 'income'
         ? firstText(entry.source, entry.source_name, entry.sourceName, entry.income_name, entry.incomeName, entry.title, entry.name, entry.description)
-        : firstText(entry.expense_description, entry.expenseDescription, entry.expense_name, entry.expenseName, entry.description, entry.name, entry.title);
+        : firstText(
+            entry.expense_description,
+            entry.expenseDescription,
+            entry.expense_name,
+            entry.expenseName,
+            entry.subcategory,
+            entry.payee_name,
+            entry.payeeName,
+            entry.source_name,
+            entry.sourceName,
+            entry.source,
+            entry.description,
+            entry.name,
+            entry.title,
+        );
     const category = entry.category;
     return {
         id: entry.id ?? (type === 'income' ? entry.income_id ?? entry.incomeId : entry.expense_id ?? entry.expenseId),
@@ -76,12 +121,16 @@ export function normalizeBookEntry(record, type) {
             ...(type === 'income' ? [entry.income_amount, entry.incomeAmount] : [entry.expense_amount, entry.expenseAmount]),
             entry.amount, entry.total_amount, entry.totalAmount, entry.value, entry.total,
         ),
-        category: firstText(entry.category_name, entry.categoryName, category?.name, category?.label, typeof category === 'string' ? category : ''),
+        category: firstText(entry.category_name, entry.categoryName, entry.expense_category, entry.expenseCategory, category?.name, category?.label, typeof category === 'string' ? category : ''),
         date: normalizeEntryDate(firstText(entry.date, entry.expense_date, entry.expenseDate, entry.income_date, entry.incomeDate, entry.transaction_date, entry.transactionDate)),
         paymentMethod: firstText(entry.payment_method, entry.payment_mode, entry.paymentMethod, entry.paymentMode, entry.mode),
         notes: String(entry.notes ?? entry.note ?? entry.remarks ?? ''),
-        reference: firstText(entry.reference, entry.reference_number, entry.referenceNumber),
-        recurring: entry.recurring === true || entry.recurring === 1 || entry.recurring === 'true' || entry.recurring === '1',
+        reference: firstText(entry.reference, entry.reference_number, entry.referenceNumber, entry.transaction_reference, entry.transactionReference),
+        recurring: entry.recurring === true ||
+            entry.recurring === 1 ||
+            entry.recurring === 'true' ||
+            entry.recurring === '1' ||
+            (typeof entry.frequency === 'string' && entry.frequency.trim() !== '' && entry.frequency.trim().toLowerCase() !== 'one-time'),
     };
 }
 
@@ -124,6 +173,9 @@ export function findMatchingTransaction(transactions, { type, title, amount, dat
             const id = type === 'income' ? tx.income_id ?? tx.incomeId : tx.expense_id ?? tx.expenseId;
             return id != null && String(id) === String(recordId);
         });
+        if (linked.length > 1 && requireUnique) {
+            throw new Error('Multiple linked transactions match this entry.');
+        }
         if (linked.length) return linked.length === 1 ? linked[0] : null;
     }
 

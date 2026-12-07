@@ -64,7 +64,6 @@ const PermissionManager = React.lazy(() => import('./components/PermissionManage
 const BusinessCustomization = React.lazy(() => import('./pages/BusinessCustomization'));
 
 import './App.css';
-import { applyAccent, readSavedAccent, SavedAccent } from './lib/appearance';
 
 // Apply persisted dark mode before first render
 const savedDarkMode = localStorage.getItem('cliks_dark_mode');
@@ -74,7 +73,10 @@ if (savedDarkMode === 'true') {
     document.documentElement.setAttribute('data-theme', 'light');
 }
 
-applyAccent(readSavedAccent());
+// Clear any previously persisted custom accent color overrides
+document.documentElement.style.removeProperty('--accent');
+document.documentElement.style.removeProperty('--accent-solid');
+delete document.documentElement.dataset.customAccent;
 
 const savedFontSize = localStorage.getItem('cliks_font_size');
 if (savedFontSize) {
@@ -95,7 +97,6 @@ function AuthenticatedApp() {
     <ProtectedRoute>
       <ErrorBoundary>
         <MainLayout>
-            <SavedAccent />
             <div key={location.pathname} className="main-content-wrapper" style={{ height: '100%', width: '100%', minHeight: 0 }}>
               <Suspense fallback={<PageLoader />}>
                 <Routes location={location}>

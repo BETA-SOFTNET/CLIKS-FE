@@ -27,7 +27,7 @@ export default function useBookEntries(type) {
                     queryFn: () => transactionsService.getTransactions(),
                     staleTime: 0,
                 });
-                const match = findMatchingTransaction(transactions, { ...entry, type, recordId: entry.id });
+                const match = findMatchingTransaction(transactions, { ...entry, type, recordId: entry.id, requireUnique: true });
                 if (match?.id != null) await transactionsService.deleteTransaction(match.id);
             } catch (error) {
                 window.alert(`The entry was deleted, but transaction history could not be synchronized. ${error?.message || ''}`);

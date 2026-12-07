@@ -137,6 +137,64 @@ describe('Topbar notifications', () => {
         });
     });
 
+    it('marks all unread notifications as read, hides the button when none remain, and persists across reload', async () => {
+        pitchesService.getNotifications.mockResolvedValue([
+            { id: 'notif-1', message: 'Invoice 101 generated', is_read: false, created_at: '2026-11-17T17:02:00Z' },
+            { id: 'notif-2', message: 'Invoice 102 generated', is_read: false, created_at: '2026-11-17T16:55:00Z' },
+            { id: 'notif-3', message: 'Invoice 100 generated', is_read: true, created_at: '2026-11-17T16:00:00Z' },
+        ]);
+        pitchesService.markNotificationRead.mockResolvedValue({ success: true });
+
+        const renderTopbar = () => {
+            const queryClient = new QueryClient({
+                defaultOptions: { queries: { retry: false } },
+            });
+            return render(
+                <QueryClientProvider client={queryClient}>
+                    <MemoryRouter>
+                        <Topbar
+                            onToggleSidebar={vi.fn()}
+                            onToggleAudit={vi.fn()}
+                            onToggleToolbar={vi.fn()}
+                            isToolbarOpen={false}
+                            onOpenCalculator={vi.fn()}
+                        />
+                    </MemoryRouter>
+                </QueryClientProvider>
+            );
+        };
+
+        const firstRender = renderTopbar();
+
+        expect(await screen.findByLabelText('2 unread notifications')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+        expect(await screen.findByText('2 unread')).toBeInTheDocument();
+
+        const markAllBtn = screen.getByRole('button', { name: 'Mark all as read' });
+        fireEvent.click(markAllBtn);
+
+        await waitFor(() => {
+            expect(screen.queryByLabelText(/unread notifications/i)).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: 'Mark all as read' })).not.toBeInTheDocument();
+        });
+
+        expect(screen.queryByRole('button', { name: 'Mark as read' })).not.toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: 'Read' })).toHaveLength(3);
+        expect(pitchesService.markNotificationRead).toHaveBeenCalledTimes(2);
+        expect(pitchesService.markNotificationRead).toHaveBeenCalledWith('notif-1');
+        expect(pitchesService.markNotificationRead).toHaveBeenCalledWith('notif-2');
+
+        firstRender.unmount();
+
+        // Simulate page refresh where backend still returns stale is_read: false
+        renderTopbar();
+        fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+        expect(await screen.findByText('Invoice 101 generated')).toBeInTheDocument();
+        expect(screen.queryByLabelText(/unread notifications/i)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Mark all as read' })).not.toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: 'Read' })).toHaveLength(3);
+    });
+
     it('shows the FIN-PRO navbar button after activation and opens FIN-PRO', () => {
         const queryClient = new QueryClient({
             defaultOptions: { queries: { retry: false } },

@@ -117,6 +117,8 @@ describe('Add Income and Add Expense synchronization', () => {
             amount: 2500,
             date: '2026-11-30',
             notes: 'INV-901',
+            payment_mode: 'Credit Card',
+            payment_method: 'Credit Card',
         });
         expect(paymentService.paySupplier).not.toHaveBeenCalled();
         expect(paymentService.receivePayment).not.toHaveBeenCalled();
@@ -313,6 +315,8 @@ describe('Add Income and Add Expense synchronization', () => {
         await screen.findByRole('heading', { name: isIncome ? 'Income' : 'Expenses' });
         fireEvent.click(document.querySelector(isIncome ? '[data-tour=income-record-button]' : '[data-tour=expense-add-button]'));
         const add = within(screen.getByRole('dialog', { name: 'Add ' + recordType }));
+        expect(add.getByLabelText('Source Name *')).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'Source Name' })).toBeInTheDocument();
         fireEvent.change(add.getByPlaceholderText(isIncome ? /client payment/i : /office rent/i), { target: { value: title } });
         fireEvent.change(add.getByPlaceholderText('0.00'), { target: { value: '1250.75' } });
         fireEvent.change(screen.getByRole('dialog', { name: 'Add ' + recordType }).querySelector('input[type=date]'), { target: { value: '2026-11-30' } });
@@ -328,6 +332,8 @@ describe('Add Income and Add Expense synchronization', () => {
         const total = within(screen.getByText(isIncome ? 'Total Income' : 'Total Spend').parentElement);
         expect(total.getByText(/1,250\.75/)).toBeInTheDocument();
         expect(row.getByText(isIncome ? 'Sales & Revenue' : 'Office Rent')).toBeInTheDocument();
+        expect(viewButton.querySelector('svg')).toBeNull();
+        expect(row.getByText(isIncome ? 'Sales & Revenue' : 'Office Rent').closest('td').querySelector('svg')).toBeNull();
         const stat = label => within(screen.getByText(label).closest('.expense-stat-card'));
         if (!isIncome) {
             expect(row.getByText('Cash')).toBeInTheDocument();
@@ -339,6 +345,7 @@ describe('Add Income and Add Expense synchronization', () => {
 
         fireEvent.click(viewButton.closest('tr'));
         const details = within(await screen.findByRole('dialog', { name: 'View ' + recordType + ' Details' }));
+        expect(details.getByText('Source Name', { selector: 'dt' })).toBeInTheDocument();
         expect(details.getByText(title)).toBeInTheDocument();
         expect(details.getByText('Cash')).toBeInTheDocument();
         expect(details.getByText('Initial reference')).toBeInTheDocument();
@@ -347,6 +354,7 @@ describe('Add Income and Add Expense synchronization', () => {
         fireEvent.click(details.getByRole('button', { name: 'Edit' }));
 
         const edit = within(await screen.findByRole('dialog', { name: 'Edit ' + recordType }, { timeout: 3000 }));
+        expect(edit.getByLabelText('Source Name *')).toHaveValue(title);
         expect(edit.getByLabelText(/notes/i)).toHaveValue('Initial reference');
         expect(edit.getAllByRole('combobox')[1]).toHaveValue('Cash');
         fireEvent.change(edit.getByLabelText(/notes/i), { target: { value: 'Updated reference' } });
@@ -357,7 +365,12 @@ describe('Add Income and Add Expense synchronization', () => {
         expect(total.getByText(/1,500\.25/)).toBeInTheDocument();
         if (!isIncome) expect(stat('Daily Average').getByText(/50\.01/)).toBeInTheDocument();
         expect(updateRecord).toHaveBeenCalledWith('entry-1', expect.objectContaining({ amount: 1500.25, notes: 'Updated reference' }));
-        expect(transactionsService.updateTransaction).toHaveBeenCalledWith('mirror-1', expect.objectContaining({ amount: 1500.25, notes: 'Updated reference' }));
+        expect(transactionsService.updateTransaction).toHaveBeenCalledWith('mirror-1', expect.objectContaining({
+            amount: 1500.25,
+            notes: 'Updated reference',
+            payment_mode: 'Cash',
+            payment_method: 'Cash',
+        }));
         expect(transactionsService.createTransaction).toHaveBeenCalledTimes(1);
 
         fireEvent.click(screen.getByRole('button', { name: buttonName }));
@@ -386,6 +399,53 @@ describe('Add Income and Add Expense synchronization', () => {
         expect(row.cells[3]).toHaveTextContent(String.fromCharCode(8212));
     });
 
+    it.each([
+        ['income', Income, incomeService.getIncome, ['Total Income', 'Recurring Revenue', 'Active Sources']],
+        ['expense', Expenses, expensesService.getExpenses, ['Total Spend', 'Daily Average', 'Total Transactions']],
+    ])('does not present failed %s loading as zero-valued records', async (type, Page, getRecords, metrics) => {
+        getRecords.mockRejectedValue(new Error(`${type} unavailable`));
+        renderWithProviders(<Page />);
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(`${type} unavailable`);
+        for (const metric of metrics) {
+            expect(screen.getByText(metric).parentElement).toHaveTextContent('—');
+        }
+        expect(screen.getByText(`Unable to load ${type} records.`)).toBeInTheDocument();
+    });
+
+    it('renders expense API aliases in the table, totals, details and edit form', async () => {
+        expensesService.getExpenses.mockResolvedValue([{
+            id: 'expense-api-1',
+            subcategory: 'Rent',
+            payee_name: 'Rent',
+            expense_amount: '18000',
+            expense_date: '2026-12-07',
+            category_name: 'Office Rent',
+            payment_mode: 'UPI',
+            notes: 'User-entered reference',
+        }]);
+        renderWithProviders(<><Sidebar /><Expenses /></>);
+
+        const viewButton = await screen.findByRole('button', { name: 'View expense details for Rent' });
+        const row = viewButton.closest('tr');
+        expect(row.cells[0]).toHaveTextContent('Rent');
+        expect(row.cells[1]).toHaveTextContent('Office Rent');
+        expect(row.cells[2]).toHaveTextContent('Dec 7, 2026');
+        expect(row.cells[3]).toHaveTextContent('UPI');
+        expect(row.cells[4]).toHaveTextContent('-₹18,000');
+        expect(within(screen.getByText('Total Spend').parentElement).getByText('₹18,000')).toBeInTheDocument();
+        expect(within(screen.getByText('Daily Average').parentElement).getByText('₹600')).toBeInTheDocument();
+        expect(within(screen.getByText('Total Transactions').parentElement).getByText('1')).toBeInTheDocument();
+
+        fireEvent.click(viewButton);
+        const details = within(await screen.findByRole('dialog', { name: 'View Expense Details' }));
+        expect(details.getByText('User-entered reference')).toBeInTheDocument();
+        fireEvent.click(details.getByRole('button', { name: 'Edit' }));
+        const edit = within(await screen.findByRole('dialog', { name: 'Edit Expense' }));
+        expect(edit.getByLabelText('Source Name *')).toHaveValue('Rent');
+        expect(edit.getByLabelText(/notes/i)).toHaveValue('User-entered reference');
+    });
+
 
     it('does not add a transaction mirror when the expense API returns an existing transaction id', async () => {
         expensesService.createExpense.mockImplementation(async payload => {
@@ -402,6 +462,26 @@ describe('Add Income and Add Expense synchronization', () => {
         expect(transactionsService.createTransaction).not.toHaveBeenCalled();
     });
 
+    it('reuses one matching transaction when the expense response has no link id', async () => {
+        expensesService.createExpense.mockImplementation(async payload => {
+            expensesService.getExpenses.mockResolvedValue([{ id: 'exp-existing', ...payload }]);
+            return { id: 'exp-existing' };
+        });
+        transactionsService.getTransactions.mockResolvedValue([
+            { id: 'tx-existing', type: 'Expense', title: 'Rent', amount: 18000, date: '2026-12-07' },
+        ]);
+        renderWithProviders(<Sidebar />);
+        fireEvent.click(screen.getByRole('button', { name: /^add expense$/i }));
+        fireEvent.change(screen.getByPlaceholderText(/office rent/i), { target: { value: 'Rent' } });
+        fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '18000' } });
+        fireEvent.change(screen.getByDisplayValue(/\d{4}-\d{2}-\d{2}/), { target: { value: '2026-12-07' } });
+        fireEvent.click(screen.getByRole('button', { name: /save expense entry/i }));
+
+        await waitFor(() => expect(expensesService.getExpenses).toHaveBeenCalled());
+        expect(transactionsService.createTransaction).not.toHaveBeenCalled();
+        expect(window.alert).not.toHaveBeenCalled();
+    });
+
     it('does not mirror an accepted save whose expense details were not persisted', async () => {
         expensesService.createExpense.mockResolvedValue({ data: { expense: { id: 'incomplete-save' } } });
         expensesService.getExpenses.mockResolvedValue([{ id: 'incomplete-save', amount: 0 }]);
@@ -414,6 +494,35 @@ describe('Add Income and Add Expense synchronization', () => {
         await waitFor(() => expect(window.alert).toHaveBeenCalledWith(expect.stringContaining('record list did not confirm')));
         expect(expensesService.createExpense).toHaveBeenCalledTimes(1);
         expect(transactionsService.createTransaction).not.toHaveBeenCalled();
+    });
+
+    it('keeps the edit dialog open with an error when the backend does not persist an expense update', async () => {
+        expensesService.getExpenses.mockResolvedValue([{
+            id: 'exp-stub-1',
+            subcategory: 'Tea',
+            category_name: 'Food & Beverages',
+            expense_amount: 100,
+            expense_date: '2026-12-07',
+            payment_mode: 'UPI',
+            transaction_reference: 'Initial note',
+        }]);
+        expensesService.updateExpense.mockResolvedValue({ data: { id: 'exp-stub-1', amount: 250 } });
+
+        renderWithProviders(<><Sidebar /><Expenses /></>);
+        fireEvent.click(await screen.findByRole('button', { name: 'View expense details for Tea' }));
+        fireEvent.click(within(await screen.findByRole('dialog', { name: 'View Expense Details' })).getByRole('button', { name: 'Edit' }));
+
+        const edit = within(await screen.findByRole('dialog', { name: 'Edit Expense' }));
+        expect(edit.getByLabelText('Source Name *')).toHaveValue('Tea');
+        expect(edit.getByLabelText(/notes/i)).toHaveValue('Initial note');
+
+        fireEvent.change(edit.getByPlaceholderText('0.00'), { target: { value: '250' } });
+        fireEvent.click(edit.getByRole('button', { name: 'Save Changes' }));
+
+        await waitFor(() => expect(window.alert).toHaveBeenCalledWith(expect.stringContaining('record list did not confirm')));
+        expect(screen.getByRole('dialog', { name: 'Edit Expense' })).toBeInTheDocument();
+        expect(edit.getByRole('alert')).toHaveTextContent(/Fields could not be verified: amount/i);
+        expect(transactionsService.updateTransaction).not.toHaveBeenCalled();
     });
 
     it('matches a normalized expense on the correct date for the Accounting view', () => {

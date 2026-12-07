@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { settingsService } from '../services/settingsService';
-import { applyAccent, normalizeAccent, readSavedAccent, saveAccent, useAppearanceSettings } from '../lib/appearance';
+import { useAppearanceSettings } from '../lib/appearance';
 import { Toggle } from '../components/ui/toggle';
 import {
     Save, User, Settings2, Shield, Bell, Palette,
@@ -141,10 +141,7 @@ const Settings = () => {
         newPassword: false,
         confirmPassword: false
     });
-    const { data: savedSettings, isLoading, owner, queryKey } = useAppearanceSettings();
-    const [accentColor, setAccentColor] = useState(() => readSavedAccent(owner));
-    const [accentInput, setAccentInput] = useState(accentColor);
-    const validAccent = normalizeAccent(accentInput);
+    const { data: savedSettings, isLoading, queryKey } = useAppearanceSettings();
     const [fontSize, setFontSize] = useState(localStorage.getItem('cliks_font_size') || 'medium');
     const [apiKey, setApiKey] = useState('sk-••••••••••••••••••••••••••••');
     const [avatarPreview, setAvatarPreview] = useState(null);
@@ -154,34 +151,20 @@ const Settings = () => {
         if (!savedSettings) return;
         setToggles(prev => ({ ...prev, ...savedSettings }));
         if (savedSettings.darkMode !== undefined) applyDarkMode(savedSettings.darkMode);
-        const color = normalizeAccent(savedSettings.accentColor) || readSavedAccent(owner);
-        setAccentColor(color);
-        setAccentInput(color);
-        applyAccent(color);
         if (savedSettings.fontSize) {
             setFontSize(savedSettings.fontSize);
             applyFontSize(savedSettings.fontSize);
         }
-    }, [savedSettings, owner]);
+    }, [savedSettings]);
 
     const mutation = useMutation({
         mutationFn: (data) => settingsService.updateSettings({ settings: data }),
         onSuccess: (_, data) => {
-            saveAccent(data.accentColor, owner);
             queryClient.setQueryData(queryKey, data);
             setSuccessMsg('Settings saved successfully.');
             setTimeout(() => setSuccessMsg(''), 3500);
         },
     });
-
-    const previewAccent = (value) => {
-        const color = normalizeAccent(value);
-        setAccentInput(color || value);
-        if (color) {
-            setAccentColor(color);
-            applyAccent(color);
-        }
-    };
 
     const handleToggle = (key) => {
         setToggles(prev => {
@@ -192,12 +175,9 @@ const Settings = () => {
     };
 
     const handleSave = () => {
-        if (!validAccent) return;
-        saveAccent(validAccent, owner);
-        applyAccent(validAccent);
         applyDarkMode(toggles.darkMode);
         applyFontSize(fontSize);
-        mutation.mutate({ ...toggles, ...general, accentColor: validAccent, fontSize });
+        mutation.mutate({ ...toggles, ...general, fontSize });
     };
 
     const handleAvatarChange = (e) => {
@@ -438,15 +418,7 @@ const Settings = () => {
             <div style={sectionTitle}>Appearance & Theme</div>
             <ToggleRow label="Dark Mode" description="Switch the application to a dark theme." checked={toggles.darkMode} onChange={() => handleToggle('darkMode')} />
             <ToggleRow label="Compact Mode" description="Reduce padding for a denser layout." checked={toggles.compactMode} onChange={() => handleToggle('compactMode')} />
-            <div style={{ marginTop: '1.133rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.906rem' }}>
-                <Field label="Accent Color">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem' }}>
-                        <input type="color" aria-label="Accent color picker" value={accentColor} disabled={mutation.isPending} onChange={e => previewAccent(e.target.value)}
-                            style={{ width: 40, height: 36, borderRadius: 8, border: '1px solid #E2E8F0', cursor: 'pointer', padding: 2 }} />
-                        <input style={{ ...inputStyle, flex: 1 }} aria-label="Accent color HEX" aria-invalid={!validAccent} aria-describedby={!validAccent ? 'accent-color-error' : undefined} value={accentInput} disabled={mutation.isPending} onChange={e => previewAccent(e.target.value)} />
-                    </div>
-                    {!validAccent && <p id="accent-color-error" style={{ color: 'var(--accent-error, #B91C1C)', fontSize: '0.725rem', marginTop: '0.363rem' }}>Enter a six-digit HEX color, such as #1B6B3A.</p>}
-                </Field>
+            <div style={{ marginTop: '1.133rem' }}>
                 <Field label="Font Size">
                     <select style={selectStyle} value={fontSize} onChange={e => { setFontSize(e.target.value); applyFontSize(e.target.value); }}>
                         <option value="small">Small</option>
@@ -562,14 +534,14 @@ const Settings = () => {
                 <button
                     className="accent-action"
                     onClick={handleSave}
-                    disabled={mutation.isPending || !validAccent}
+                    disabled={mutation.isPending}
                     style={{
                         display: 'flex', alignItems: 'center', gap: '0.453rem',
                         padding: '0.634rem 1.586rem',
                         background: 'var(--primary-gradient)',
                         color: 'white', border: 'none', borderRadius: '10px',
-                        fontWeight: 700, cursor: mutation.isPending || !validAccent ? 'not-allowed' : 'pointer',
-                        fontSize: '0.793rem', opacity: mutation.isPending || !validAccent ? 0.7 : 1,
+                        fontWeight: 700, cursor: mutation.isPending ? 'not-allowed' : 'pointer',
+                        fontSize: '0.793rem', opacity: mutation.isPending ? 0.7 : 1,
                         boxShadow: '0 4px 12px var(--accent-shadow)',
                     }}
                 >

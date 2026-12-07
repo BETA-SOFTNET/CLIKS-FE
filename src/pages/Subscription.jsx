@@ -386,7 +386,7 @@ const Subscription = () => {
     const renewal = getRenewalDetails();
 
     return (
-        <div className="sub-page-container" style={{ padding: '1.133rem 2.266rem 5.5rem 2.266rem', background: '#F8FAFC', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
+        <div className="sub-page-container" style={{ padding: '1.133rem 2.266rem 0 2.266rem', background: '#F8FAFC', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
             <style>{`
                 .sub-tab-btn {
                     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -521,9 +521,9 @@ const Subscription = () => {
                     justifyContent: 'center'
                 }}>
                     {[
-                        { id: 'basic', label: 'Business', icon: ShieldCheck, color: '#0E4F2E' },
+                        { id: 'basic', label: 'Books', icon: ShieldCheck, color: '#0E4F2E' },
                         { id: 'ca', label: 'FIN-PRO', icon: Award, color: '#1E3A8A' },
-                        { id: 'betaclub', label: 'Partner Launch Desk', icon: Crown, color: '#7C3AED' }
+                        // Temporarily hidden: { id: 'betaclub', label: 'Partner Launch Desk', icon: Crown, color: '#7C3AED' }
                     ].map((tab) => {
                         const isTabActive = activeCategory === tab.id;
                         return (

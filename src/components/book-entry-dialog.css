@@ -1,0 +1,186 @@
+.book-entry-dialog[open] {
+    --entry-heading: #059669;
+    --entry-border: #e2e8f0;
+    --entry-muted: #64748b;
+    --entry-label: #475569;
+    --entry-button-surface: #f1f5f9;
+    --entry-submit: linear-gradient(135deg, #10b981, #059669);
+    --entry-submit-shadow: 0 4px 14px rgb(16 185 129 / 30%);
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    width: min(460px, calc(100% - 3rem));
+    height: min(35rem, calc(100dvh - 3rem));
+    margin: auto;
+    padding: clamp(0.875rem, 4vw, 1.75rem);
+    overflow: hidden;
+    color: var(--text-main);
+    background: var(--card-bg);
+    border: 1px solid var(--entry-border);
+    border-radius: 24px;
+    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 30%);
+}
+
+.book-entry-dialog[data-tone='expense'] {
+    --entry-heading: #dc2626;
+    --entry-submit: linear-gradient(135deg, #ef4444, #dc2626);
+    --entry-submit-shadow: 0 4px 14px rgb(239 68 68 / 30%);
+}
+
+.book-entry-dialog::backdrop {
+    background: rgb(6 78 59 / 45%);
+    backdrop-filter: blur(8px);
+}
+
+[data-theme='dark'] .book-entry-dialog[open] {
+    --entry-border: var(--border-color);
+    --entry-muted: var(--text-muted);
+    --entry-label: var(--text-muted);
+    --entry-button-surface: var(--bg-color);
+}
+
+body:has(.book-entry-dialog[open]),
+body:has(.book-entry-dialog[open]) .content-scrollable {
+    overflow: hidden;
+}
+
+.book-entry-header {
+    display: flex;
+    flex: none;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.book-entry-header h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    color: var(--entry-heading);
+    font-size: 1.25rem;
+    font-weight: 850;
+}
+
+.book-entry-header svg,
+.book-entry-close {
+    flex-shrink: 0;
+}
+
+.book-entry-close {
+    display: grid;
+    place-items: center;
+    padding: 0.45rem;
+    border: 0;
+    border-radius: 10px;
+    color: var(--entry-muted);
+    background: var(--entry-button-surface);
+    cursor: pointer;
+}
+
+.book-entry-form,
+.book-entry-fields {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.9rem;
+    min-height: 0;
+}
+
+.book-entry-fields {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.book-entry-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.book-entry-label {
+    display: block;
+    margin-bottom: 0.35rem;
+    color: var(--entry-label);
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+
+.book-entry-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 2.75rem;
+    padding: 0.7rem 0.9rem;
+    border: 1.5px solid var(--entry-border);
+    border-radius: 10px;
+    color: var(--text-main);
+    background: var(--card-bg);
+    font-size: 0.88rem;
+}
+
+.book-entry-input:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+}
+
+.book-entry-amount {
+    font-size: 0.92rem;
+    font-weight: 700;
+}
+
+.book-entry-actions {
+    display: grid;
+    flex: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 0.75rem;
+    margin-top: 0.6rem;
+}
+
+.book-entry-actions button {
+    min-height: 2.75rem;
+    padding: 0.75rem;
+    border-radius: 12px;
+    font-size: 0.88rem;
+    cursor: pointer;
+}
+
+.book-entry-cancel {
+    border: 1px solid var(--entry-border);
+    background: var(--entry-button-surface);
+    color: var(--entry-muted);
+    font-weight: 750;
+}
+
+.book-entry-submit {
+    grid-column: 2;
+    border: 1px solid transparent;
+    background: var(--entry-submit);
+    box-shadow: var(--entry-submit-shadow);
+    color: #fff;
+    font-weight: 800;
+}
+
+.book-entry-dialog button:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+    .book-entry-dialog[open] {
+        width: calc(100% - 1.5rem);
+        height: min(35rem, calc(100dvh - 1.5rem));
+    }
+
+    .book-entry-input {
+        padding-inline: 0.55rem;
+        font-size: 16px;
+    }
+
+    .book-entry-actions button {
+        padding-inline: 0.35rem;
+        white-space: nowrap;
+    }
+}

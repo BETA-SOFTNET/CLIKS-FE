@@ -40,6 +40,11 @@ export function applyAccent(value) {
     const root = document.documentElement;
     root.style.setProperty('--accent', accent);
     root.style.setProperty('--accent-solid', '#' + solid.map(channel => channel.toString(16).padStart(2, '0')).join(''));
+    if (accent === DEFAULT_ACCENT) {
+        delete root.dataset.customAccent;
+    } else {
+        root.dataset.customAccent = 'true';
+    }
 }
 
 export function saveAccent(value, owner) {

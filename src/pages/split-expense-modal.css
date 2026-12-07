@@ -1,0 +1,108 @@
+.split-expense-share-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    overflow-wrap: anywhere;
+}
+
+.split-expense-share-row > div {
+    flex-shrink: 0;
+}
+
+.split-expense-share-input {
+    width: 100px;
+    text-align: right;
+}
+
+.book-entry-dialog.split-statement-dialog[open] {
+    --entry-heading: var(--accent-ink);
+    width: min(360px, calc(100% - 1.5rem));
+    height: auto;
+    max-height: calc(100dvh - 1.5rem);
+}
+
+.split-statement-dialog .book-entry-header {
+    margin-bottom: 0.9rem;
+}
+
+.split-statement-options {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.split-statement-actions {
+    display: grid;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    gap: 0.45rem;
+}
+
+.split-statement-action {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--card-bg);
+    color: var(--text-main);
+    font-size: 0.88rem;
+    font-weight: 650;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.split-statement-action[href]:hover,
+button.split-statement-action:not(:disabled):hover {
+    border-color: var(--primary);
+    background: var(--accent-tint);
+}
+
+.split-statement-action:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+}
+
+.split-statement-action svg,
+.split-statement-toast svg {
+    flex: none;
+    color: var(--accent-ink);
+}
+
+.split-statement-error {
+    margin: 0.65rem 0 0;
+    color: var(--accent-error, #b91c1c);
+    font-size: 0.8rem;
+}
+
+.split-statement-toast {
+    position: fixed;
+    z-index: 3100;
+    right: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    max-width: calc(100% - 2rem);
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--card-bg);
+    box-shadow: 0 8px 24px rgb(15 23 42 / 18%);
+    color: var(--text-main);
+    font-size: 0.85rem;
+    font-weight: 650;
+}
+
+@media (max-width: 768px) {
+    .split-statement-toast {
+        bottom: calc(4.75rem + env(safe-area-inset-bottom));
+    }
+}

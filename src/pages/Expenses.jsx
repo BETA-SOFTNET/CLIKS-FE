@@ -1,33 +1,9 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { expensesService } from '../services';
-import {
-    TrendingDown,
-    Plus,
-    Calendar,
-    ShoppingCart,
-    Tag,
-    Edit2,
-    Trash2,
-    Receipt,
-    Coffee,
-    Zap,
-    Activity,
-    Car,
-    CreditCard
-} from 'lucide-react';
+import { TrendingDown, Plus, Calendar, Receipt } from 'lucide-react';
 import '../App.css';
 import BookEntryFilters, { useBookEntryFilters } from '../components/BookEntryFilters';
-import { openBookEntry } from '../lib/bookEntry';
-import { formatCurrency } from '../lib/formatCurrency';
-
-const ICON_MAP = {
-    Food: ShoppingCart,
-    Utilities: Zap,
-    Health: Activity,
-    Entertainment: Coffee,
-    Transportation: Car,
-    Default: Receipt
-};
+import BookEntriesTable from '../components/BookEntriesTable';
+import useBookEntries from '../hooks/useBookEntries';
+import { openBookEntry, formatBookEntryAmount } from '../lib/bookEntry';
 
 const ExpenseStat = (props) => {
     const { label, value, subtext, icon: Icon, colorClass } = props;
@@ -48,48 +24,10 @@ const ExpenseStat = (props) => {
 };
 
 const Expenses = () => {
-    const queryClient = useQueryClient();
-    
-    // Fetch expenses
-    const { data: expenseData = [], isLoading, isError, error } = useQuery({
-        queryKey: ['expenses'],
-        queryFn: async () => {
-            const raw = await expensesService.getExpenses();
-            const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : []);
-            return list.map(item => ({
-                id: item.id,
-                record: item,
-                name: item.name || item.description || item.title || '',
-                amount: parseFloat(item.amount) || 0,
-                category: item.category,
-                date: item.date || item.created_at,
-                paymentMethod: item.payment_method || 'N/A',
-                icon: ICON_MAP[item.category] || ICON_MAP.Default
-            }));
-        }
-    });
+    const { data: expenseData = [], isLoading, isError, error, deleteEntry, isDeleting } = useBookEntries('expense');
 
-    // Delete Mutation
-    const deleteMutation = useMutation({
-        mutationFn: (id) => expensesService.deleteExpense(id),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['expenses'] });
-            queryClient.invalidateQueries({ queryKey: ['transactions'] });
-            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
-            queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
-            queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
-            queryClient.invalidateQueries({ queryKey: ['accounts'] });
-        }
-    });
-
-    const handleDelete = (id) => {
-        if (window.confirm('Are you sure you want to delete this expense?')) {
-            deleteMutation.mutate(id);
-        }
-    };
-
-    const totalExpenses = expenseData.reduce((sum, item) => sum + item.amount, 0);
-    const avgDaily = (totalExpenses / 30).toFixed(2); // Using a 30-day baseline
+    const totalExpenses = expenseData.reduce((sum, item) => sum + (item.amount ?? 0), 0);
+    const avgDaily = totalExpenses / 30; // Using a 30-day baseline
 
     // Compute month-over-month change from real transaction dates if available
     const momExpenseChange = (() => {
@@ -106,9 +44,9 @@ const Expenses = () => {
             const d = new Date(item.date);
             if (isNaN(d.getTime())) return;
             if (d.getFullYear() === thisYear && d.getMonth() === thisMonth) {
-                thisMonthSum += item.amount;
+                thisMonthSum += item.amount ?? 0;
             } else if (d.getFullYear() === lastMonthYear && d.getMonth() === lastMonth) {
-                lastMonthSum += item.amount;
+                lastMonthSum += item.amount ?? 0;
             }
         });
 
@@ -122,7 +60,11 @@ const Expenses = () => {
         return 'Updated live';
     })();
 
-    const filters = useBookEntryFilters(expenseData, item => item.name);
+    const missingAmounts = expenseData.filter(entry => entry.amount === null).length;
+    const incompleteCount = expenseData.filter(entry =>
+        !entry.title || !entry.category || !entry.date || !entry.paymentMethod || entry.amount === null
+    ).length;
+    const filters = useBookEntryFilters(expenseData, item => item.title);
 
     if (isLoading) {
         return (
@@ -133,7 +75,7 @@ const Expenses = () => {
     }
 
     return (
-        <div className="page-fade-in">
+        <div className="page-fade-in expenses-page">
             <div className="dashboard-header">
                 <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.363rem' }}>
@@ -152,18 +94,24 @@ const Expenses = () => {
 
             <div className="content-wrapper">
                 {isError && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', marginBottom: '1rem' }}>{error?.message || 'Unable to load entries.'}</p>}
+                {incompleteCount > 0 && (
+                    <p className="book-entries-notice" role="status">
+                        {incompleteCount} expense {incompleteCount === 1 ? 'record has' : 'records have'} missing details.
+                        {missingAmounts > 0 && ' Missing amounts are excluded from totals.'}
+                    </p>
+                )}
                 {/* Stats Grid */}
                 <div className="expense-stats-grid">
                     <ExpenseStat
                         label="Total Spend"
-                        value={formatCurrency(totalExpenses)}
+                        value={formatBookEntryAmount(expenseData.length > 0 && missingAmounts === expenseData.length ? null : totalExpenses)}
                         subtext={momExpenseChange}
                         icon={TrendingDown}
                         colorClass="icon-red"
                     />
                     <ExpenseStat
                         label="Daily Average"
-                        value={formatCurrency(avgDaily)}
+                        value={formatBookEntryAmount(expenseData.length > 0 && missingAmounts === expenseData.length ? null : avgDaily)}
                         subtext="Per day analysis"
                         icon={Calendar}
                         colorClass="icon-orange"
@@ -171,7 +119,7 @@ const Expenses = () => {
                     <ExpenseStat
                         label="Total Transactions"
                         value={expenseData.length}
-                        subtext={`Across ${new Set(expenseData.map(e => e.category)).size} categories`}
+                        subtext={`Across ${new Set(expenseData.map(e => e.category).filter(Boolean)).size} categories`}
                         icon={Receipt}
                         colorClass="icon-blue"
                     />
@@ -181,70 +129,7 @@ const Expenses = () => {
                 <BookEntryFilters label="Search expenses..." categoryLabel="All categories" filters={filters} />
 
                 {/* Detailed List */}
-                <div className="expense-list-container">
-                    <table className="expense-table">
-                        <thead>
-                            <tr>
-                                <th>Description</th>
-                                <th>Category</th>
-                                <th>Date</th>
-                                <th>Method</th>
-                                <th>Amount</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {filters.visibleRecords.length === 0 ? (
-                                <tr>
-                                    <td colSpan="6" style={{ textAlign: 'center', padding: '2.719rem', color: '#94a3b8' }}>
-                                        No expenses found.
-                                    </td>
-                                </tr>
-                            ) : (
-                                filters.visibleRecords.map((item) => (
-                                    <tr key={item.id}>
-                                        <td>
-                                            <div className="flex items-center gap-3">
-                                                <div className="table-icon-bg">
-                                                    <item.icon size={18} />
-                                                </div>
-                                                <div className="font-medium text-main">{item.name}</div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <span className="category-pill">
-                                                {item.category}
-                                            </span>
-                                        </td>
-                                        <td className="text-muted">{new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
-                                        <td>
-                                            <div className="flex items-center gap-2 text-sm text-muted">
-                                                <CreditCard size={14} />
-                                                {item.paymentMethod}
-                                            </div>
-                                        </td>
-                                        <td className="font-bold text-danger">-{formatCurrency(item.amount)}</td>
-                                        <td>
-                                            <div className="flex gap-2">
-                                                <button type="button" className="action-btn hover-blue" title="Edit" onClick={() => openBookEntry('expense', item.record)}>
-                                                    <Edit2 size={16} />
-                                                </button>
-                                                <button 
-                                                    className="action-btn hover-red" 
-                                                    title="Delete"
-                                                    onClick={() => handleDelete(item.id)}
-                                                    disabled={deleteMutation.isPending}
-                                                >
-                                                    <Trash2 size={16} />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                <BookEntriesTable type="expense" entries={filters.visibleRecords} onDelete={deleteEntry} isDeleting={isDeleting} />
             </div>
 
             <style>{`
@@ -253,7 +138,7 @@ const Expenses = () => {
 
                 .expense-stats-grid {
                     display: grid;
-                    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+                    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
                     gap: 1.359rem;
                     margin-bottom: 1.812rem;
                 }
@@ -284,28 +169,6 @@ const Expenses = () => {
                 .filter-btn { display: flex; align-items: center; gap: 0.453rem; padding: 0.68rem 0.906rem; background: white; border: 1px solid var(--border-color); border-radius: 10px; font-size: 0.816rem; font-weight: 500; color: var(--text-main); transition: all 0.2s; }
                 .filter-btn:hover { background: #F8FAFC; border-color: #CBD5E1; }
 
-                .expense-list-container { background: white; border-radius: 16px; border: 1px solid var(--border-color); overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02); }
-                .expense-table { width: 100%; border-collapse: collapse; }
-                .expense-table th { text-align: left; padding: 0.625rem 0.906rem; background: #F8FAFC; border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-weight: 700; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
-                .expense-table td { padding: 0.625rem 0.906rem; border-bottom: 1px solid var(--border-color); vertical-align: middle; color: var(--text-main); font-size: 0.8rem; }
-                .expense-table tr:last-child td { border-bottom: none; }
-                .expense-table tr:hover td { background: #F8FAFC; }
-
-                .table-icon-bg { width: 34px; height: 34px; background: #F0FDF4; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--text-muted); flex-shrink: 0; }
-                .category-pill { display: inline-flex; align-items: center; white-space: nowrap; padding: 0.227rem 0.68rem; background: #FEE2E2; border-radius: 6px; font-size: 0.725rem; color: #000000; font-weight: 700; }
-                
-                .text-danger { color: #EF4444; }
-                .text-main { color: var(--text-main); }
-
-                .action-btn { width: 32px; height: 32px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--text-muted); transition: all 0.2s; }
-                .hover-blue:hover { background: #F0FDF4; color: #1B6B3A; }
-                .hover-red:hover { background: #FEF2F2; color: #DC2626; }
-                
-                @media (max-width: 768px) {
-                    .expense-table thead { display: none; }
-                    .expense-table tr { display: flex; flex-direction: column; padding: 0.906rem; border-bottom: 1px solid var(--border-color); gap: 0.453rem; }
-                    .expense-table td { padding: 0; border: none; }
-                }
             `}</style>
         </div>
     );

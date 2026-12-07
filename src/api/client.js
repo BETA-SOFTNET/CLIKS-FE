@@ -109,6 +109,7 @@ let unauthorizedDispatchTimer = null;
  * @param {Object} options.headers - Custom headers
  * @param {Object} options.params - URL query parameters
  * @param {number} options.timeout - Request timeout in milliseconds
+ * @param {'blob'} options.responseType - Return the response body as a Blob when requested
  * @param {AbortSignal} options.signal - AbortController signal for cancellation
  * @returns {Promise<any>} - Parsed response data
  * @throws {ApiError} - Normalized error
@@ -121,6 +122,7 @@ async function request(endpoint, options = {}) {
         params = null,
         timeout = DEFAULT_TIMEOUT,
         signal = null,
+        responseType = null,
     } = options;
 
     const url = buildUrl(endpoint, params);
@@ -181,6 +183,7 @@ async function request(endpoint, options = {}) {
 
     // Parse JSON response
     try {
+        if (responseType === 'blob') return await response.blob();
         const contentType = response.headers.get('content-type') || '';
         if (contentType.includes('application/json')) {
             return await response.json();

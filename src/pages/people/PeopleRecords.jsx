@@ -22,11 +22,15 @@ import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { peopleService } from '../../services';
 import { config } from '../../lib/config';
+import DownloadDocumentModal from '../../components/common/DownloadDocumentModal';
+import { useProtectedPdfDownload } from '../../hooks/useProtectedPdfDownload';
+import { isPdfDocument } from '../../lib/pdfProtection';
 import '../../App.css';
 
 const PeopleRecords = () => {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+    const { requestPdfDownload, downloadModalProps } = useProtectedPdfDownload();
     const [searchTerm, setSearchTerm] = useState('');
     const fileInputRef = useRef(null);
     
@@ -122,7 +126,7 @@ const PeopleRecords = () => {
         if (!path) return null;
         // Strip /api/v1 from baseUrl if it exists to get the server root
         const serverRoot = (config.api.baseUrl || '').replace(/\/api\/v1\/?$/, '');
-        return `${serverRoot}${path}`;
+        return /^(https?:|blob:|data:|\/\/)/i.test(path) ? path : `${serverRoot}${path}`;
     };
 
     if (isLoading) {
@@ -230,7 +234,26 @@ const PeopleRecords = () => {
                             <div className="rec-footer">
                                 <div className="rec-actions">
                                     {rec.attachment_url && (
-                                        <a href={getAttachmentUrl(rec.attachment_url)} target="_blank" rel="noopener noreferrer" className="icon-btn-v2">
+                                        <a
+                                            href={getAttachmentUrl(rec.attachment_url)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="icon-btn-v2"
+                                            onClick={(e) => {
+                                                const url = getAttachmentUrl(rec.attachment_url);
+                                                if (isPdfDocument(rec.attachment_url, rec.file_type)) {
+                                                    e.preventDefault();
+                                                    const filePath = rec.attachment_url;
+                                                    const filenameFromPath = !/^(blob:|data:)/i.test(filePath) && isPdfDocument(filePath);
+                                                    const filename = rec.file_name || (filenameFromPath ? filePath : rec.title) || 'record.pdf';
+                                                    requestPdfDownload({
+                                                        filename,
+                                                        source: url,
+                                                        onNormalDownload: () => window.open(url, '_blank', 'noopener,noreferrer'),
+                                                    });
+                                                }
+                                            }}
+                                        >
                                             <Download size={16} />
                                         </a>
                                     )}
@@ -341,6 +364,7 @@ const PeopleRecords = () => {
                     </div>
                 )}
             </AnimatePresence>
+            <DownloadDocumentModal {...downloadModalProps} />
         </div>
     );
 };

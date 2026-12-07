@@ -15,19 +15,16 @@ const tour = (id, title, paths, steps, legacyPrefix, resetName) => ({
 
 export const CHECKLIST_TOURS = [
     tour('page_dashboard', 'Dashboard', ['/books/dashboard'], [
-        guide('nav_books', 'Books', '[data-tour="topbar-nav-books"]', 'Access core bookkeeping, stock inventory, invoices, ledgers, tax deductions, and financial reports.', 5000),
+        guide('nav_books', 'Books', '[data-tour="topbar-nav-books"]', 'Access core bookkeeping, invoices, ledgers, tax deductions, and financial reports.', 5000),
         guide('nav_payments', 'Payments', '[data-tour="topbar-nav-payments"]', 'Track incoming collections, vendor payables, bank registers, purpose wallets, and payment planners.'),
         guide('nav_social', 'Social', '[data-tour="topbar-nav-social"]', 'Explore community trading, verified merchant meetups, and collaborative peer business networks.'),
         guide('search', 'Search', '[data-tour="topbar-search"]', 'Quickly find transactions, ledgers, products, invoices, and tools across your entire workspace.'),
-        guide('notification', 'Notification', '[data-tour="topbar-notifications"]', 'Stay updated with real-time alerts, payment reminders, inventory warnings, and system notifications.'),
+        guide('notification', 'Notification', '[data-tour="topbar-notifications"]', 'Stay updated with real-time alerts, payment reminders, and system notifications.'),
         guide('profile', 'Profile', '[data-tour="profile-dropdown-toggle"]', 'Manage personal details, security settings, firm preferences, and sign out from this menu.'),
         guide('customize', 'Customize Dashboard', '[data-tour="dashboard-customize-btn"]', 'Tailor your workspace layout, reorder metric cards, and manage quick action shortcuts to match your workflow.', 5000),
         guide('bit_tool', 'BIT Tool', '[data-tour="topbar-toolbar-toggle"]', 'Launch built-in productivity utilities including Calculator, Calendar, Contacts, Notes, and Keyboard shortcuts.'),
         guide('refer_earn', 'Refer & Earn', '[data-tour="sidebar-refer-earn"]', 'Invite business partners and peers to join CLIKS. Track rewarded credits and earnings in real time.'),
         guide('sidebar_finpro', 'FIN-PRO', '[data-tour="sidebar-finpro-subscription"]', 'Unlock Chartered Accountant verification, Tax Audit Form 3CD, and Statutory Financial Audit suites.'),
-        guide('module_inventory', 'Inventory & Stocks', '[data-tour="dashboard-module-inventory"]', 'Real-time overview of products, stock alerts, warehouse distribution, and restock thresholds.'),
-        guide('module_people', 'People Hub', '[data-tour="dashboard-module-people"]', 'Operational base for handling contacts, payables, receivables, and staff transactions.'),
-        guide('module_finance', 'Finance', '[data-tour="dashboard-module-finance"]', 'Track personal income, fixed costs, and daily expenses with automatic balance calculations.'),
     ], 'cliks_dashboard_onboarding_v5:', '__cliksResetDashboardOnboarding'),
     tour('page_accounting', 'Accounts', ['/books/accounting'], [
         guide('tax_deductions', 'Tax & Deductions', '[data-tour="accounting-tax-deductions"]', 'Open the tax workspace to review annual tax estimates, advance payments, and 80C deductions.'),

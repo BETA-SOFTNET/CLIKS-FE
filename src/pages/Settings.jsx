@@ -578,11 +578,17 @@ const Settings = () => {
                 </button>
             </div>
 
-            {/* ── Success banner ── */}
+            {/* ── Success / Error banners ── */}
             {successMsg && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.566rem', background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#065F46', padding: '0.793rem 1.133rem', borderRadius: '12px', marginBottom: '1.133rem', fontSize: '0.793rem', fontWeight: 600 }}>
                     <Check size={16} style={{ flexShrink: 0 }} />
                     {successMsg}
+                </div>
+            )}
+            {mutation.isError && (
+                <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: '0.566rem', background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', padding: '0.793rem 1.133rem', borderRadius: '12px', marginBottom: '1.133rem', fontSize: '0.793rem', fontWeight: 600 }}>
+                    <AlertCircle size={16} style={{ flexShrink: 0 }} />
+                    {mutation.error?.message || 'Unable to save settings. Please try again.'}
                 </div>
             )}
 

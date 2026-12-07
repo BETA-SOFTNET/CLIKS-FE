@@ -412,7 +412,6 @@ export const OnboardingProvider = ({ children, checklist = false }) => {
                             page_purchases: 'completed',
                             page_finance: 'completed',
                             page_books: 'completed',
-                            page_stock: 'completed',
                             page_notifications: 'completed',
                             page_social: 'completed',
                         }

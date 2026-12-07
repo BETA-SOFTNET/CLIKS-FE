@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
     Wallet, 
@@ -20,6 +22,9 @@ import {
     Edit2
 } from 'lucide-react';
 import { goalWalletService } from '../services';
+import { isWalletClaimed } from '../services/goalWalletService';
+import { formatEntryDisplayDate, normalizeEntryDate } from '../lib/bookEntry';
+import { getWalletDeadline, localDateKey } from '../lib/walletDeadline';
 import '../App.css';
 import { customConfirm } from '../utils/customConfirm';
 import { useCurrency, useAuth } from '../context';
@@ -51,9 +56,23 @@ const Segregation = () => {
     const [isAddMoneyModalOpen, setIsAddMoneyModalOpen] = useState(false);
     const [selectedWallet, setSelectedWallet] = useState(null);
     const [addAmount, setAddAmount] = useState('');
+    const [today, setToday] = useState(localDateKey);
+    React.useEffect(() => {
+        let timer;
+        const updateDay = () => {
+            const now = new Date();
+            setToday(localDateKey(now));
+            const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+            timer = setTimeout(updateDay, nextDay - now);
+        };
+        updateDay();
+        return () => clearTimeout(timer);
+    }, []);
+
     const [formData, setFormData] = useState({
         name: '',
         target_amount: '',
+        target_date: '',
         description: ''
     });
     const [error, setError] = useState('');
@@ -83,20 +102,28 @@ const Segregation = () => {
     // Fetch all Purpose Wallets
     const { data: responseData = [], isLoading } = useQuery({
         queryKey: ['purpose-wallets'],
-        queryFn: async () => {
-            const res = await goalWalletService.getWallets();
-            // Depending on pagination structure in goalWalletController: result.rows or res directly
-            return Array.isArray(res) ? res : (res.rows || []);
-        }
+        queryFn: () => goalWalletService.getWallets(),
     });
+
+    const refreshSavedWallet = async (id, payload, message) => {
+        await queryClient.invalidateQueries({ queryKey: ['purpose-wallets'] });
+        if (Object.hasOwn(payload, 'target_date')) {
+            const state = queryClient.getQueryState(['purpose-wallets']);
+            const saved = id == null ? undefined : state?.data?.find(wallet => String(wallet.id) === String(id));
+            if (state?.status !== 'success' || !saved || normalizeEntryDate(saved.target_date) !== (payload.target_date ?? '')) {
+                showToast("The wallet was saved, but the server did not confirm the target date.", "error");
+                return;
+            }
+        }
+        showToast(message);
+    };
 
     // Mutations
     const createMutation = useMutation({
         mutationFn: goalWalletService.createWallet,
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['purpose-wallets'] });
+        onSuccess: (wallet, payload) => {
             closeCreateModal();
-            showToast("New Purpose Wallet established successfully!");
+            return refreshSavedWallet(wallet?.id, payload, "New Purpose Wallet established successfully!");
         },
         onError: (err) => {
             showToast(err?.response?.data?.message || "Failed to create new purpose wallet.", "error");
@@ -154,6 +181,7 @@ const Segregation = () => {
                         return {
                             ...w,
                             ...(updatedWallet || {}),
+                            target_date: w.target_date,
                             name: variables.data.name || w.name,
                             target_amount: Number(variables.data.target_amount ?? variables.data.targetCap ?? w.target_amount),
                             description: variables.data.description ?? w.description
@@ -162,9 +190,8 @@ const Segregation = () => {
                     return w;
                 });
             });
-            queryClient.invalidateQueries({ queryKey: ['purpose-wallets'] });
             closeCreateModal();
-            showToast("Target wallet updated successfully!");
+            return refreshSavedWallet(variables.id, variables.data, "Target wallet updated successfully!");
         },
         onError: (err) => {
             showToast(err?.response?.data?.message || "Failed to update purpose wallet.", "error");
@@ -187,6 +214,8 @@ const Segregation = () => {
         });
     };
 
+    const existingDate = normalizeEntryDate(responseData.find(wallet => wallet.id === editingWalletId)?.target_date);
+    const pastDate = existingDate && existingDate < today ? existingDate : '';
     const targetAmount = formData.target_amount;
     const isTargetAmountValid = Boolean(targetAmount && Number(targetAmount) > 0);
     const isSubmitDisabled = createMutation.isPending || updateMutation.isPending || !targetAmount || Number(targetAmount) <= 0;
@@ -194,34 +223,22 @@ const Segregation = () => {
     const closeCreateModal = () => {
         setIsCreateModalOpen(false);
         setEditingWalletId(null);
-        setFormData({ name: '', target_amount: '', description: '' });
+        setFormData({ name: '', target_amount: '', target_date: '', description: '' });
         setError('');
     };
 
-    const isWalletClaimed = (wallet) => {
-        const saved = parseFloat(wallet?.current_amount || 0);
-        const target = parseFloat(wallet?.target_amount || 0);
-        const isCompleted = (target > 0 && saved >= target);
-        return Boolean(
-            wallet?.isClaimed || 
-            wallet?.status === 'completed' || 
-            wallet?.status === 'claimed' || 
-            wallet?.status === 'FULLY CLAIMED' || 
-            String(wallet?.status || '').toLowerCase() === 'completed' ||
-            String(wallet?.status || '').toLowerCase() === 'claimed' ||
-            isCompleted
-        );
-    };
 
     const openEditModal = (wallet) => {
         if (isWalletClaimed(wallet)) {
             return showToast("Fully claimed wallets cannot be edited.", "error");
         }
         setEditingWalletId(wallet.id);
+        const savedDate = normalizeEntryDate(wallet.target_date);
         const roundedTarget = Math.round(parseFloat(wallet.target_amount || 0));
         setFormData({
             name: wallet.name,
             target_amount: roundedTarget > 0 ? roundedTarget.toString() : '',
+            target_date: savedDate >= today ? savedDate : '',
             description: wallet.description || ''
         });
         setError('');
@@ -253,10 +270,17 @@ const Segregation = () => {
             setError("Target amount must be strictly greater than 0");
             return;
         }
+        const { target_date: targetDate, ...fields } = formData;
+        if (targetDate && targetDate < localDateKey()) {
+            showToast("Choose a target date of today or later.", "error");
+            return;
+        }
+        if (targetDate && targetDate !== existingDate) fields.target_date = targetDate;
+        if (!targetDate && existingDate && !pastDate) fields.target_date = null;
         if (editingWalletId) {
-            handleUpdateWallet(editingWalletId, amt, formData);
+            handleUpdateWallet(editingWalletId, amt, fields);
         } else {
-            createMutation.mutate({ ...formData, target_amount: amt, targetCap: amt });
+            createMutation.mutate({ ...fields, target_amount: amt, targetCap: amt });
         }
     };
 
@@ -334,7 +358,7 @@ const Segregation = () => {
     });
 
     return (
-        <div className="segregation-page" style={{ background: 'var(--bg-color, #F0F9F4)', minHeight: '100%', minWidth: 0, boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
+        <div className="segregation-page" style={{ minHeight: '100%', minWidth: 0, boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
             {/* Main Title Bar */}
             <div className="cliks-responsive-header">
                 <div>
@@ -586,6 +610,8 @@ const Segregation = () => {
                         const pct = Math.min(percentage, 100);
                         const current = allocated;
                         const target = targetCeiling;
+                        const targetMet = target > 0 && current >= target;
+                        const deadline = getWalletDeadline(wallet.target_date, today, targetMet || isCompleted);
                         const canClaim = targetCeiling > 0 && current >= target && !isCompleted;
 
                         return (
@@ -623,7 +649,7 @@ const Segregation = () => {
                                                 color: isCompleted ? '#475569' : '#047857',
                                                 display: 'inline-block'
                                             }}>
-                                                {isCompleted ? '🎉 FULLY CLAIMED' : pct >= 100 ? '🎯 TARGET MET' : '🌱 GROWING'}
+                                                {isCompleted ? '🎉 FULLY CLAIMED' : targetMet ? '🎯 TARGET MET' : '🌱 GROWING'}
                                             </span>
                                         </div>
                                         <div style={{ display: 'flex', gap: '0.453rem', alignItems: 'center' }}>
@@ -776,7 +802,7 @@ const Segregation = () => {
                                     {/* Visual Progression */}
                                     <div style={{ marginBottom: '1.812rem' }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.453rem' }}>
-                                            <span style={{ color: '#334155', fontSize: '0.743rem', fontWeight: '800' }}>Goal Status</span>
+                                            <span style={{ color: '#334155', fontSize: '0.743rem', fontWeight: '800' }}>{deadline.date ? <>Target Date: <time dateTime={deadline.date}>{formatEntryDisplayDate(deadline.date)}</time> · {deadline.label}</> : 'Goal Status'}</span>
                                             <span style={{ color: '#059669', fontSize: '0.797rem', fontWeight: '950' }}>{percentage}%</span>
                                         </div>
                                         <div style={{ height: '8px', borderRadius: '10px', background: '#E2E8F0', overflow: 'hidden' }}>
@@ -861,111 +887,159 @@ const Segregation = () => {
             )}
 
             {/* SETUP NEW WALLET MODAL */}
-            {isCreateModalOpen && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.3)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-                    <div style={{ background: 'white', width: '100%', maxWidth: '460px', borderRadius: '18px', padding: '2.266rem', border: '1px solid #E2E8F0', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.812rem' }}>
-                            <h3 style={{ fontSize: '1.359rem', fontWeight: '850', color: '#064E3B', margin: 0 }}>{editingWalletId ? 'Edit Target Wallet' : 'Setup Target Wallet'}</h3>
-                            <button onClick={closeCreateModal} style={{ border: 'none', background: '#F1F5F9', color: '#64748B', padding: '0.453rem', borderRadius: '10px', cursor: 'pointer' }}><X size={20} /></button>
-                        </div>
-
-                        <form onSubmit={handleCreateSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.359rem' }}>
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#64748B', marginBottom: '0.453rem', textTransform: 'uppercase' }}>Purpose / Item Name</label>
-                                <input 
-                                    required 
-                                    placeholder="e.g. Office Printer, Future Stock, Buy a Pen" 
-                                    value={formData.name} 
-                                    onChange={e => setFormData({...formData, name: e.target.value})}
-                                    style={{ width: '100%', padding: '0.816rem 0.997rem', borderRadius: '14px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: '600', color: '#1E293B' }}
-                                />
-                            </div>
-
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#64748B', marginBottom: '0.453rem', textTransform: 'uppercase' }}>Target Cap Amount ({currency.code})</label>
-                                <div style={{ position: 'relative' }}>
-                                    <span style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', fontWeight: '800', color: '#0F172A' }}>{currency.symbol}</span>
-                                    <input 
-                                        required 
-                                        type="number" 
-                                        min="1"
-                                        step="1"
-                                        placeholder="0" 
-                                        value={formData.target_amount} 
-                                        onKeyDown={(e) => { 
-                                            if (e.key === '-' || e.key === '.' || e.key === '+' || e.key === 'e' || e.key === 'E') {
-                                                e.preventDefault(); 
-                                            }
-                                        }}
-                                        onChange={(e) => {
-                                            let val = e.target.value.replace(/[^0-9]/g, '');
-                                            if (val.length > 1 && val.startsWith('0')) {
-                                                val = val.replace(/^0+/, '') || '0';
-                                            }
-                                            setFormData({ ...formData, target_amount: val });
-                                            if (val && Number(val) > 0) {
-                                                setError('');
-                                            } else if (val !== '') {
-                                                setError('Target amount must be greater than 0');
-                                            } else {
-                                                setError('');
-                                            }
-                                        }}
-                                        style={{ 
-                                            width: '100%', 
-                                            padding: '0.816rem 0.997rem 0.816rem 2.039rem', 
-                                            borderRadius: '14px', 
-                                            border: (targetAmount !== '' && (!targetAmount || Number(targetAmount) <= 0)) ? '1px solid #EF4444' : '1px solid #E2E8F0', 
-                                            outline: 'none', 
-                                            fontWeight: '800', 
-                                            fontSize: '0.997rem', 
-                                            color: '#0F172A' 
-                                        }}
-                                    />
-                                </div>
-                                {((targetAmount !== '' && Number(targetAmount) <= 0) || error) && (
-                                    <p style={{ color: '#EF4444', fontSize: '0.68rem', marginTop: '0.317rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.227rem' }}>
-                                        <AlertCircle size={12} />
-                                        <span>{error || "Target amount must be greater than 0"}</span>
-                                    </p>
-                                )}
-                            </div>
-
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#64748B', marginBottom: '0.453rem', textTransform: 'uppercase' }}>Descriptive Notes</label>
-                                <textarea 
-                                    rows="3"
-                                    placeholder="Brief rationale for this segregation..." 
-                                    value={formData.description} 
-                                    onChange={e => setFormData({...formData, description: e.target.value})}
-                                    style={{ width: '100%', padding: '0.816rem 0.997rem', borderRadius: '14px', border: '1px solid #E2E8F0', outline: 'none', resize: 'none', fontFamily: 'inherit', color: '#475569' }}
-                                />
-                            </div>
-
-                            <button 
-                                type="submit"
-                                disabled={isSubmitDisabled}
-                                className={isSubmitDisabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}
-                                style={{ 
-                                    padding: '0.997rem', 
-                                    borderRadius: '14px', 
-                                    border: 'none', 
-                                    background: isSubmitDisabled ? '#94A3B8' : 'var(--primary-gradient)',
-                                    color: 'white', 
-                                    fontWeight: '850', 
-                                    fontSize: '0.906rem', 
-                                    marginTop: '0.453rem', 
-                                    cursor: isSubmitDisabled ? 'not-allowed' : 'pointer',
-                                    boxShadow: isSubmitDisabled ? 'none' : '0 8px 20px rgba(27, 107, 58, 0.2)',
-                                    opacity: isSubmitDisabled ? 0.5 : 1,
-                                    pointerEvents: isSubmitDisabled ? 'none' : 'auto'
+            {typeof document !== 'undefined' && createPortal(
+                <AnimatePresence>
+                    {isCreateModalOpen && (
+                        <Motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            onClick={closeCreateModal}
+                            style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.45)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000, padding: '1.5rem' }}
+                        >
+                            <Motion.div
+                                role="dialog"
+                                aria-modal="true"
+                                aria-labelledby="setup-wallet-modal-title"
+                                tabIndex={-1}
+                                initial={{ opacity: 0, scale: 0.95 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.95 }}
+                                transition={{ duration: 0.2 }}
+                                onClick={e => e.stopPropagation()}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Escape') {
+                                        e.stopPropagation();
+                                        closeCreateModal();
+                                    }
                                 }}
+                                style={{ background: '#FFFFFF', width: '100%', maxWidth: '460px', borderRadius: '24px', padding: '1.75rem', border: '1px solid #E2E8F0', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.3)', maxHeight: '90vh', overflowY: 'auto', outline: 'none' }}
                             >
-                                {createMutation.isPending || updateMutation.isPending ? <Loader2 className="animate-spin" style={{ margin: '0 auto' }} /> : (editingWalletId ? 'Save Changes' : 'Activate Isolated Container')}
-                            </button>
-                        </form>
-                    </div>
-                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+                                    <h3 id="setup-wallet-modal-title" style={{ fontSize: '1.25rem', fontWeight: '850', color: '#064E3B', margin: 0 }}>{editingWalletId ? 'Edit Target Wallet' : 'Setup Target Wallet'}</h3>
+                                    <button type="button" aria-label="Close modal" onClick={closeCreateModal} style={{ border: 'none', background: '#F1F5F9', color: '#64748B', padding: '0.45rem', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={18} /></button>
+                                </div>
+
+                                <form onSubmit={handleCreateSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Purpose / Item Name</label>
+                                        <input 
+                                            required 
+                                            placeholder="e.g. Office Printer, Future Stock, Buy a Pen" 
+                                            value={formData.name} 
+                                            onChange={e => setFormData({...formData, name: e.target.value})}
+                                            style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontWeight: '600', color: '#1E293B', fontSize: '0.88rem', boxSizing: 'border-box' }}
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Target Cap Amount ({currency.code})</label>
+                                        <div style={{ position: 'relative' }}>
+                                            <span style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', fontWeight: '800', color: '#0F172A' }}>{currency.symbol}</span>
+                                            <input 
+                                                required 
+                                                type="number" 
+                                                min="1"
+                                                step="1"
+                                                placeholder="0" 
+                                                value={formData.target_amount} 
+                                                onKeyDown={(e) => { 
+                                                    if (e.key === '-' || e.key === '.' || e.key === '+' || e.key === 'e' || e.key === 'E') {
+                                                        e.preventDefault(); 
+                                                    }
+                                                }}
+                                                onChange={(e) => {
+                                                    let val = e.target.value.replace(/[^0-9]/g, '');
+                                                    if (val.length > 1 && val.startsWith('0')) {
+                                                        val = val.replace(/^0+/, '') || '0';
+                                                    }
+                                                    setFormData({ ...formData, target_amount: val });
+                                                    if (val && Number(val) > 0) {
+                                                        setError('');
+                                                    } else if (val !== '') {
+                                                        setError('Target amount must be greater than 0');
+                                                    } else {
+                                                        setError('');
+                                                    }
+                                                }}
+                                                style={{ 
+                                                    width: '100%', 
+                                                    padding: '0.7rem 0.9rem 0.7rem 2rem', 
+                                                    borderRadius: '10px', 
+                                                    border: (targetAmount !== '' && (!targetAmount || Number(targetAmount) <= 0)) ? '1.5px solid #EF4444' : '1.5px solid #E2E8F0', 
+                                                    outline: 'none', 
+                                                    fontWeight: '800', 
+                                                    fontSize: '0.92rem', 
+                                                    color: '#0F172A',
+                                                    boxSizing: 'border-box'
+                                                }}
+                                            />
+                                        </div>
+                                        {((targetAmount !== '' && Number(targetAmount) <= 0) || error) && (
+                                            <p style={{ color: '#EF4444', fontSize: '0.68rem', marginTop: '0.317rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.227rem' }}>
+                                                <AlertCircle size={12} />
+                                                <span>{error || "Target amount must be greater than 0"}</span>
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="wallet-target-date" style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Target Date (Expiry Date)</label>
+                                        <input
+                                            id="wallet-target-date"
+                                            type="date"
+                                            min={today}
+                                            value={formData.target_date}
+                                            onChange={e => setFormData({ ...formData, target_date: e.target.value })}
+                                            aria-describedby={pastDate ? 'wallet-existing-target-date' : undefined}
+                                            style={{ width: '100%', minWidth: 0, padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', fontFamily: 'inherit', color: '#475569', fontSize: '0.88rem', boxSizing: 'border-box' }}
+                                        />
+                                        {pastDate && (
+                                            <p id="wallet-existing-target-date" style={{ color: '#64748B', fontSize: '0.72rem', margin: '0.35rem 0 0' }}>
+                                                Current target date: {formatEntryDisplayDate(pastDate)}. Choose a new date to replace it.
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Descriptive Notes</label>
+                                        <textarea 
+                                            rows="3"
+                                            placeholder="Brief rationale for this segregation..." 
+                                            value={formData.description} 
+                                            onChange={e => setFormData({...formData, description: e.target.value})}
+                                            style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', resize: 'none', fontFamily: 'inherit', color: '#475569', fontSize: '0.88rem', boxSizing: 'border-box' }}
+                                        />
+                                    </div>
+
+                                    <button 
+                                        type="submit"
+                                        disabled={isSubmitDisabled}
+                                        className={isSubmitDisabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}
+                                        style={{ 
+                                            padding: '0.75rem', 
+                                            borderRadius: '12px', 
+                                            border: 'none', 
+                                            background: isSubmitDisabled ? '#94A3B8' : 'var(--primary-gradient)',
+                                            color: 'white', 
+                                            fontWeight: '800', 
+                                            fontSize: '0.88rem', 
+                                            marginTop: '0.5rem', 
+                                            cursor: isSubmitDisabled ? 'not-allowed' : 'pointer',
+                                            boxShadow: isSubmitDisabled ? 'none' : '0 8px 20px rgba(27, 107, 58, 0.2)',
+                                            opacity: isSubmitDisabled ? 0.5 : 1,
+                                            pointerEvents: isSubmitDisabled ? 'none' : 'auto'
+                                        }}
+                                    >
+                                        {createMutation.isPending || updateMutation.isPending ? <Loader2 className="animate-spin" style={{ margin: '0 auto' }} /> : (editingWalletId ? 'Save Changes' : 'Activate Isolated Container')}
+                                    </button>
+                                </form>
+                            </Motion.div>
+                        </Motion.div>
+                    )}
+                </AnimatePresence>,
+                document.body
             )}
 
             {/* ALLOCATE CASH MODAL */}

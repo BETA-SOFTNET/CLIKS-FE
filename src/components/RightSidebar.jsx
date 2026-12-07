@@ -7,7 +7,6 @@ import {
     Contact,
     Keyboard,
     StickyNote,
-    CloudSun,
     Edit,
     Sliders,
     Check,
@@ -19,7 +18,6 @@ import { CalcPopover } from './common/CalcPopover';
 import ContactPanel from './ContactPanel';
 import NotesPanel from './NotesPanel';
 import CalendarPanel from './CalendarPanel';
-import WeatherPanel from './WeatherPanel';
 import ProductLauncher from './ProductLauncher';
 
 /* ─── Docked Panel Wrapper (Header with title and close button) ─── */
@@ -90,7 +88,13 @@ const RightSidebar = ({
     const [pinnedTools, setPinnedTools] = useState(() => {
         const saved = localStorage.getItem('cliks_pinned_tools');
         if (saved) {
-            try { return JSON.parse(saved); } catch (e) { }
+            try {
+                const parsed = JSON.parse(saved);
+                if (Array.isArray(parsed)) {
+                    const filtered = parsed.filter(name => name !== 'Weather');
+                    if (filtered.length > 0) return filtered;
+                }
+            } catch (e) { }
         }
         return ['Calendar', 'Calculator', 'Contact', 'Notes'];
     });
@@ -178,8 +182,7 @@ const RightSidebar = ({
         { name: 'Calculator', icon: Calculator, color: '#10B981', bg: '#ECFDF5', action: () => handleToolClick('Calculator') },
         { name: 'Contact', icon: Contact, color: '#3B82F6', bg: '#EFF6FF', action: () => handleToolClick('Contact') },
         { name: 'Keyboard', icon: Keyboard, color: '#8B5CF6', bg: '#F5F3FF', action: () => handleToolClick('Keyboard') },
-        { name: 'Notes', icon: StickyNote, color: '#EC4899', bg: '#FDF2F8', action: () => handleToolClick('Notes') },
-        { name: 'Weather', icon: CloudSun, color: '#06B6D4', bg: '#ECFEFF', action: () => handleToolClick('Weather') }
+        { name: 'Notes', icon: StickyNote, color: '#EC4899', bg: '#FDF2F8', action: () => handleToolClick('Notes') }
     ];
 
     const toggleToolPin = (toolName) => {
@@ -519,11 +522,6 @@ const RightSidebar = ({
                             {activePanel === 'Notes' && (
                                 <DockedPanelWrapper title="Notes" onClose={closeAllPanels}>
                                     <NotesPanel onClose={closeAllPanels} />
-                                </DockedPanelWrapper>
-                            )}
-                            {activePanel === 'Weather' && (
-                                <DockedPanelWrapper title="Weather" onClose={closeAllPanels}>
-                                    <WeatherPanel />
                                 </DockedPanelWrapper>
                             )}
                             {activePanel === 'Keyboard' && (

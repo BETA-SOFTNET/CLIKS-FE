@@ -1,11 +1,12 @@
 import { apiClient } from '../api/client';
+import { extractBookEntries } from '../lib/bookEntry';
 
 /**
  * Expenses Service
  */
 export const expensesService = {
     getExpenses: async () => {
-        return await apiClient.get('/expenses').then(res => res?.data?.data || res?.data || res);
+        return extractBookEntries(await apiClient.get('/expenses'), 'expense');
     },
     createExpense: async (data) => {
         return await apiClient.post('/expenses', data);

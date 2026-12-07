@@ -4,7 +4,12 @@ import { apiClient } from '../api/client';
  * People Service
  */
 export const peopleService = {
-    getPeople: async (params) => await apiClient.get('/people', { params }).then(res => res.data.data || res.data),
+    getPeople: async (params) => await apiClient.get('/people', { params }).then(res => {
+        const body = res?.data;
+        const data = body?.data ?? body ?? res;
+        const meta = body?.meta ?? res?.meta;
+        return meta && Array.isArray(data) ? { data, meta } : data;
+    }),
     getPersonById: async (id) => await apiClient.get(`/people/${id}`).then(res => res.data.data || res.data),
     createPerson: async (data) => await apiClient.post('/people', data).then(res => res.data.data || res.data),
     updatePerson: async (id, data) => await apiClient.patch(`/people/${id}`, data).then(res => res.data.data || res.data),

@@ -1,0 +1,95 @@
+.finance-table-wrapper .accounting-description-cell {
+    padding: 0.544rem 0.68rem;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.accounting-description-preview {
+    display: block;
+    width: clamp(7rem, 17vw, 11rem);
+    margin-inline: auto;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: inherit;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+}
+
+button.accounting-description-preview {
+    color: var(--accent-ink);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
+button.accounting-description-preview:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.accounting-description-dialog[open] {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    width: min(440px, calc(100% - 1.5rem));
+    max-height: min(70dvh, calc(100dvh - 1.5rem));
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    color: var(--text-main);
+    animation: scaleIn 0.2s ease-out;
+}
+
+.accounting-description-dialog::backdrop {
+    background: rgb(15 23 42 / 55%);
+    backdrop-filter: blur(4px);
+}
+
+.accounting-description-dialog .modal-header,
+.accounting-description-body {
+    margin: 0;
+    padding: 0.8rem 1rem;
+}
+
+.accounting-description-dialog .modal-header {
+    flex-shrink: 0;
+    gap: 0.5rem;
+}
+
+.accounting-description-dialog .modal-close-btn {
+    flex-shrink: 0;
+}
+
+.accounting-description-dialog .modal-close-btn:hover {
+    background: var(--accent-tint);
+}
+
+.accounting-description-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    font-size: 0.875rem;
+}
+
+.accounting-description-body h3 {
+    margin: 0 0 0.4rem;
+    font-weight: 700;
+    color: var(--accent-ink);
+}
+
+.accounting-description-body p {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .accounting-description-dialog[open] {
+        animation: none;
+    }
+}

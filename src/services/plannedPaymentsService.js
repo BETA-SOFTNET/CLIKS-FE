@@ -1,31 +1,30 @@
 import { apiClient } from '../api/client';
+import { unwrapApiData } from '../lib/apiResponse';
 
 /**
  * Planned Payments Service
  */
 export const plannedPaymentsService = {
     getPlannedPayments: async () => {
-        // return await apiClient.get('/planned-payments');
-        const res = await apiClient.get('/planned-payments');
-        return res.data; // ✅ only array return
+        return unwrapApiData(await apiClient.get('/planned-payments'));
     },
     createPlannedPayment: async (data) => {
-        return await apiClient.post('/planned-payments', data);
+        return unwrapApiData(await apiClient.post('/planned-payments', data));
     },
     updatePlannedPayment: async (id, data) => {
-        return await apiClient.put(`/planned-payments/${id}`, data);
+        return unwrapApiData(await apiClient.put(`/planned-payments/${id}`, data));
     },
     deletePlannedPayment: async (id) => {
-        return await apiClient.delete(`/planned-payments/${id}`);
+        return unwrapApiData(await apiClient.delete(`/planned-payments/${id}`));
     },
 
     // Extended wrappers matching the business app payment planner service structure
-    getPayments: async (params) => await apiClient.get('/planned-payments', { params }).then(res => res.data.data || res.data),
-    getPayment: async (id) => await apiClient.get(`/planned-payments/${id}`).then(res => res.data.data || res.data),
-    createPayment: async (data) => await apiClient.post('/planned-payments', data).then(res => res.data.data || res.data),
-    updatePayment: async (id, data) => await apiClient.patch(`/planned-payments/${id}`, data).then(res => res.data.data || res.data),
-    markAsPaid: async (id) => await apiClient.patch(`/planned-payments/${id}/mark-paid`).then(res => res.data.data || res.data),
-    deletePayment: async (id) => await apiClient.delete(`/planned-payments/${id}`).then(res => res ? (res.data?.data || res.data || res) : null)
+    getPayments: async (params) => unwrapApiData(await apiClient.get('/planned-payments', { params })),
+    getPayment: async (id) => unwrapApiData(await apiClient.get(`/planned-payments/${id}`)),
+    createPayment: async (data) => unwrapApiData(await apiClient.post('/planned-payments', data)),
+    updatePayment: async (id, data) => unwrapApiData(await apiClient.patch(`/planned-payments/${id}`, data)),
+    markAsPaid: async (id) => unwrapApiData(await apiClient.patch(`/planned-payments/${id}/mark-paid`)),
+    deletePayment: async (id) => unwrapApiData(await apiClient.delete(`/planned-payments/${id}`)),
 };
 
 export default plannedPaymentsService;

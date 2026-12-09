@@ -197,7 +197,7 @@ const FinancialPlan = () => {
         <div className="planner-page-container" style={{ padding: '1.133rem 2.266rem 5.5rem 2.266rem', background: '#F8FAFC', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
             {/* Header */}
             <div className="planner-header-wrapper" style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.359rem' }}>
-                <div className="planner-header-text">
+                <div data-tour="planner-header" className="planner-header-text">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.68rem' }}>
                         <div className="planner-header-icon-box" style={{ width: '42px', height: '42px', minWidth: '42px', minHeight: '42px', borderRadius: '14px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)', flexShrink: 0 }}>
                             <CalendarIcon size={22} />

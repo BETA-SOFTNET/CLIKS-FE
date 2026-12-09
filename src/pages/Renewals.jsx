@@ -232,7 +232,7 @@ export default function Renewals() {
     return (
         <div className="page-fade-in renewals-page">
             <div className="dashboard-header">
-                <div>
+                <div data-tour="renewals-header">
                     <div className="renewal-header-heading">
                         <div className="renewal-header-icon">
                             <CalendarClock size={20} />

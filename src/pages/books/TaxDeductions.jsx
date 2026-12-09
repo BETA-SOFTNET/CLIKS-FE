@@ -4,9 +4,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { financePlusService } from '../../services';
 import Itr1Modal from './components/Itr1Modal';
+import DownloadDocumentModal from '../../components/common/DownloadDocumentModal';
+import { useProtectedPdfDownload } from '../../hooks/useProtectedPdfDownload';
+import { generateTaxSummaryPdfBytes } from '../../lib/pdfGenerator';
 
 const TaxDeductions = () => {
   const queryClient = useQueryClient();
+  const { requestPdfDownload, downloadModalProps } = useProtectedPdfDownload();
   const [taxYear, setTaxYear] = useState('2024-25');
   const [isItrModalOpen, setIsItrModalOpen] = useState(false);
   const [taxData, setTaxData] = useState({
@@ -69,7 +73,19 @@ const TaxDeductions = () => {
                 <option value="2023-24">FY 2023-24</option>
                 <option value="2024-25">FY 2024-25</option>
             </select>
-            <button onClick={() => window.print()} style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', padding: '0.544rem 1.359rem', background: '#1B6B3A', color: 'white', border: 'none', borderRadius: '10px', fontWeight: 700, cursor: 'pointer' }}>
+            <button
+              onClick={() => requestPdfDownload({
+                filename: `Tax_Summary_FY_${taxYear}.pdf`,
+                source: () => generateTaxSummaryPdfBytes({
+                  taxYear,
+                  taxData,
+                  totalTaxPaid,
+                  remainingTax,
+                  refund,
+                }),
+              })}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', padding: '0.544rem 1.359rem', background: '#1B6B3A', color: 'white', border: 'none', borderRadius: '10px', fontWeight: 700, cursor: 'pointer' }}
+            >
                 <Download size={18} /> Export Summary
             </button>
         </div>
@@ -185,6 +201,7 @@ const TaxDeductions = () => {
           taxMutation.mutate({ ...calcData, tax_year: taxYear });
         }}
       />
+      <DownloadDocumentModal {...downloadModalProps} />
     </div>
   );
 };

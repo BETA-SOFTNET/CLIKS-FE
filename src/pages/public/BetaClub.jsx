@@ -380,12 +380,14 @@ export default function BetaClub({ openAuthModal = null }) {
                         <TrendingUp size={13} />
                         <span>CAPITAL MATRIX & VENTURE CONNECT</span>
                     </div>
-                    <h1 style={{ fontSize: '1.586rem', fontWeight: '850', marginBottom: '0.227rem', lineHeight: 1.2 }}>
-                        SME Deal Marketplace
-                    </h1>
-                    <p style={{ fontSize: '0.816rem', color: '#BFDBFE', margin: 0, opacity: 0.85 }}>
-                        Connect directly with verified founders, review pitch decks, and unlock investment deals.
-                    </p>
+                    <div data-tour="social-sme-marketplace-header">
+                        <h1 style={{ fontSize: '1.586rem', fontWeight: '850', marginBottom: '0.227rem', lineHeight: 1.2 }}>
+                            SME Deal Marketplace
+                        </h1>
+                        <p style={{ fontSize: '0.816rem', color: '#BFDBFE', margin: 0, opacity: 0.85 }}>
+                            Connect directly with verified founders, review pitch decks, and unlock investment deals.
+                        </p>
+                    </div>
                 </div>
 
                 {/* Banner Right Buttons */}

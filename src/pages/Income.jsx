@@ -66,9 +66,6 @@ const Income = () => {
     })();
 
     const missingAmounts = entries.filter(entry => entry.amount === null).length;
-    const incompleteCount = entries.filter(entry =>
-        !entry.title || !entry.category || !entry.date || !entry.paymentMethod || entry.amount === null
-    ).length;
     const filters = useBookEntryFilters(entries, item => item.title);
 
     if (isLoading) {
@@ -82,7 +79,7 @@ const Income = () => {
     return (
         <div className="page-fade-in income-page">
             <div className="dashboard-header">
-                <div>
+                <div data-tour="income-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.363rem' }}>
                         <div style={{ width: 40, height: 40, borderRadius: '12px', background: 'linear-gradient(135deg,#1B6B3A 0%,#064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
                             <TrendingUp size={20} />
@@ -99,12 +96,6 @@ const Income = () => {
 
             <div className="content-wrapper">
                 {isError && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', marginBottom: '1rem' }}>{error?.message || 'Unable to load entries.'}</p>}
-                {incompleteCount > 0 && (
-                    <p className="book-entries-notice" role="status">
-                        {incompleteCount} income {incompleteCount === 1 ? 'record has' : 'records have'} missing details.
-                        {missingAmounts > 0 && ' Missing amounts are excluded from totals.'}
-                    </p>
-                )}
                 {/* Stats Grid */}
                 <div className="income-stats-grid">
                     <IncomeStr

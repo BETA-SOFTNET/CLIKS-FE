@@ -28,7 +28,7 @@ const OverviewCard = (props) => {
                     className="overview-card-header-inner"
                     data-tour={title !== 'Financial Contacts' ? `books-overview-${title.toLowerCase().replace(/\s+/g, '-')}` : undefined}
                 >
-                    <div 
+                    <div
                         className="overview-card-icon-wrapper"
                         style={{ background: `${color}15`, color: color }}
                     >
@@ -96,17 +96,17 @@ const Books = () => {
         }
     });
 
-    const currencySymbols = { INR: '₹', USD: '₹', EUR: '€', GBP: '£' };
+    const currencySymbols = { INR: '₹', USD: '$', EUR: '€', GBP: '£' };
     const currencySymbol = currencySymbols[settings.currency] || '₹';
 
-    const [budget, setBudget] = useState(20000);
+    const [budget, setBudget] = useState(null);
     useEffect(() => {
         if (dashboardData) {
             if (dashboardData.globalBudget !== undefined) setBudget(dashboardData.globalBudget);
         }
     }, [dashboardData]);
 
-    const allTransactions = useMemo(() => dbTransactions.map(tx => {
+    const allTransactions = useMemo(() => (Array.isArray(dbTransactions) ? dbTransactions : []).map(tx => {
         const name = tx.name || tx.incomeName || tx.expenseName || tx.sourceName || tx.title || '';
         return { ...tx, name: name.startsWith('[Add] ') ? name.slice(6) : name };
     }), [dbTransactions]);
@@ -167,18 +167,18 @@ const Books = () => {
                 </div>
                 {/* Interactive Analytics Section */}
                 <div data-tour="report-interactive-analytics" style={{ marginTop: '2.719rem' }}>
-                    <FinanceAnalytics 
-                        transactions={allTransactions} 
-                        currencySymbol={currencySymbol} 
+                    <FinanceAnalytics
+                        transactions={allTransactions}
+                        currencySymbol={currencySymbol}
                     />
                 </div>
 
                 {/* Reports Engine Section */}
                 <div data-tour="report-reports-engine" style={{ marginTop: '2.719rem', paddingBottom: '5.5rem' }}>
-                    <FinanceReports 
-                        transactions={allTransactions} 
-                        budget={budget} 
-                        currencySymbol={currencySymbol} 
+                    <FinanceReports
+                        transactions={allTransactions}
+                        budget={budget}
+                        currencySymbol={currencySymbol}
                     />
                 </div>
             </div>

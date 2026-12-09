@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Calculator, Download, Printer, Save, RefreshCw, AlertCircle, Info, CheckCircle } from 'lucide-react';
+import DownloadDocumentModal from '../../../components/common/DownloadDocumentModal';
+import { useProtectedPdfDownload } from '../../../hooks/useProtectedPdfDownload';
+import { generateItr1PdfBytes } from '../../../lib/pdfGenerator';
 
 const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculation }) => {
+  const { requestPdfDownload, downloadModalProps } = useProtectedPdfDownload();
   const [regime, setRegime] = useState('new'); // 'new' or 'old'
   const [activeTab, setActiveTab] = useState('income'); // 'income', 'deductions', 'taxes', 'summary'
   
@@ -708,6 +712,17 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
               <Download size={16} /> Export CSV
             </button>
             <button 
+              onClick={() => requestPdfDownload({
+                filename: `ITR1_Calculation_FY_${currentYear}.pdf`,
+                source: () => generateItr1PdfBytes({ currentYear, regime, salary, calculations }),
+              })}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', background: 'white', border: '1px solid #CBD5E1', color: '#475569', padding: '0.68rem 1.133rem', borderRadius: '12px', fontWeight: 800, fontSize: '0.77rem', cursor: 'pointer', transition: 'all 0.2s' }}
+              onMouseOver={(e) => e.currentTarget.style.background = '#F1F5F9'}
+              onMouseOut={(e) => e.currentTarget.style.background = 'white'}
+            >
+              <Download size={16} /> Download PDF
+            </button>
+            <button
               onClick={handlePrint} 
               style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', background: 'white', border: '1px solid #CBD5E1', color: '#475569', padding: '0.68rem 1.133rem', borderRadius: '12px', fontWeight: 800, fontSize: '0.77rem', cursor: 'pointer', transition: 'all 0.2s' }}
               onMouseOver={(e) => e.currentTarget.style.background = '#F1F5F9'}
@@ -725,6 +740,7 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
         </div>
 
       </div>
+      <DownloadDocumentModal {...downloadModalProps} />
     </div>
   );
 };

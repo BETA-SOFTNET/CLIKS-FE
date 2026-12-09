@@ -395,7 +395,7 @@ const BusinessPayments = () => {
         <div className="transactions-page" style={{ fontFamily: "'Inter', sans-serif" }}>
             {/* Header */}
             <div className="cliks-responsive-header">
-                <div>
+                <div data-tour="transactions-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.453rem' }}>
                         <div style={{ width: '42px', height: '42px', borderRadius: '14px', background: 'var(--primary-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)' }}>
                             <CreditCard size={22} />

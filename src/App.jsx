@@ -201,7 +201,7 @@ function AppContent() {
 
   return (
     <Router>
-      <OnboardingProvider checklist>
+      <OnboardingProvider>
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<Landing />} />

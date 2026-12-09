@@ -32,6 +32,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { customerLoyaltyService } from '../../services';
 import { useAuth } from '../../context';
+import DownloadDocumentModal from '../../components/common/DownloadDocumentModal';
+import { useProtectedPdfDownload } from '../../hooks/useProtectedPdfDownload';
+import { generateInvoicePdfBytes } from '../../lib/pdfGenerator';
 
 const formatDate = (dateStr) => {
     if (!dateStr) return 'N/A';
@@ -97,6 +100,7 @@ const LoyaltyRewards = () => {
 
     // Invoice View Modal state
     const [selectedInvoice, setSelectedInvoice] = useState(null);
+    const { requestPdfDownload, downloadModalProps } = useProtectedPdfDownload();
     const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
     const [expandedPurchaseIds, setExpandedPurchaseIds] = useState([]);
 
@@ -1748,6 +1752,27 @@ const LoyaltyRewards = () => {
                                 </span>
                                 <div style={{ display: 'flex', gap: '0.68rem' }}>
                                     <button
+                                        onClick={() => selectedInvoice && requestPdfDownload({
+                                            filename: `Invoice_${selectedInvoice.invoice_number || selectedInvoice.id || 'Receipt'}.pdf`,
+                                            source: () => generateInvoicePdfBytes({ invoice: selectedInvoice }),
+                                        })}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '0.317rem',
+                                            padding: '0.498rem 0.906rem',
+                                            borderRadius: '10px',
+                                            border: '1px solid #CBD5E1',
+                                            background: '#FFFFFF',
+                                            color: '#334155',
+                                            fontSize: '0.748rem',
+                                            fontWeight: '800',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        <FileText size={15} /> Download PDF
+                                    </button>
+                                    <button
                                         onClick={() => window.print()}
                                         style={{
                                             display: 'flex',
@@ -1918,7 +1943,7 @@ const LoyaltyRewards = () => {
                     </motion.div>
                 )}
             </AnimatePresence>
-
+            <DownloadDocumentModal {...downloadModalProps} />
         </div>
     );
 };

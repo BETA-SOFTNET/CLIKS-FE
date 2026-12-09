@@ -1,19 +1,20 @@
 import { apiClient } from '../api/client';
+import { unwrapApiData } from '../lib/apiResponse';
 
 /**
  * Reports & Statements Analytics Service connected to live /reports backend
  */
 export const reportsService = {
-    getDashboardSummary: () => apiClient.get('/reports/dashboard-summary').then(res => res.data.data || res.data),
-    getProfitLoss: () => apiClient.get('/reports/profit-loss').then(res => res.data.data || res.data),
-    getBalanceSheet: () => apiClient.get('/reports/balance-sheet').then(res => res.data.data || res.data),
-    getSalesSummary: () => apiClient.get('/reports/sales-summary').then(res => res.data.data || res.data),
-    getPurchaseSummary: () => apiClient.get('/reports/purchase-summary').then(res => res.data.data || res.data),
-    getSales: () => apiClient.get('/reports/sales').then(res => res.data.data || res.data),
-    getSalesByCustomer: () => apiClient.get('/reports/sales-by-customer').then(res => res.data.data || res.data),
-    getSalesByProduct: async () => apiClient.get('/reports/sales-by-product').then(res => res.data.data || res.data),
-    getChartSales: async () => apiClient.get('/reports/charts/sales').then(res => res.data.data || res.data),
-    exportPdf: async () => apiClient.get('/reports/export/pdf').then(res => res.data.data || res.data)
+    getDashboardSummary: () => apiClient.get('/reports/dashboard-summary').then(unwrapApiData),
+    getProfitLoss: () => apiClient.get('/reports/profit-loss').then(unwrapApiData),
+    getBalanceSheet: () => apiClient.get('/reports/balance-sheet').then(unwrapApiData),
+    getSalesSummary: () => apiClient.get('/reports/sales-summary').then(unwrapApiData),
+    getPurchaseSummary: () => apiClient.get('/reports/purchase-summary').then(unwrapApiData),
+    getSales: () => apiClient.get('/reports/sales').then(unwrapApiData),
+    getSalesByCustomer: () => apiClient.get('/reports/sales-by-customer').then(unwrapApiData),
+    getSalesByProduct: async () => apiClient.get('/reports/sales-by-product').then(unwrapApiData),
+    getChartSales: async () => apiClient.get('/reports/charts/sales').then(unwrapApiData),
+    exportPdf: async () => apiClient.get('/reports/export/pdf').then(unwrapApiData)
 };
 
 export default reportsService;

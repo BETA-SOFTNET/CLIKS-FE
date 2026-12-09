@@ -20,7 +20,7 @@ export default function BookEntriesTable({ type, entries, onDelete, isDeleting, 
                             <th scope="col">Source Name</th>
                             <th scope="col">Category</th>
                             <th scope="col">Date</th>
-                            {!isIncome && <th scope="col">Method</th>}
+                            <th scope="col">Method</th>
                             <th scope="col">Amount</th>
                             <th scope="col">Action</th>
                         </tr>
@@ -28,7 +28,7 @@ export default function BookEntriesTable({ type, entries, onDelete, isDeleting, 
                     <tbody>
                         {entries.length === 0 ? (
                             <tr className="entry-empty-row">
-                                <td colSpan={isIncome ? 5 : 6}>
+                                <td colSpan={6}>
                                     {isError ? `Unable to load ${type} records.` : `No ${type} records found.`}
                                 </td>
                             </tr>
@@ -49,14 +49,12 @@ export default function BookEntriesTable({ type, entries, onDelete, isDeleting, 
                                     <span className="entry-category" title={entry.category || undefined}>{entry.category || MISSING}</span>
                                 </td>
                                 <td className="entry-cell-date">{formatEntryDisplayDate(entry.date)}</td>
-                                {!isIncome && (
-                                    <td className="entry-cell-method">
-                                        <div className="entry-method-inner">
-                                            {entry.paymentMethod && <CreditCard size={14} aria-hidden="true" />}
-                                            <span className="entry-method-label" title={entry.paymentMethod || undefined}>{entry.paymentMethod || MISSING}</span>
-                                        </div>
-                                    </td>
-                                )}
+                                <td className="entry-cell-method">
+                                    <div className="entry-method-inner">
+                                        {entry.paymentMethod && <CreditCard size={14} aria-hidden="true" />}
+                                        <span className="entry-method-label" title={entry.paymentMethod || undefined}>{entry.paymentMethod || MISSING}</span>
+                                    </div>
+                                </td>
                                 <td className="entry-cell-amount">
                                     {entry.amount == null
                                         ? MISSING

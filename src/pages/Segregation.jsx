@@ -367,20 +367,22 @@ const Segregation = () => {
             <div className="cliks-responsive-header">
                 <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.68rem', flexWrap: 'wrap' }}>
-                        <div style={{ 
-                            width: '44px', 
-                            height: '44px', 
-                            borderRadius: '14px', 
-                            background: 'var(--primary-gradient)',
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            justifyContent: 'center', 
-                            color: 'white', 
-                            boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)' 
-                        }}>
-                            <Target size={24} />
+                        <div data-tour="segregation-header" style={{ display: 'flex', alignItems: 'center', gap: '0.68rem' }}>
+                            <div style={{
+                                width: '44px',
+                                height: '44px',
+                                borderRadius: '14px',
+                                background: 'var(--primary-gradient)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: 'white',
+                                boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)'
+                            }}>
+                                <Target size={24} />
+                            </div>
+                            <h1 style={{ fontSize: '1.812rem', fontWeight: '850', color: 'var(--text-main, #064E3B)', letterSpacing: '-0.02em', margin: 0 }}>Segregation Wallets</h1>
                         </div>
-                        <h1 style={{ fontSize: '1.812rem', fontWeight: '850', color: 'var(--text-main, #064E3B)', letterSpacing: '-0.02em', margin: 0 }}>Segregation Wallets</h1>
                         
                         <button 
                             onClick={() => {

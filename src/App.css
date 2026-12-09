@@ -3613,10 +3613,9 @@ html:not([data-theme='dark']):not(.dark):not(.dark-theme) .renewals-page .dashbo
     letter-spacing: 0.04em;
 }
 
-.income-table th:first-child { width: 30%; }
-.expense-table th:first-child { width: 25%; }
+.book-entries-table th:first-child { width: 25%; }
 .book-entries-table th:nth-child(3),
-.expense-table th:nth-child(4),
+.book-entries-table th:nth-child(4),
 .book-entries-table th:nth-last-child(2) { width: 16%; }
 
 .book-entries-table th:last-child,

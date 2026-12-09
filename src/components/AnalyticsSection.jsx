@@ -91,7 +91,7 @@ const AnalyticsSection = ({ transactions = [], error }) => {
                 flexWrap: 'wrap',
                 gap: '16px'
             }}>
-                <div>
+                <div data-tour="books-finance-analytics-heading">
                     <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: '#1F2937', margin: 0 }}>Finance Analytics</h2>
                     <p style={{ fontSize: '14px', color: '#9CA3AF', margin: '4px 0 0 0' }}>Income vs Expense comparison</p>
                 </div>

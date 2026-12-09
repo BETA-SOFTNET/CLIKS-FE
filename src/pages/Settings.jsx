@@ -1,7 +1,12 @@
 import React, { useState, useRef } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { settingsService } from '../services/settingsService';
+import { profileService } from '../services/profileService';
+import { useAuth } from '../context';
+import { getBooksSubscriptionDetails } from '../utils/subscriptionUtils';
 import { useAppearanceSettings } from '../lib/appearance';
+import { customConfirm } from '../utils/customConfirm';
 import { Toggle } from '../components/ui/toggle';
 import {
     Save, User, Settings2, Shield, Bell, Palette,
@@ -102,9 +107,19 @@ const TABS = [
 ══════════════════════════════════════════════════════════════════ */
 const Settings = () => {
     const queryClient = useQueryClient();
+    const navigate = useNavigate();
+    const { user } = useAuth();
+    const profileQuery = useQuery({
+        queryKey: ['profile'],
+        queryFn: profileService.getProfile,
+        retry: false,
+    });
     const [activeTab, setActiveTab] = useState('profile');
     const [successMsg, setSuccessMsg] = useState('');
+    const [advancedError, setAdvancedError] = useState('');
+    const [advancedBusy, setAdvancedBusy] = useState(false);
     const avatarInputRef = useRef(null);
+    const importFileInputRef = useRef(null);
 
     /* ── Toggles / booleans ── */
     const [toggles, setToggles] = useState({
@@ -143,7 +158,6 @@ const Settings = () => {
     });
     const { data: savedSettings, isLoading, queryKey } = useAppearanceSettings();
     const [fontSize, setFontSize] = useState(localStorage.getItem('cliks_font_size') || 'medium');
-    const [apiKey, setApiKey] = useState('sk-••••••••••••••••••••••••••••');
     const [avatarPreview, setAvatarPreview] = useState(null);
 
     /* ── API query / mutation ── */
@@ -185,6 +199,127 @@ const Settings = () => {
         if (file) {
             const url = URL.createObjectURL(file);
             setAvatarPreview(url);
+        }
+    };
+
+    const ALLOWED_TOGGLE_KEYS = new Set([
+        'darkMode', 'twoFactor', 'notifications', 'emailDigest',
+        'pushNotif', 'smsNotif', 'weeklyReports', 'compactMode',
+        'developerMode', 'emailNotif',
+    ]);
+    const ALLOWED_STRING_KEYS = new Set([
+        'appName', 'currency', 'timezone', 'language',
+        'dateFormat', 'numberFormat', 'fontSize',
+    ]);
+
+    const handleExportSettings = async (isBackup = false) => {
+        if (advancedBusy) return;
+        setAdvancedBusy(true);
+        setAdvancedError('');
+        setSuccessMsg('');
+        try {
+            const response = await settingsService.getSettings();
+            if (!response || typeof response !== 'object') {
+                throw new Error('Unable to fetch settings from the server.');
+            }
+            const remoteSettings = response?.data?.settings ?? response?.settings ?? {};
+            const exportPayload = {
+                exportedAt: new Date().toISOString(),
+                type: isBackup ? 'cliks-settings-backup' : 'cliks-settings-export',
+                settings: { ...toggles, ...general, fontSize, ...remoteSettings },
+            };
+            const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const dateTag = new Date().toISOString().slice(0, 10);
+            link.href = url;
+            link.download = isBackup
+                ? `cliks-settings-backup-${dateTag}.json`
+                : `cliks-settings-export-${dateTag}.json`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+            setSuccessMsg(isBackup ? 'Settings backup downloaded successfully.' : 'Settings exported successfully.');
+            setTimeout(() => setSuccessMsg(''), 3500);
+        } catch (err) {
+            setAdvancedError(err?.message || 'Failed to export settings.');
+        } finally {
+            setAdvancedBusy(false);
+        }
+    };
+
+    const handleImportFileChange = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file || advancedBusy) return;
+        setAdvancedError('');
+        setSuccessMsg('');
+
+        if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
+            setAdvancedError('Please select a valid JSON settings file.');
+            return;
+        }
+        if (file.size > 1024 * 1024) {
+            setAdvancedError('Settings file is too large (max 1 MB).');
+            return;
+        }
+
+        setAdvancedBusy(true);
+        try {
+            const text = await file.text();
+            const parsed = JSON.parse(text);
+            const rawSettings = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+                ? (parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings) ? parsed.settings : parsed)
+                : null;
+
+            if (!rawSettings) {
+                throw new Error('Invalid settings file format.');
+            }
+
+            const sanitized = {};
+            for (const [k, v] of Object.entries(rawSettings)) {
+                if (ALLOWED_TOGGLE_KEYS.has(k) && typeof v === 'boolean') {
+                    sanitized[k] = v;
+                } else if (ALLOWED_STRING_KEYS.has(k) && typeof v === 'string' && v.trim() !== '') {
+                    sanitized[k] = v;
+                }
+            }
+
+            if (Object.keys(sanitized).length === 0) {
+                throw new Error('No valid CLIKS settings found in the uploaded file.');
+            }
+
+            const confirmed = await customConfirm('Import settings from this file? Your current preferences will be updated.');
+            if (!confirmed) return;
+
+            await settingsService.updateSettings({ settings: sanitized });
+            queryClient.setQueryData(queryKey, (prev) => ({ ...(prev || {}), ...sanitized }));
+            setToggles(prev => {
+                const next = { ...prev };
+                for (const k of ALLOWED_TOGGLE_KEYS) {
+                    if (k in sanitized) next[k] = sanitized[k];
+                }
+                if ('darkMode' in sanitized) applyDarkMode(sanitized.darkMode);
+                return next;
+            });
+            setGeneral(prev => {
+                const next = { ...prev };
+                for (const k of ALLOWED_STRING_KEYS) {
+                    if (k !== 'fontSize' && k in sanitized) next[k] = sanitized[k];
+                }
+                return next;
+            });
+            if (sanitized.fontSize) {
+                setFontSize(sanitized.fontSize);
+                applyFontSize(sanitized.fontSize);
+            }
+            setSuccessMsg('Settings imported and saved successfully.');
+            setTimeout(() => setSuccessMsg(''), 3500);
+        } catch (err) {
+            setAdvancedError(err?.message || 'Failed to import settings file.');
+        } finally {
+            setAdvancedBusy(false);
         }
     };
 
@@ -430,58 +565,91 @@ const Settings = () => {
         </div>
     );
 
-    const renderBilling = () => (
-        <div style={card}>
-            <div style={sectionTitle}>Billing & Subscription</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.133rem', marginBottom: '1.359rem' }}>
-                {[
-                    ['Current Plan', 'FIN-PRO Standard'],
-                    ['Renewal Date', '01 May, 2027'],
-                    ['Subscription Status', 'Active'],
-                ].map(([lbl, val]) => (
-                    <div key={lbl} style={{ background: '#F8FAFC', borderRadius: '12px', padding: '0.906rem 1.133rem', border: '1px solid #E2E8F0' }}>
-                        <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', marginBottom: '0.317rem' }}>{lbl}</div>
-                        <div style={{ fontSize: '0.906rem', fontWeight: 800, color: '#1E293B' }}>{val}</div>
-                    </div>
-                ))}
+    const renderBilling = () => {
+        const profileData = profileQuery.data?.data || profileQuery.data;
+        const effectiveUser = profileData || user;
+        const booksSub = effectiveUser ? getBooksSubscriptionDetails(effectiveUser) : null;
+        const isLoadingSub = profileQuery.isLoading && !effectiveUser;
+        const isErrorSub = profileQuery.isError && !effectiveUser;
+
+        const billingItems = isLoadingSub
+            ? [
+                ['Current Plan', 'Loading...'],
+                ['Renewal Date', 'Loading...'],
+                ['Subscription Status', 'Loading...'],
+            ]
+            : isErrorSub
+                ? [
+                    ['Current Plan', 'Unavailable'],
+                    ['Renewal Date', 'Unavailable'],
+                    ['Subscription Status', 'Unavailable'],
+                ]
+                : [
+                    ['Current Plan', booksSub.planName],
+                    ['Renewal Date', booksSub.renewalDate],
+                    ['Subscription Status', booksSub.status],
+                ];
+
+        return (
+            <div style={card}>
+                <div style={sectionTitle}>Billing & Subscription</div>
+                {isErrorSub && (
+                    <p role="alert" style={{ color: '#DC2626', fontSize: '0.793rem', fontWeight: 600, marginTop: 0, marginBottom: '0.9rem' }}>
+                        Unable to load subscription details from the server.
+                    </p>
+                )}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.133rem', marginBottom: '1.359rem' }}>
+                    {billingItems.map(([lbl, val]) => (
+                        <div key={lbl} style={{ background: '#F8FAFC', borderRadius: '12px', padding: '0.906rem 1.133rem', border: '1px solid #E2E8F0' }}>
+                            <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', marginBottom: '0.317rem' }}>{lbl}</div>
+                            <div style={{ fontSize: '0.906rem', fontWeight: 800, color: '#1E293B' }}>{val}</div>
+                        </div>
+                    ))}
+                </div>
+                <button
+                    type="button"
+                    onClick={() => navigate('/subscription')}
+                    style={{ padding: '0.634rem 1.586rem', background: 'var(--primary-gradient)', color: 'white', border: 'none', borderRadius: '10px', fontWeight: 700, cursor: 'pointer', fontSize: '0.793rem' }}>
+                    Upgrade Plan
+                </button>
             </div>
-            <button
-                onClick={() => window.location.href = '/subscription'}
-                style={{ padding: '0.634rem 1.586rem', background: 'var(--primary-gradient)', color: 'white', border: 'none', borderRadius: '10px', fontWeight: 700, cursor: 'pointer', fontSize: '0.793rem' }}>
-                Upgrade Plan
-            </button>
-        </div>
-    );
+        );
+    };
 
     const renderIntegrations = () => (
         <div style={card}>
             <div style={sectionTitle}>Connected Integrations</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.906rem', marginBottom: '1.359rem' }}>
+            <p style={{ fontSize: '0.748rem', color: '#64748B', marginTop: 0, marginBottom: '1rem' }}>
+                Third-party app integrations are not yet connected on the server and will be available soon.
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.906rem' }}>
                 {[
-                    { name: 'Google', desc: 'Sync with Google Workspace', connected: true },
-                    { name: 'Microsoft', desc: 'Sync with Microsoft 365', connected: false },
-                    { name: 'Slack', desc: 'Send notifications to Slack', connected: false },
-                    { name: 'WhatsApp', desc: 'Send alerts via WhatsApp', connected: false },
+                    { name: 'Google', desc: 'Sync with Google Workspace' },
+                    { name: 'Microsoft', desc: 'Sync with Microsoft 365' },
+                    { name: 'Slack', desc: 'Send notifications to Slack' },
+                    { name: 'WhatsApp', desc: 'Send alerts via WhatsApp' },
                 ].map(item => (
                     <div key={item.name} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.793rem 0.906rem', border: '1px solid #E2E8F0', borderRadius: '12px', background: '#F8FAFC' }}>
                         <div>
-                            <div style={{ fontWeight: 700, color: '#1E293B', fontSize: '0.816rem' }}>{item.name}</div>
-                            <div style={{ fontSize: '0.707rem', color: '#94A3B8' }}>{item.desc}</div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <span style={{ fontWeight: 700, color: '#1E293B', fontSize: '0.816rem' }}>{item.name}</span>
+                                <span style={{ fontSize: '0.64rem', fontWeight: 700, color: '#64748B', background: '#E2E8F0', padding: '0.12rem 0.45rem', borderRadius: '999px' }}>
+                                    Not Connected
+                                </span>
+                            </div>
+                            <div style={{ fontSize: '0.707rem', color: '#94A3B8', marginTop: 2 }}>{item.desc}</div>
                         </div>
-                        <button style={{ padding: '0.363rem 0.906rem', borderRadius: '8px', border: item.connected ? 'none' : '1px solid #E2E8F0', background: item.connected ? '#ECFDF5' : 'white', color: item.connected ? '#059669' : '#64748B', fontWeight: 700, fontSize: '0.725rem', cursor: 'pointer' }}>
-                            {item.connected ? '✓ Connected' : 'Connect'}
+                        <button
+                            type="button"
+                            disabled
+                            aria-disabled="true"
+                            style={{ padding: '0.363rem 0.906rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: '#F1F5F9', color: '#94A3B8', fontWeight: 700, fontSize: '0.725rem', cursor: 'not-allowed' }}
+                        >
+                            Coming Soon
                         </button>
                     </div>
                 ))}
             </div>
-            <Field label="API Key">
-                <div style={{ display: 'flex', gap: '0.453rem' }}>
-                    <input style={{ ...inputStyle, flex: 1, fontFamily: 'monospace' }} value={apiKey} readOnly />
-                    <button onClick={() => navigator.clipboard?.writeText(apiKey)} style={{ padding: '0.544rem 0.906rem', borderRadius: '10px', border: '1px solid #E2E8F0', background: 'white', color: '#64748B', fontWeight: 700, cursor: 'pointer', fontSize: '0.725rem', whiteSpace: 'nowrap' }}>
-                        Copy
-                    </button>
-                </div>
-            </Field>
         </div>
     );
 
@@ -489,14 +657,40 @@ const Settings = () => {
         <div style={card}>
             <div style={sectionTitle}>Advanced Configuration</div>
             <ToggleRow label="Developer Mode" description="Enable detailed error logs and debug tools." checked={toggles.developerMode} onChange={() => handleToggle('developerMode')} />
+            {advancedError && (
+                <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', padding: '0.68rem 0.906rem', borderRadius: '10px', marginTop: '0.906rem', fontSize: '0.748rem', fontWeight: 600 }}>
+                    <AlertCircle size={15} style={{ flexShrink: 0 }} />
+                    {advancedError}
+                </div>
+            )}
+            <input
+                ref={importFileInputRef}
+                type="file"
+                accept=".json,application/json"
+                style={{ display: 'none' }}
+                onChange={handleImportFileChange}
+            />
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.906rem', marginTop: '1.133rem' }}>
                 {[
-                    { icon: Download, label: 'Backup Settings', desc: 'Download a backup of your configuration.' },
-                    { icon: UploadCloud, label: 'Restore Data', desc: 'Restore from a previous backup file.' },
-                    { icon: Download, label: 'Export Settings', desc: 'Export settings as a JSON file.' },
-                    { icon: UploadCloud, label: 'Import Settings', desc: 'Import settings from a JSON file.' },
+                    { icon: Download, label: 'Backup Settings', desc: 'Download a backup of your configuration.', onClick: () => handleExportSettings(true), disabled: advancedBusy },
+                    { icon: UploadCloud, label: 'Restore Data', desc: 'Full account restore requires backend support (Coming Soon).', onClick: undefined, disabled: true },
+                    { icon: Download, label: 'Export Settings', desc: 'Export settings as a JSON file.', onClick: () => handleExportSettings(false), disabled: advancedBusy },
+                    { icon: UploadCloud, label: 'Import Settings', desc: 'Import settings from a JSON file.', onClick: () => importFileInputRef.current?.click(), disabled: advancedBusy },
                 ].map(item => (
-                    <button key={item.label} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.68rem', padding: '0.906rem', border: '1px solid #E2E8F0', borderRadius: '12px', background: '#F8FAFC', cursor: 'pointer', textAlign: 'left' }}>
+                    <button
+                        key={item.label}
+                        type="button"
+                        onClick={item.onClick}
+                        disabled={item.disabled}
+                        style={{
+                            display: 'flex', alignItems: 'flex-start', gap: '0.68rem',
+                            padding: '0.906rem', border: '1px solid #E2E8F0', borderRadius: '12px',
+                            background: item.disabled ? '#F1F5F9' : '#F8FAFC',
+                            cursor: item.disabled ? 'not-allowed' : 'pointer',
+                            opacity: item.disabled ? 0.65 : 1,
+                            textAlign: 'left',
+                        }}
+                    >
                         <item.icon size={18} color="#64748B" style={{ flexShrink: 0, marginTop: 2 }} />
                         <div>
                             <div style={{ fontWeight: 700, color: '#1E293B', fontSize: '0.793rem' }}>{item.label}</div>

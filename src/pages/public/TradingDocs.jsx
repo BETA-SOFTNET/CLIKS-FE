@@ -427,7 +427,7 @@ Embracing these hardened financial laws converts wealth creation from an emotion
                             <Award size={14} style={{ color: '#FBBF24' }} />
                             <span style={{ fontSize: '0.616rem', fontWeight: '900', letterSpacing: '0.05em', textTransform: 'uppercase', color: '#FBBF24' }}>Integrated Wealth Campus</span>
                         </div>
-                        <h1 style={{ fontSize: '2.039rem', fontWeight: '950', letterSpacing: '-0.03em', margin: '0 0 0.68rem 0', lineHeight: 1.15 }}>Social Trading & Finance Academies</h1>
+                        <h1 data-tour="trading-docs-header" style={{ fontSize: '2.039rem', fontWeight: '950', letterSpacing: '-0.03em', margin: '0 0 0.68rem 0', lineHeight: 1.15 }}>Social Trading & Finance Academies</h1>
                         <p style={{ opacity: 0.85, fontSize: '0.888rem', lineHeight: '1.6', fontWeight: '500', margin: 0 }}>Start your financial learning journey today. Select a course below to master stock trading, automated investments, mutual funds, or safe gold bonds with simple, step-by-step lessons.</p>
                     </div>
                 </div>

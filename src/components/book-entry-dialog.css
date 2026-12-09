@@ -8,10 +8,14 @@
     --entry-submit-shadow: 0 4px 14px rgb(16 185 129 / 30%);
     position: fixed;
     inset: 0;
+    z-index: 10000;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    width: min(460px, calc(100% - 3rem));
-    height: min(35rem, calc(100dvh - 3rem));
+    width: min(460px, calc(100vw - 2rem));
+    height: min(38rem, calc(100dvh - 2rem));
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100dvh - 2rem);
     margin: auto;
     padding: clamp(0.875rem, 4vw, 1.75rem);
     overflow: hidden;
@@ -41,7 +45,8 @@
 }
 
 body:has(.book-entry-dialog[open]),
-body:has(.book-entry-dialog[open]) .content-scrollable {
+body:has(.book-entry-dialog[open]) .content-scrollable,
+body:has(.book-entry-dialog[open]) .main-content-area {
     overflow: hidden;
 }
 
@@ -170,8 +175,10 @@ body:has(.book-entry-dialog[open]) .content-scrollable {
 
 @media (max-width: 480px) {
     .book-entry-dialog[open] {
-        width: calc(100% - 1.5rem);
-        height: min(35rem, calc(100dvh - 1.5rem));
+        width: calc(100vw - 1.5rem);
+        max-width: calc(100vw - 1.5rem);
+        height: min(38rem, calc(100dvh - 1.5rem));
+        max-height: calc(100dvh - 1.5rem);
     }
 
     .book-entry-input {

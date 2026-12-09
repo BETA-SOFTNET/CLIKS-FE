@@ -92,7 +92,7 @@ const FinancialGoals = ({ goals = [], onCreate, onUpdate, onDelete, currencySymb
   return (
     <div style={{ background: 'white', borderRadius: '16px', padding: '1.359rem', border: '1px solid #E2E8F0', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.359rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem' }}>
+        <div data-tour="accounting-financial-goals-heading" style={{ display: 'flex', alignItems: 'center', gap: '0.68rem' }}>
           <div style={{ width: 42, height: 42, borderRadius: '12px', background: '#F5F3FF', color: '#7C3AED', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Target size={22} /></div>
           <div>
             <h3 style={{ fontSize: '0.997rem', fontWeight: 800, color: '#1E293B', margin: 0 }}>Financial Goals</h3>

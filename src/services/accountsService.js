@@ -1,4 +1,5 @@
 import { apiClient } from '../api/client';
+import { unwrapApiData } from '../lib/apiResponse';
 
 /**
  * Accounts Service
@@ -8,36 +9,35 @@ export const accountsService = {
      * Get all accounts
      */
     getAccounts: async () => {
-        const res = await apiClient.get('/accounts');
-        return res.data; // only array return pannum
+        return unwrapApiData(await apiClient.get('/accounts'));
     },
 
     /**
      * Get account details by ID
      */
     getAccountById: async (id) => {
-        return await apiClient.get(`/accounts/${id}`);
+        return unwrapApiData(await apiClient.get(`/accounts/${id}`));
     },
 
     /**
      * Create a new account
      */
     createAccount: async (accountData) => {
-        return await apiClient.post('/accounts', accountData);
+        return unwrapApiData(await apiClient.post('/accounts', accountData));
     },
 
     /**
      * Update an account
      */
     updateAccount: async (id, accountData) => {
-        return await apiClient.put(`/accounts/${id}`, accountData);
+        return unwrapApiData(await apiClient.put(`/accounts/${id}`, accountData));
     },
 
     /**
      * Delete an account
      */
     deleteAccount: async (id) => {
-        return await apiClient.delete(`/accounts/${id}`);
+        return unwrapApiData(await apiClient.delete(`/accounts/${id}`));
     }
 };
 

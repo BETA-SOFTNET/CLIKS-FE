@@ -48,6 +48,19 @@ const MainLayout = ({ children }) => {
     const [isNotesOpen, setIsNotesOpen] = useState(false);
     const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
+    useEffect(() => {
+        const closeBit = () => {
+            setIsToolbarOpen(false);
+            setIsCalcOpen(false);
+            setIsLauncherOpen(false);
+            setIsContactOpen(false);
+            setIsNotesOpen(false);
+            setIsCalendarOpen(false);
+        };
+        window.addEventListener('cliks:onboarding-bit-close', closeBit);
+        return () => window.removeEventListener('cliks:onboarding-bit-close', closeBit);
+    }, []);
+
     const toggleSidebar  = () => setIsSidebarOpen(prev => !prev);
     const toggleAudit    = () => setIsAuditOpen(prev => !prev);
     const toggleToolbar  = () => setIsToolbarOpen(prev => !prev);

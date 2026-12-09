@@ -448,7 +448,7 @@ const PurchaseDetails = () => {
         <div className="content-wrapper">
             {/* Page Header */}
             <div style={{ padding: '1.812rem 0 0.906rem 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.906rem' }}>
-                <div>
+                <div data-tour="purchases-header">
                     <h1 style={{ fontSize: '1.586rem', fontWeight: '800', color: '#1E293B', margin: 0 }}>Purchases & Loyalty Points</h1>
                     <p style={{ color: '#64748B', marginTop: '0.363rem', fontSize: '0.861rem' }}>
                         Track your cross-store purchase bills, store-wise loyalty balances, and warranty products in one place.

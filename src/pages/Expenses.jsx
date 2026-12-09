@@ -80,7 +80,7 @@ const Expenses = () => {
     return (
         <div className="page-fade-in expenses-page">
             <div className="dashboard-header">
-                <div>
+                <div data-tour="expense-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.363rem' }}>
                         <div style={{ width: 40, height: 40, borderRadius: '12px', background: 'linear-gradient(135deg,#DC2626 0%,#991B1B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
                             <TrendingDown size={20} />

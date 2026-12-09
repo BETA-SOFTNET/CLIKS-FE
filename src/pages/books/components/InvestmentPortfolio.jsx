@@ -28,7 +28,7 @@ const InvestmentPortfolio = ({ investments = [], onAddInvestment, onDeleteInvest
   return (
     <div style={{ background: 'white', borderRadius: '16px', padding: '1.359rem', border: '1px solid #E2E8F0', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.812rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem' }}>
+        <div data-tour="accounting-investments-heading" style={{ display: 'flex', alignItems: 'center', gap: '0.68rem' }}>
           <div style={{ width: 42, height: 42, borderRadius: '12px', background: '#EEF2FF', color: '#4F46E5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PieChart size={22} /></div>
           <div>
             <h3 style={{ fontSize: '0.997rem', fontWeight: 800, color: '#1E293B', margin: 0 }}>Investment Portfolio</h3>
@@ -62,8 +62,9 @@ const InvestmentPortfolio = ({ investments = [], onAddInvestment, onDeleteInvest
             Your portfolio is empty. Add your first asset!
           </div>
         ) : investments.map(inv => {
-          const profit = Number(inv.current_value) - Number(inv.amount_invested);
-          const ret = (profit / Number(inv.amount_invested)) * 100;
+          const invested = Number(inv.amount_invested) || 0;
+          const profit = Number(inv.current_value || 0) - invested;
+          const ret = invested > 0 ? (profit / invested) * 100 : 0;
           return (
             <div key={inv.id} style={{ padding: '1.133rem', border: '1px solid #F1F5F9', borderRadius: '20px', background: '#fff', position: 'relative' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.68rem' }}>

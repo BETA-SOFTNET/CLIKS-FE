@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import BookEntryDialog from './BookEntryDialog';
 import { BOOK_ENTRY_EVENT, extractBookEntries, findMatchingTransaction, normalizeBookEntry, refreshBookEntryViews } from '../lib/bookEntry';
 import { storageService } from '../services/storageService';
+import { getBooksSubscriptionDetails } from '../utils/subscriptionUtils';
 import { Tooltip } from './common';
 import {
     Home,
@@ -502,6 +503,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
 
                         {/* 2. People */}
                         <button
+                            data-tour="sidebar-people"
                             className={`sidebar-item ${activeItem === 'People' ? 'active' : ''}`}
                             onClick={() => handleItemClick('People', '/payments/people')}
                         >
@@ -525,6 +527,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
 
                         {/* 4. Segregation */}
                         <button
+                            data-tour="sidebar-segregation"
                             className={`sidebar-item ${activeItem === 'Segregation' ? 'active' : ''}`}
                             onClick={() => handleItemClick('Segregation', '/payments/segregation')}
                         >
@@ -536,6 +539,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
 
                         {/* 5. Split & Collect */}
                         <button
+                            data-tour="sidebar-split-collect"
                             className={`sidebar-item ${activeItem === 'Split & Collect' ? 'active' : ''}`}
                             onClick={() => handleItemClick('Split & Collect', '/payments/split-collect')}
                         >
@@ -547,6 +551,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
 
                         {/* 6. Planner */}
                         <button
+                            data-tour="sidebar-planner"
                             className={`sidebar-item ${activeItem === 'Planner' ? 'active' : ''}`}
                             onClick={() => handleItemClick('Planner', '/payments/plan')}
                         >
@@ -792,117 +797,104 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                 flexShrink: 0,
                 background: '#FFFFFF'
             }}>
-                {/* Subscription Badge: Dark rounded card holding two gold circular badges */}
-                <div
-                    data-tour="sidebar-finpro-subscription"
-                    style={{
-                        width: '100%',
-                        padding: '0.5rem 0.6rem',
-                        background: '#0f172a',
-                        color: '#FFFFFF',
-                        border: '1px solid #1e293b',
-                        borderRadius: '12px',
-                        boxShadow: '0 3px 10px rgba(0, 0, 0, 0.25)',
-                        transition: 'all 0.2s ease',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.35rem',
-                        boxSizing: 'border-box'
-                    }}
-                    onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-1px)'}
-                    onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-                >
-                    {/* Badge 1: BOOK ELITE */}
-                    <button
-                        type="button"
-                        onClick={() => handleItemClick('Subscription', '/subscription')}
-                        aria-label="Book Elite Subscription"
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            minWidth: 0,
-                            flex: 1,
-                            background: 'transparent',
-                            border: 'none',
-                            padding: 0,
-                            cursor: 'pointer',
-                            color: 'inherit'
-                        }}
-                    >
-                        <div style={{
-                            width: '30px',
-                            height: '30px',
-                            borderRadius: '50%',
-                            background: 'rgba(0,0,0,0.4)',
-                            border: '2px solid #F59E0B',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0
-                        }}>
-                            <span style={{ fontSize: '0.52rem', fontWeight: '900', color: '#F59E0B', lineHeight: 1 }}>353</span>
-                            <span style={{ fontSize: '0.34rem', fontWeight: '800', color: '#F59E0B', textTransform: 'uppercase', lineHeight: 1, marginTop: '1px' }}>DAYS</span>
-                        </div>
-                        <div style={{ textAlign: 'left', minWidth: 0 }}>
-                            <span style={{ fontSize: '0.62rem', fontWeight: '900', color: '#F8FAFC', display: 'block', letterSpacing: '-0.01em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                BOOKS
-                            </span>
-                            <span style={{ fontSize: '0.54rem', fontWeight: '800', color: '#FCD34D', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block', lineHeight: 1.1 }}>
-                                ELITE
-                            </span>
-                        </div>
-                    </button>
+                {/* Subscription Badge: BOOKS dynamic subscription card (FIN-PRO temporarily hidden) */}
+                {(() => {
+                    const { planName: planLabel, remainingDays } = getBooksSubscriptionDetails(user);
 
-                    {/* Center Divider */}
-                    <div style={{ width: '1px', height: '20px', background: '#334155', flexShrink: 0, margin: '0 1px' }} />
+                    return (
+                        <div
+                            data-tour="sidebar-finpro-subscription"
+                            style={{
+                                width: '100%',
+                                padding: '0.5rem 0.65rem',
+                                background: '#0f172a',
+                                color: '#FFFFFF',
+                                border: '1px solid #1e293b',
+                                borderRadius: '12px',
+                                boxShadow: '0 3px 10px rgba(0, 0, 0, 0.25)',
+                                transition: 'all 0.2s ease',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '0.5rem',
+                                boxSizing: 'border-box'
+                            }}
+                            onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-1px)'}
+                            onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+                        >
+                            <button
+                                type="button"
+                                onClick={() => handleItemClick('Subscription', '/subscription')}
+                                aria-label="Books Subscription"
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '0.5rem',
+                                    minWidth: 0,
+                                    width: '100%',
+                                    background: 'transparent',
+                                    border: 'none',
+                                    padding: 0,
+                                    cursor: 'pointer',
+                                    color: 'inherit'
+                                }}
+                            >
+                                {/* Left: Subscription Icon */}
+                                <div style={{
+                                    width: '28px',
+                                    height: '28px',
+                                    borderRadius: '8px',
+                                    background: 'rgba(245, 158, 11, 0.14)',
+                                    border: '1px solid rgba(245, 158, 11, 0.35)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    color: '#F59E0B',
+                                    flexShrink: 0
+                                }}>
+                                    <Crown size={14} />
+                                </div>
 
-                    {/* Badge 2: FIN-PRO SOLO */}
-                    <button
-                        type="button"
-                        onClick={() => handleItemClick('FIN-PRO', '/ca')}
-                        aria-label="FIN-PRO Workspace"
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            minWidth: 0,
-                            flex: 1,
-                            justifyContent: 'flex-end',
-                            background: 'transparent',
-                            border: 'none',
-                            padding: 0,
-                            cursor: 'pointer',
-                            color: 'inherit'
-                        }}
-                    >
-                        <div style={{
-                            width: '30px',
-                            height: '30px',
-                            borderRadius: '50%',
-                            background: 'rgba(0,0,0,0.4)',
-                            border: '2px solid #F59E0B',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0
-                        }}>
-                            <span style={{ fontSize: '0.52rem', fontWeight: '900', color: '#F59E0B', lineHeight: 1 }}>353</span>
-                            <span style={{ fontSize: '0.34rem', fontWeight: '800', color: '#F59E0B', textTransform: 'uppercase', lineHeight: 1, marginTop: '1px' }}>DAYS</span>
+                                {/* Center: BOOKS and Current Plan Name */}
+                                <div style={{ textAlign: 'left', minWidth: 0, flex: 1 }}>
+                                    <span style={{ fontSize: '0.64rem', fontWeight: '900', color: '#F8FAFC', display: 'block', letterSpacing: '0.02em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                        BOOKS
+                                    </span>
+                                    <span style={{ fontSize: '0.56rem', fontWeight: '800', color: '#FCD34D', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block', lineHeight: 1.15 }}>
+                                        {planLabel}
+                                    </span>
+                                </div>
+
+                                {/* Right: Remaining Days Indicator */}
+                                <div style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: '50%',
+                                    background: 'rgba(0,0,0,0.4)',
+                                    border: '2px solid #F59E0B',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0
+                                }}>
+                                    <span style={{ fontSize: '0.54rem', fontWeight: '900', color: '#F59E0B', lineHeight: 1 }}>
+                                        {remainingDays ?? '—'}
+                                    </span>
+                                    <span style={{ fontSize: '0.34rem', fontWeight: '800', color: '#F59E0B', textTransform: 'uppercase', lineHeight: 1, marginTop: '1px' }}>
+                                        DAYS
+                                    </span>
+                                </div>
+                            </button>
+
+                            {/* Temporarily hidden FIN-PRO section:
+                            <div style={{ width: '1px', height: '20px', background: '#334155', flexShrink: 0, margin: '0 1px' }} />
+                            <button type="button" onClick={() => handleItemClick('FIN-PRO', '/ca')} aria-label="FIN-PRO Workspace">...</button>
+                            */}
                         </div>
-                        <div style={{ textAlign: 'left', minWidth: 0 }}>
-                            <span style={{ fontSize: '0.62rem', fontWeight: '900', color: '#F8FAFC', display: 'block', letterSpacing: '-0.01em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                FIN-PRO
-                            </span>
-                            <span style={{ fontSize: '0.54rem', fontWeight: '800', color: '#FCD34D', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block', lineHeight: 1.1 }}>
-                                SOLO
-                            </span>
-                        </div>
-                    </button>
-                </div>
+                    );
+                })()}
 
                 {/* Bottom Settings & Help & Support (Side-by-Side Grid matching Cliks Business) */}
                 <div className="sidebar-footer-nav-grid">

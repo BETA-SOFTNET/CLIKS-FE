@@ -3,10 +3,12 @@ import { extractBookEntries } from '../lib/bookEntry';
 
 function toIncomePayload(data = {}) {
     const source = data.source ?? data.title ?? data.name ?? '';
+    const paymentMode = data.payment_mode ?? data.payment_method;
     return {
         ...data,
         source,
         frequency: data.frequency ?? (data.recurring ? 'monthly' : 'one-time'),
+        ...(paymentMode ? { payment_mode: paymentMode, payment_method: paymentMode } : {}),
     };
 }
 

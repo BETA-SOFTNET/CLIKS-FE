@@ -4,6 +4,83 @@ import { ChevronLeft, ChevronRight, X, Check, MousePointerClick } from 'lucide-r
 const PADDING = 5;
 const TOOLTIP_GAP = 12;
 const VIEWPORT_MARGIN = 12;
+const ARROW_MOVE_MS = 420;
+const TOUCH_RIPPLE_MS = 400;
+
+const measureTightContentRect = (target, highlightFullContainer = false) => {
+    const hostRect = target.getBoundingClientRect();
+    if (highlightFullContainer || target.hasAttribute('data-tour-full-box')) return hostRect;
+
+    const isInteractiveControl =
+        target.tagName === 'BUTTON' ||
+        target.tagName === 'A' ||
+        target.getAttribute('role') === 'button';
+
+    if (
+        isInteractiveControl ||
+        typeof document.createRange !== 'function' ||
+        typeof document.createTreeWalker !== 'function' ||
+        typeof Range === 'undefined' ||
+        typeof Range.prototype?.getBoundingClientRect !== 'function'
+    ) {
+        return hostRect;
+    }
+
+    const rects = [];
+    const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+        acceptNode(node) {
+            if (node.nodeType === Node.TEXT_NODE) {
+                return node.textContent && node.textContent.trim()
+                    ? NodeFilter.FILTER_ACCEPT
+                    : NodeFilter.FILTER_REJECT;
+            }
+            if (node.nodeType === Node.ELEMENT_NODE) {
+                const tag = node.tagName;
+                if (tag === 'SVG' || tag === 'svg' || tag === 'IMG' || tag === 'INPUT') {
+                    return NodeFilter.FILTER_ACCEPT;
+                }
+                const r = node.getBoundingClientRect();
+                if (r.width > 0 && r.height > 0 && r.width <= 64 && r.height <= 64 && node.childElementCount <= 1) {
+                    return NodeFilter.FILTER_ACCEPT;
+                }
+            }
+            return NodeFilter.FILTER_SKIP;
+        },
+    });
+
+    let current;
+    while ((current = walker.nextNode())) {
+        if (current.nodeType === Node.TEXT_NODE) {
+            const range = document.createRange();
+            range.selectNodeContents(current);
+            const r = range.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) rects.push(r);
+        } else {
+            const r = current.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) rects.push(r);
+        }
+    }
+
+    if (rects.length === 0) return hostRect;
+
+    const left = Math.min(...rects.map((r) => r.left));
+    const top = Math.min(...rects.map((r) => r.top));
+    const right = Math.max(...rects.map((r) => r.right));
+    const bottom = Math.max(...rects.map((r) => r.bottom));
+    const width = right - left;
+    const height = bottom - top;
+
+    if (width <= 0 || height <= 0) return hostRect;
+
+    return {
+        top: Math.max(hostRect.top, top),
+        left: Math.max(hostRect.left, left),
+        right: Math.min(hostRect.right, right),
+        bottom: Math.min(hostRect.bottom, bottom),
+        width: Math.min(hostRect.width, width),
+        height: Math.min(hostRect.height, height),
+    };
+};
 
 const getScrimPanels = (holes, viewportWidth, viewportHeight) => {
     const xs = new Set([0, viewportWidth]);
@@ -56,6 +133,7 @@ const SpotlightTourOverlay = ({
     stepIndex,
     totalSteps,
     tourTitle,
+    automated = false,
     onNext,
     onBack,
     onTargetClick,
@@ -66,6 +144,7 @@ const SpotlightTourOverlay = ({
     const nextBtnRef = useRef(null);
     const [rectState, setRectState] = useState(null);
     const [tooltipPos, setTooltipPos] = useState({ top: 80, left: 24, placement: 'bottom' });
+    const [touchPhase, setTouchPhase] = useState('moving'); // 'moving' | 'touching' | 'ready'
 
     const freeScroll = Boolean(step?.visibleDelay);
     const isLast = stepIndex >= totalSteps - 1;
@@ -99,7 +178,7 @@ const SpotlightTourOverlay = ({
         const updateRect = () => {
             if (cancelled || targets.some((target) => !target.isConnected)) return;
             const measuredBoxes = targets.map((target) => {
-                const r = target.getBoundingClientRect();
+                const r = measureTightContentRect(target, Boolean(step?.highlightFullContainer));
                 return {
                     top: r.top - PADDING,
                     left: r.left - PADDING,
@@ -134,11 +213,14 @@ const SpotlightTourOverlay = ({
             window.removeEventListener('resize', updateRect);
             window.removeEventListener('scroll', updateRect, true);
         };
-    }, [isOpen, targetElements, targetElement, step?.id, freeScroll]);
+    }, [isOpen, targetElements, targetElement, step?.id, step?.highlightFullContainer, freeScroll]);
+
+    const isClickOnly = Boolean(step?.clickOnly);
+    const showGuidanceBox = Boolean(step && !isClickOnly && (!automated || touchPhase === 'ready'));
 
     // Compute smart tooltip position to prevent viewport clipping
     useLayoutEffect(() => {
-        if (!isOpen || !anchorRect || !tooltipRef.current) return undefined;
+        if (!isOpen || !showGuidanceBox || !anchorRect || !tooltipRef.current) return undefined;
 
         const computePos = () => {
             if (!tooltipRef.current) return;
@@ -186,7 +268,7 @@ const SpotlightTourOverlay = ({
 
         queueMicrotask(computePos);
         return undefined;
-    }, [isOpen, anchorRect, step?.id, step?.placement]);
+    }, [isOpen, showGuidanceBox, anchorRect, step?.id, step?.placement]);
 
     // Focus management + keyboard navigation
     useEffect(() => {
@@ -216,9 +298,9 @@ const SpotlightTourOverlay = ({
         };
     }, [isOpen, stepIndex, isLast, onNext, onBack, onSkip, onFinish, step?.id, freeScroll]);
 
-    // Global Outside Click listener: dismiss current guide on outside click while allowing original action to execute
+    // Global Outside Click listener: dismiss current guide on outside click for manual guides only
     useEffect(() => {
-        if (!isOpen) return undefined;
+        if (!isOpen || automated) return undefined;
 
         const onGlobalPointerDown = (e) => {
             // If click is inside the tooltip card itself, do not dismiss
@@ -254,7 +336,25 @@ const SpotlightTourOverlay = ({
         return () => interactiveTargets.forEach((target) => target.removeEventListener('click', handleTargetClick));
     }, [isOpen, step?.id, step?.interactiveClick, targetElement, targetElements, onTargetClick]);
 
+    const hasAnchor = Boolean(anchorRect);
+    useEffect(() => {
+        if (!isOpen || !hasAnchor) {
+            setTouchPhase('moving');
+            return undefined;
+        }
+        setTouchPhase('moving');
+        const touchTimer = window.setTimeout(() => setTouchPhase('touching'), ARROW_MOVE_MS);
+        const readyTimer = window.setTimeout(() => setTouchPhase('ready'), ARROW_MOVE_MS + TOUCH_RIPPLE_MS);
+        return () => {
+            window.clearTimeout(touchTimer);
+            window.clearTimeout(readyTimer);
+        };
+    }, [isOpen, hasAnchor, step?.id]);
+
     if (!isOpen || !step || !rect || !anchorRect) return null;
+
+    const arrowX = Math.round(anchorRect.left + Math.max(12, anchorRect.width - 8));
+    const arrowY = Math.round(anchorRect.top + Math.max(10, anchorRect.height - 6));
 
     return (
         <div
@@ -266,7 +366,14 @@ const SpotlightTourOverlay = ({
                 pointerEvents: 'none',
             }}
         >
-            {/* Option 3: Single Rounded Spotlight (no green borders, outlines, rings, or glows) */}
+            <style>{`
+                @keyframes cliksTourRipple {
+                    0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0.85; }
+                    100% { transform: translate(-50%, -50%) scale(1.7); opacity: 0; }
+                }
+            `}</style>
+
+            {/* Rounded Tight Spotlight Highlight */}
             <div
                 aria-hidden="true"
                 data-tour-spotlight="true"
@@ -276,16 +383,71 @@ const SpotlightTourOverlay = ({
                     left: anchorRect.left,
                     width: anchorRect.width,
                     height: anchorRect.height,
-                    borderRadius: '14px',
-                    border: '1px solid var(--tour-spotlight-border, rgba(255, 255, 255, 0.9))',
+                    borderRadius: '10px',
+                    border: touchPhase === 'touching'
+                        ? '2px solid var(--primary, #10B981)'
+                        : '1.5px solid var(--tour-spotlight-border, rgba(255, 255, 255, 0.92))',
                     boxShadow: '0 0 0 9999px var(--tour-scrim-bg, rgba(15, 23, 42, 0.54))',
                     background: 'transparent',
                     pointerEvents: freeScroll || step.interactiveClick ? 'none' : 'auto',
-                    transition: freeScroll ? 'none' : 'all 0.2s ease',
+                    transition: freeScroll ? 'none' : 'all 0.25s ease',
                 }}
             />
 
-            {/* Compact Accessible Tooltip */}
+            {/* Smooth Animated Pointer Arrow + Touch Ripple centered on exact arrow tip */}
+            <div
+                aria-hidden="true"
+                data-tour-arrow="true"
+                style={{
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    transform: `translate3d(${arrowX}px, ${arrowY}px, 0)`,
+                    transition: 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)',
+                    pointerEvents: 'none',
+                    zIndex: 10055,
+                }}
+            >
+                {touchPhase === 'touching' && (
+                    <span
+                        data-tour-ripple="true"
+                        style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            width: '18px',
+                            height: '18px',
+                            borderRadius: '50%',
+                            border: '2px solid #10B981',
+                            background: 'rgba(16, 185, 129, 0.22)',
+                            animation: `cliksTourRipple ${TOUCH_RIPPLE_MS}ms ease-out forwards`,
+                        }}
+                    />
+                )}
+                <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    style={{
+                        marginLeft: '-4px',
+                        marginTop: '-3px',
+                        filter: 'drop-shadow(0 3px 6px rgba(15, 23, 42, 0.35))',
+                        transform: touchPhase === 'touching' ? 'scale(0.92)' : 'scale(1)',
+                        transition: 'transform 0.15s ease',
+                    }}
+                >
+                    <path
+                        d="M4 3L20 11L12.5 13.5L10 21L4 3Z"
+                        fill="#10B981"
+                        stroke="#FFFFFF"
+                        strokeWidth="1.8"
+                        strokeLinejoin="round"
+                    />
+                </svg>
+            </div>
+
+            {showGuidanceBox && (
             <div
                 ref={tooltipRef}
                 role="dialog"
@@ -386,14 +548,19 @@ const SpotlightTourOverlay = ({
 
                 {/* Controls */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingTop: '0.55rem', borderTop: '1px solid var(--border-color, #F1F5F9)' }}>
+                    {automated && (
+                        <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted, #64748B)' }}>
+                            Auto-advancing...
+                        </span>
+                    )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginLeft: 'auto' }}>
                         <button
                             type="button"
                             onClick={onSkip}
                             style={{
-                                padding: '0.38rem 0.6rem',
+                                padding: '0.38rem 0.65rem',
                                 borderRadius: '8px',
-                                border: 'none',
+                                border: automated ? '1px solid var(--border-color, #E2E8F0)' : 'none',
                                 background: 'transparent',
                                 color: 'var(--text-muted, #64748B)',
                                 fontSize: '0.75rem',
@@ -402,10 +569,10 @@ const SpotlightTourOverlay = ({
                                 whiteSpace: 'nowrap',
                             }}
                         >
-                            Skip
+                            Skip Tour
                         </button>
 
-                        {(!freeScroll || step.allowBack) && stepIndex > 0 && (
+                        {!automated && (!freeScroll || step.allowBack) && stepIndex > 0 && (
                             <button
                                 type="button"
                                 onClick={onBack}
@@ -428,7 +595,7 @@ const SpotlightTourOverlay = ({
                             </button>
                         )}
 
-                        {(!step.interactiveClick || step.showNext) && (
+                        {!automated && (!step.interactiveClick || step.showNext) && (
                             <button
                                 ref={nextBtnRef}
                                 type="button"
@@ -462,6 +629,7 @@ const SpotlightTourOverlay = ({
                     </div>
                 </div>
             </div>
+            )}
         </div>
     );
 };

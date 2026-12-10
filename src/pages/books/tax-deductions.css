@@ -1,0 +1,126 @@
+.tax-page {
+    padding: 1.359rem 1.812rem;
+    max-width: 1400px;
+    margin: 0 auto;
+    background: var(--bg-color, #ffffff);
+    color: var(--text-main, #0F172A);
+}
+
+.tax-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+}
+
+.tax-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.tax-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.133rem;
+    margin-bottom: 1.5rem;
+}
+
+.tax-main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.tax-card {
+    background: var(--card-bg, #ffffff);
+    border-radius: 16px;
+    padding: 1.359rem;
+    border: 1px solid var(--border-color, #E2E8F0);
+}
+
+.tax-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.906rem;
+}
+
+.tax-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.906rem;
+}
+
+.tax-input {
+    width: 100%;
+    box-sizing: border-box;
+    height: 40px;
+    padding: 0.5rem 0.75rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-color, #E2E8F0);
+    background: var(--card-bg, #ffffff);
+    color: var(--text-main, #0F172A);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.tax-input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    background: var(--bg-color, #F8FAFC);
+}
+
+.tax-projection-dialog[open] {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: min(820px, calc(100vw - 2rem));
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--border-color, #E2E8F0);
+    border-radius: 20px;
+    background: var(--card-bg, #ffffff);
+    color: var(--text-main, #0F172A);
+    box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.3);
+    overflow: hidden;
+}
+
+.tax-projection-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(6px);
+}
+
+body:has(.tax-projection-dialog[open]),
+body:has(.tax-projection-dialog[open]) .content-scrollable,
+body:has(.tax-projection-dialog[open]) .main-content-area {
+    overflow: hidden;
+}
+
+@media (max-width: 1024px) {
+    .tax-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .tax-main-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .tax-page {
+        padding: 1rem;
+    }
+    .tax-summary-grid,
+    .tax-grid-2,
+    .tax-grid-3 {
+        grid-template-columns: 1fr;
+    }
+}

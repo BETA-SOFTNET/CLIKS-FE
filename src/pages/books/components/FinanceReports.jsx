@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
 import { FileText, Download, Printer, Calendar } from 'lucide-react';
 import './analytics-responsive.css';
+import DownloadDocumentModal from '../../../components/common/DownloadDocumentModal';
+import { useProtectedPdfDownload } from '../../../hooks/useProtectedPdfDownload';
+import { generateFinanceReportPdfBytes } from '../../../lib/pdfGenerator';
 
 const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' }) => {
+    const { requestPdfDownload, downloadModalProps } = useProtectedPdfDownload();
     const [reportType, setReportType] = useState('Monthly');
     const [selectedMonth, setSelectedMonth] = useState('Jun');
     const [selectedYear, setSelectedYear] = useState('2026');
@@ -10,21 +14,22 @@ const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' 
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     
     // Filter matching transactions
-    const filteredReportTransactions = transactions.filter(t => {
-        if (!t.date) return false;
+    const filteredReportTransactions = (Array.isArray(transactions) ? transactions : []).filter(t => {
+        const dateStr = t?.date ? String(t.date).trim() : '';
+        if (!dateStr) return false;
         
         let monthName = '';
         let yearName = '';
         
-        if (t.date.includes('-')) {
-            // YYYY-MM-DD
-            const parts = t.date.split('-');
-            const monthIdx = parseInt(parts[1]) - 1;
+        if (dateStr.includes('-')) {
+            // YYYY-MM-DD or ISO timestamp
+            const parts = dateStr.split('T')[0].split('-');
+            const monthIdx = parseInt(parts[1], 10) - 1;
             monthName = months[monthIdx] || '';
             yearName = parts[0];
         } else {
             // "24 Jun 2026"
-            const parts = t.date.split(' ');
+            const parts = dateStr.split(' ');
             if (parts.length === 3) {
                 monthName = parts[1];
                 yearName = parts[2];
@@ -52,14 +57,17 @@ const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' 
         if (filteredReportTransactions.length === 0) return alert("No records available to export.");
         
         const headers = ['Date', 'Type', 'Title', 'Description', 'Category', 'Amount'];
-        const rows = filteredReportTransactions.map(t => [
-            t.date,
-            t.type,
-            t.name,
-            t.description || '',
-            t.category || '',
-            `${currencySymbol}${parseFloat(t.amount || 0).toLocaleString('en-IN')}`
-        ]);
+        const rows = filteredReportTransactions.map(t => {
+            const amt = t.amount === null || t.amount === undefined || t.amount === '' ? NaN : Number(t.amount);
+            return [
+                t.date || '—',
+                t.type || '',
+                t.name || t.title || '',
+                t.description || '',
+                t.category || '',
+                Number.isFinite(amt) ? `${currencySymbol}${amt.toLocaleString('en-IN')}` : '—'
+            ];
+        });
 
         const content = [headers, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
         const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
@@ -72,8 +80,20 @@ const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' 
         document.body.removeChild(link);
     };
 
-    const handlePrintPDF = () => {
-        window.print();
+    const handleExportPDF = () => {
+        const periodLabel = reportType === 'Monthly' ? `${selectedMonth} ${selectedYear}` : `Year ${selectedYear}`;
+        requestPdfDownload({
+            filename: `Finance_Report_${reportType}_${selectedMonth}_${selectedYear}.pdf`,
+            source: () => generateFinanceReportPdfBytes({
+                reportType,
+                periodLabel,
+                currencySymbol,
+                totalIncome: incomeSum,
+                totalExpense: expenseSum,
+                netSavings,
+                transactions: filteredReportTransactions,
+            }),
+        });
     };
 
     return (
@@ -148,7 +168,11 @@ const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' 
                     <div style={{ background: 'white', border: '1px solid #E2E8F0', padding: '0.77rem', borderRadius: '8px' }}>
                         <span style={{ fontSize: '0.616rem', color: '#64748B', fontWeight: 750, textTransform: 'uppercase' }}>Budget Summary</span>
                         <h5 style={{ margin: '0.227rem 0 0 0', fontSize: '0.997rem', fontWeight: 850, color: '#475569' }}>
-                            {reportType === 'Monthly' ? `${currencySymbol}${budget.toLocaleString('en-IN')}` : 'N/A'}
+                            {reportType === 'Monthly'
+                                ? (budget !== null && budget !== undefined && Number.isFinite(Number(budget))
+                                    ? `${currencySymbol}${Number(budget).toLocaleString('en-IN')}`
+                                    : 'Not Set')
+                                : 'N/A'}
                         </h5>
                     </div>
                 </div>
@@ -169,15 +193,20 @@ const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' 
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredReportTransactions.map((t, idx) => (
-                                    <tr key={t.id || idx} style={{ borderBottom: '1px solid #F1F5F9', color: '#334155', fontWeight: 600 }}>
-                                        <td style={{ padding: '0.453rem' }}>{t.date}</td>
-                                        <td style={{ padding: '0.453rem', color: (t.type || '').toLowerCase() === 'income' ? '#10B981' : '#EF4444' }}>{t.type}</td>
-                                        <td style={{ padding: '0.453rem', color: '#0F172A', fontWeight: 700 }}>{t.name}</td>
-                                        <td style={{ padding: '0.453rem' }}>{t.category || 'Other'}</td>
-                                        <td style={{ padding: '0.453rem', textAlign: 'right', fontWeight: 750 }}>{currencySymbol}{t.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                                    </tr>
-                                ))}
+                                {filteredReportTransactions.map((t, idx) => {
+                                    const parsedAmt = t.amount === null || t.amount === undefined || t.amount === '' ? NaN : Number(t.amount);
+                                    return (
+                                        <tr key={t.id || idx} style={{ borderBottom: '1px solid #F1F5F9', color: '#334155', fontWeight: 600 }}>
+                                            <td style={{ padding: '0.453rem' }}>{t.date || '—'}</td>
+                                            <td style={{ padding: '0.453rem', color: (t.type || '').toLowerCase() === 'income' ? '#10B981' : '#EF4444' }}>{t.type || '—'}</td>
+                                            <td style={{ padding: '0.453rem', color: '#0F172A', fontWeight: 700 }}>{t.name || t.title || '—'}</td>
+                                            <td style={{ padding: '0.453rem' }}>{t.category || 'Other'}</td>
+                                            <td style={{ padding: '0.453rem', textAlign: 'right', fontWeight: 750 }}>
+                                                {Number.isFinite(parsedAmt) ? `${currencySymbol}${parsedAmt.toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '—'}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>
@@ -199,12 +228,13 @@ const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' 
                     <Download size={14} /> Export Excel
                 </button>
                 <button 
-                    onClick={handlePrintPDF} 
+                    onClick={handleExportPDF}
                     style={{ padding: '0.453rem 0.906rem', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', color: 'white', fontSize: '0.725rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
                 >
-                    <Printer size={14} /> Export PDF / Print
+                    <Download size={14} /> Export PDF
                 </button>
             </div>
+            <DownloadDocumentModal {...downloadModalProps} />
         </div>
     );
 };

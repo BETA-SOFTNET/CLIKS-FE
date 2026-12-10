@@ -11,21 +11,27 @@ const BudgetPlanner = ({
     const [isEditing, setIsEditing] = useState(false);
     const [editValue, setEditValue] = useState('');
     const [validationError, setValidationError] = useState('');
+    const [isSaving, setIsSaving] = useState(false);
+    const [saveMessage, setSaveMessage] = useState('');
 
     const handleStartEditing = () => {
         setIsEditing(true);
-        setEditValue(budget > 0 ? budget.toString() : '');
+        const hasNumericBudget = budget !== null && budget !== undefined && Number.isFinite(Number(budget));
+        setEditValue(hasNumericBudget ? String(Number(budget)) : '');
         setValidationError('');
+        setSaveMessage('');
     };
 
     const handleCancelEditing = () => {
+        if (isSaving) return;
         setIsEditing(false);
         setEditValue('');
         setValidationError('');
     };
 
-    const handleSaveBudget = (e) => {
+    const handleSaveBudget = async (e) => {
         if (e && e.preventDefault) e.preventDefault();
+        if (isSaving) return;
         const trimmed = String(editValue).trim();
 
         if (trimmed === '') {
@@ -34,7 +40,7 @@ const BudgetPlanner = ({
         }
 
         const parsed = parseFloat(trimmed);
-        if (isNaN(parsed)) {
+        if (!Number.isFinite(parsed)) {
             setValidationError('Please enter a valid numeric amount.');
             return;
         }
@@ -45,10 +51,24 @@ const BudgetPlanner = ({
         }
 
         setValidationError('');
+        setSaveMessage('');
         if (typeof onUpdateBudget === 'function') {
-            onUpdateBudget(parsed);
+            try {
+                const result = onUpdateBudget(parsed);
+                if (result && typeof result.then === 'function') {
+                    setIsSaving(true);
+                    await result;
+                    setSaveMessage('Monthly budget updated.');
+                }
+                setIsEditing(false);
+            } catch (err) {
+                setValidationError(err?.message || 'Failed to save budget. Please try again.');
+            } finally {
+                setIsSaving(false);
+            }
+        } else {
+            setIsEditing(false);
         }
-        setIsEditing(false);
     };
 
     const handleKeyDown = (e) => {
@@ -101,7 +121,7 @@ const BudgetPlanner = ({
             transition: 'border-color 0.2s ease'
         }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.133rem' }}>
-                <h3 style={{ fontSize: '0.997rem', fontWeight: 800, color: '#1E293B', margin: 0, display: 'flex', alignItems: 'center', gap: '0.453rem' }}>
+                <h3 data-tour="accounting-budget-planner-heading" style={{ fontSize: '0.997rem', fontWeight: 800, color: '#1E293B', margin: 0, display: 'flex', alignItems: 'center', gap: '0.453rem' }}>
                     <Target size={20} style={{ color: '#7C3AED' }} /> Budget Planner
                 </h3>
                 {isExceeded && (
@@ -165,17 +185,19 @@ const BudgetPlanner = ({
                                 />
                                 <button
                                     onClick={handleSaveBudget}
+                                    disabled={isSaving}
                                     data-testid="budget-save-btn"
                                     title="Save Budget"
-                                    style={{ border: 'none', background: '#10B981', color: 'white', borderRadius: '6px', padding: '0.317rem', cursor: 'pointer', display: 'flex' }}
+                                    style={{ border: 'none', background: '#10B981', color: 'white', borderRadius: '6px', padding: '0.317rem', cursor: isSaving ? 'not-allowed' : 'pointer', opacity: isSaving ? 0.7 : 1, display: 'flex' }}
                                 >
                                     <Check size={14} />
                                 </button>
                                 <button
                                     onClick={handleCancelEditing}
+                                    disabled={isSaving}
                                     data-testid="budget-cancel-btn"
                                     title="Cancel"
-                                    style={{ border: 'none', background: '#EF4444', color: 'white', borderRadius: '6px', padding: '0.317rem', cursor: 'pointer', display: 'flex' }}
+                                    style={{ border: 'none', background: '#EF4444', color: 'white', borderRadius: '6px', padding: '0.317rem', cursor: isSaving ? 'not-allowed' : 'pointer', opacity: isSaving ? 0.7 : 1, display: 'flex' }}
                                 >
                                     <X size={14} />
                                 </button>
@@ -187,18 +209,25 @@ const BudgetPlanner = ({
                             )}
                         </div>
                     ) : (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.453rem' }}>
-                            <span data-testid="budget-amount-display" style={{ fontSize: '1.359rem', fontWeight: 850, color: '#0F172A' }}>
-                                {currencySymbol}{numericBudget.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </span>
-                            <button 
-                                onClick={handleStartEditing}
-                                data-testid="budget-edit-btn"
-                                title="Edit Monthly Budget Limit"
-                                style={{ border: 'none', background: 'none', color: '#64748B', cursor: 'pointer', padding: '4px', display: 'flex' }}
-                            >
-                                <Edit3 size={14} />
-                            </button>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.453rem' }}>
+                                <span data-testid="budget-amount-display" style={{ fontSize: '1.359rem', fontWeight: 850, color: '#0F172A' }}>
+                                    {currencySymbol}{numericBudget.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </span>
+                                <button
+                                    onClick={handleStartEditing}
+                                    data-testid="budget-edit-btn"
+                                    title="Edit Monthly Budget Limit"
+                                    style={{ border: 'none', background: 'none', color: '#64748B', cursor: 'pointer', padding: '4px', display: 'flex' }}
+                                >
+                                    <Edit3 size={14} />
+                                </button>
+                            </div>
+                            {saveMessage && (
+                                <span data-testid="budget-save-success" style={{ fontSize: '0.65rem', color: '#059669', fontWeight: 600 }}>
+                                    {saveMessage}
+                                </span>
+                            )}
                         </div>
                     )}
                 </div>

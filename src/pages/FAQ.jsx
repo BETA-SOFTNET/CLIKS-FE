@@ -7,6 +7,7 @@ import {
 } from '../components/ui/accordion';
 import { supportService } from '../services/supportService';
 import { useOnboarding } from '../context/onboarding-context';
+import { isOnboardingTestEnabled } from '../config/onboardingTours';
 import { 
     HelpCircle, 
     Send, 
@@ -26,14 +27,9 @@ import {
 
 const FAQ = () => {
     const {
-        availablePageTours,
-        startMainTour,
-        startPageTour,
-        resetOnboarding,
-        isPageCompleted,
-        userState,
+        startTestOnboardingTour,
     } = useOnboarding();
-    const [tourNotice, setTourNotice] = useState('');
+    const showTestOnboarding = isOnboardingTestEnabled();
     const faqs = [
         {
             question: "How do I reset my password?",
@@ -424,7 +420,8 @@ const FAQ = () => {
                         </div>
                     </div>
 
-                    {/* Product Tour & Interactive Page Guides Card */}
+                    {/* TEMPORARY_ONBOARDING_TEST: Remove this entire card after manual walkthrough verification */}
+                    {showTestOnboarding && (
                     <div
                         data-tour="faq-product-tours"
                         style={{
@@ -435,62 +432,25 @@ const FAQ = () => {
                             boxShadow: '0 8px 24px rgba(15, 23, 42, 0.04)'
                         }}
                     >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '0.85rem', flexWrap: 'wrap' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
                                 <div style={{ padding: '7px', background: 'rgba(16, 185, 129, 0.12)', color: '#059669', borderRadius: '10px', display: 'inline-flex' }}>
                                     <Compass size={18} />
                                 </div>
                                 <div>
                                     <h2 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main, #0F172A)', margin: 0 }}>
-                                        Product Tour &amp; Guides
+                                        Automated Onboarding Preview
                                     </h2>
                                     <p style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748B)', margin: '0.15rem 0 0 0' }}>
-                                        Replay the guided walkthrough or jump into a feature guide.
+                                        Temporarily enabled in dev/test environments to verify the complete 26-step walkthrough.
                                     </p>
                                 </div>
                             </div>
-                            {import.meta.env.DEV && <button
-                                type="button"
-                                onClick={() => {
-                                    resetOnboarding();
-                                    setTourNotice('Tour progress reset. Auto page guides are enabled again.');
-                                    setTimeout(() => setTourNotice(''), 3500);
-                                }}
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.35rem',
-                                    padding: '0.38rem 0.68rem',
-                                    borderRadius: '8px',
-                                    border: '1px solid var(--border-color, #E2E8F0)',
-                                    background: 'transparent',
-                                    color: 'var(--text-muted, #64748B)',
-                                    fontSize: '0.72rem',
-                                    fontWeight: 700,
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                <RotateCcw size={13} /> Reset Progress
-                            </button>}
                         </div>
-
-                        {tourNotice && (
-                            <div style={{
-                                marginBottom: '0.75rem',
-                                padding: '0.5rem 0.75rem',
-                                borderRadius: '10px',
-                                background: 'rgba(16, 185, 129, 0.1)',
-                                color: '#047857',
-                                fontSize: '0.74rem',
-                                fontWeight: 700
-                            }}>
-                                {tourNotice}
-                            </div>
-                        )}
 
                         <button
                             type="button"
-                            onClick={() => startMainTour({ manual: true })}
+                            onClick={() => startTestOnboardingTour()}
                             style={{
                                 width: '100%',
                                 display: 'flex',
@@ -504,55 +464,19 @@ const FAQ = () => {
                                 fontWeight: 800,
                                 fontSize: '0.82rem',
                                 cursor: 'pointer',
-                                marginBottom: '0.9rem',
                                 boxShadow: '0 6px 16px rgba(27, 107, 58, 0.18)'
                             }}
                         >
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
                                 <Play size={15} />
-                                {userState?.mainCompleted ? 'Replay Main Application Tour' : 'Take Main Application Tour'}
+                                Test Onboarding Tour
                             </span>
                             <span style={{ fontSize: '0.68rem', fontWeight: 700, background: 'rgba(255,255,255,0.16)', padding: '0.18rem 0.5rem', borderRadius: '999px' }}>
-                                {userState?.mainCompleted ? 'Completed' : 'Interactive'}
+                                Test Mode
                             </span>
                         </button>
-
-                        <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--text-muted, #64748B)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.5rem' }}>
-                            Module Guides
-                        </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: '0.45rem' }}>
-                            {availablePageTours.map((tour) => {
-                                const done = isPageCompleted(tour.id);
-                                return (
-                                    <button
-                                        key={tour.id}
-                                        type="button"
-                                        onClick={() => startPageTour(tour.id, { manual: true })}
-                                        style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            gap: '0.4rem',
-                                            padding: '0.48rem 0.68rem',
-                                            borderRadius: '10px',
-                                            border: '1px solid var(--border-color, #E2E8F0)',
-                                            background: 'var(--bg-muted, rgba(148, 163, 184, 0.08))',
-                                            color: 'var(--text-main, #0F172A)',
-                                            fontSize: '0.73rem',
-                                            fontWeight: 700,
-                                            cursor: 'pointer',
-                                            textAlign: 'left'
-                                        }}
-                                    >
-                                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                            {tour.title.replace(/ Guide$/, '')}
-                                        </span>
-                                        {done && <CheckCircle size={13} style={{ color: '#10B981', flexShrink: 0 }} />}
-                                    </button>
-                                );
-                            })}
-                        </div>
                     </div>
+                    )}
                 </div>
 
             </div>

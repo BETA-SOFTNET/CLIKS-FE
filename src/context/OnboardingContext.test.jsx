@@ -241,20 +241,7 @@ const DemoHarness = ({ omitTargets = [], onFinancialAction = () => {} }) => {
                     element={
                         <div>
                             <div data-tour="books-interactive-analytics">Interactive Analysis</div>
-                            <button data-tour="books-overview-stock" type="button" onClick={() => navigate('/books/stock')}>
-                                Stock
-                            </button>
                             <div data-tour="books-report-ready">Reports</div>
-                        </div>
-                    }
-                />
-                <Route
-                    path="/books/stock"
-                    element={
-                        <div>
-                            <span data-tour="stock-active-items-icon">Active icon</span>
-                            <span data-tour="stock-active-items-heading">Active Items</span>
-                            <button data-tour="stock-add-product" type="button">Add New Product</button>
                         </div>
                     }
                 />
@@ -460,12 +447,6 @@ describe('OnboardingContext & Tour System', () => {
         await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('sidebar-reports'));
         fireEvent.click(screen.getByRole('button', { name: 'Report' }));
         await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('books-interactive-analytics'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('books-stock-overview'));
-        fireEvent.click(screen.getByRole('button', { name: 'Stock' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('stock-active-items'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('stock-add-product'));
         fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
         await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('topbar-search-tools'));
         fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));

@@ -4,12 +4,12 @@ import { Sparkles, ArrowRight, X, Compass } from 'lucide-react';
 /**
  * Compact welcome dialog shown once to newly signed-up / first-time users.
  */
-const WelcomeOnboardingModal = ({ isOpen, userName, onStart, onSkip }) => {
-    const startBtnRef = React.useRef(null);
+const WelcomeOnboardingModal = ({ isOpen, userName, onSkip }) => {
+    const skipBtnRef = React.useRef(null);
 
     React.useEffect(() => {
         if (!isOpen) return undefined;
-        const t = requestAnimationFrame(() => startBtnRef.current?.focus());
+        const t = requestAnimationFrame(() => skipBtnRef.current?.focus());
         const handleKey = (e) => {
             if (e.key === 'Escape') {
                 e.preventDefault();
@@ -88,7 +88,7 @@ const WelcomeOnboardingModal = ({ isOpen, userName, onStart, onSkip }) => {
                                 Welcome to CLIKS
                             </div>
                             <h2 id="cliks-welcome-title" style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#FFFFFF' }}>
-                                Hi {firstName}, let&apos;s get oriented
+                                Hi {firstName}, welcome to CLIKS
                             </h2>
                         </div>
                     </div>
@@ -116,7 +116,7 @@ const WelcomeOnboardingModal = ({ isOpen, userName, onStart, onSkip }) => {
 
                 <div style={{ padding: '1.2rem 1.25rem' }}>
                     <p style={{ margin: '0 0 0.85rem 0', fontSize: '0.84rem', lineHeight: 1.55, color: 'var(--text-muted, #475569)' }}>
-                        Explore Books, Payments, Social, Accounts, Purchases, and Reports with an interactive guide tailored to your account.
+                        CLIKS is your personal and business financial management platform. Sit back for a brief automated walkthrough of Books, Payments, and Social.
                     </p>
 
                     <div
@@ -134,11 +134,12 @@ const WelcomeOnboardingModal = ({ isOpen, userName, onStart, onSkip }) => {
                         }}
                     >
                         <Compass size={15} style={{ color: 'var(--primary, #1B6B3A)', flexShrink: 0 }} />
-                        <span>You can skip anytime or replay guides later from <strong>Help &amp; Support</strong>.</span>
+                        <span>Starting your Books walkthrough automatically...</span>
                     </div>
 
                     <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
                         <button
+                            ref={skipBtnRef}
                             type="button"
                             onClick={onSkip}
                             style={{
@@ -154,28 +155,6 @@ const WelcomeOnboardingModal = ({ isOpen, userName, onStart, onSkip }) => {
                             }}
                         >
                             Skip Tour
-                        </button>
-                        <button
-                            ref={startBtnRef}
-                            type="button"
-                            onClick={onStart}
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.4rem',
-                                padding: '0.55rem 1.05rem',
-                                borderRadius: '10px',
-                                border: 'none',
-                                background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)',
-                                color: '#FFFFFF',
-                                fontSize: '0.82rem',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                boxShadow: '0 6px 14px rgba(27, 107, 58, 0.25)',
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
-                            Start Tour <ArrowRight size={15} />
                         </button>
                     </div>
                 </div>

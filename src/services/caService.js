@@ -91,6 +91,10 @@ export const caService = {
     getAuditSessions: () => apiClient.get('/ca/audit-sessions').then(res => res.data.data || res.data),
     generateProfessionalInvoice: (invoice) => apiClient.post('/ca/invoices/generate', invoice).then(res => res.data.data || res.data),
     getProfessionalInvoices: () => apiClient.get('/ca/invoices').then(res => res.data.data || res.data).catch(() => []),
+    getProfessionalInvoicePdfFile: (id) => apiClient.get(`/ca/invoices/${id}/pdf`, {
+        responseType: 'blob',
+        headers: { Accept: 'application/pdf' },
+    }),
     getProfessionalInvoicePdf: (id) => apiClient.get(`/ca/invoices/${id}/pdf`, { responseType: 'text' }).then(res => res.data),
     getEarningsDashboard: () => apiClient.get('/ca/earnings/dashboard').then(res => res.data.data || res.data),
     payInvoice: (id, paymentMethod) => apiClient.post(`/ca/invoices/${id}/pay`, { paymentMethod }).then(res => res.data.data || res.data),

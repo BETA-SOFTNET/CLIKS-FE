@@ -112,6 +112,8 @@ const PersonProfile = () => {
         mutationFn: (data) => goalWalletService.createWallet({ ...data, person_id: id }),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['person-wallets', id] });
+            queryClient.invalidateQueries({ queryKey: ['purpose-wallets'] });
+            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             setModalType(null);
         }
     });

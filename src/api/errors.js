@@ -71,6 +71,7 @@ function getDefaultErrorMessage(status) {
         401: 'Authentication required.',
         403: 'You do not have permission to perform this action.',
         404: 'The requested resource was not found.',
+        405: 'Method not allowed for this endpoint.',
         408: 'Request timeout. Please try again.',
         409: 'Conflict. The resource may already exist.',
         422: 'Validation failed. Please check your input.',
@@ -113,8 +114,11 @@ async function parseErrorResponse(response) {
 
         // Non-JSON response
         const text = await response.text();
+        const isHtmlResponse = contentType.includes('text/html') || /^\s*</.test(text);
         return {
-            message: text || getDefaultErrorMessage(response.status),
+            message: isHtmlResponse
+                ? getDefaultErrorMessage(response.status)
+                : (text.trim().slice(0, 300) || getDefaultErrorMessage(response.status)),
             code: `HTTP_${response.status}`,
             details: null,
         };

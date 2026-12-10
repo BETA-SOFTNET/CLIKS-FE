@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { 
-    ArrowLeft, Save, Sliders, FileText, RefreshCw, Building2, 
-    ShieldCheck, CheckCircle2, Truck, ArrowRightLeft, Database, 
+import {
+    ArrowLeft, Save, Sliders, FileText, RefreshCw, Building2,
+    ShieldCheck, CheckCircle2, Truck, ArrowRightLeft, Database,
     Printer, MessageSquare, Users, Smartphone, LayoutGrid, Eye, EyeOff, Edit,
     Calculator, Bell, Camera, UploadCloud, Calendar, MapPin, Mail, Phone, Briefcase, Crown, X,
     Globe, Shield, Coins, Zap, Clock, AlertTriangle, Lock, Award, Sparkles, ExternalLink, ShieldAlert
@@ -189,32 +189,32 @@ const BusinessCustomization = () => {
         logoUrl: null,
 
         // GENERAL CONFIGS
-        passcode: false, 
-        negativeStock: false, 
-        blockParties: false, 
-        deliveryChallan: true, 
-        godown: true, 
-        autoBackup: true, 
+        passcode: false,
+        negativeStock: false,
+        blockParties: false,
+        deliveryChallan: true,
+        godown: true,
+        autoBackup: true,
         auditTrail: true,
         reverseGoodsLogic: true,
         displayAmountChallan: false,
 
         // TRANSACTION CONFIGS
-        invoiceBillNo: true, 
-        addTime: false, 
-        cashSale: false, 
+        invoiceBillNo: true,
+        addTime: false,
+        cashSale: false,
         billingName: false,
         customerPo: false,
-        inclusiveTax: false, 
-        displayPurchase: true, 
+        inclusiveTax: false,
+        displayPurchase: true,
         showLast5Sale: false,
         showLast5Purchase: false,
         freeQty: false,
         countItems: false,
-        txnTax: false, 
-        txnDiscount: false, 
-        roundOff: true, 
-        billingType: 'full', 
+        txnTax: false,
+        txnDiscount: false,
+        roundOff: true,
+        billingType: 'full',
         prefixSale: 'INV-',
         prefixPurchase: 'PO-',
         prefixCredit: 'CN-',
@@ -233,23 +233,23 @@ const BusinessCustomization = () => {
         showProfitSale: false,
 
         // PRINT CONFIGS
-        printerType: 'regular', 
-        repeatHeader: true, 
-        printName: 'My Company', 
+        printerType: 'regular',
+        repeatHeader: true,
+        printName: 'My Company',
         printLogo: true,
         paperSize: 'A4 Size',
         displayTitlePrint: 'My Super Company',
 
         // GST CONFIGS
-        enableGst: true, 
-        hsnCode: true, 
+        enableGst: true,
+        hsnCode: true,
         reverseCharge: false,
         placeSupply: true,
 
         // PARTY CRM CONFIGS
-        partyGroup: false, 
-        partyStatus: false, 
-        loyalty: true, 
+        partyGroup: false,
+        partyStatus: false,
+        loyalty: true,
         loyaltyEnabled: true,
         payReminder: true,
 
@@ -287,7 +287,7 @@ const BusinessCustomization = () => {
                     settingsService.getSettings(),
                     profileService.getProfile()
                 ]);
-                
+
                 let dbSettings = {};
                 if (settingsRes.status === 'fulfilled') {
                     const res = settingsRes.value;
@@ -323,7 +323,7 @@ const BusinessCustomization = () => {
                         merged.loyalty = unified;
                         merged.loyaltyEnabled = unified;
                     }
-                    
+
                     if (parsedOrg.business_name && (!merged.companyName || merged.companyName === 'My Primary Firm')) {
                         merged.companyName = parsedOrg.business_name;
                     }
@@ -339,7 +339,7 @@ const BusinessCustomization = () => {
                     if (parsedOrg.pincode && !merged.pincode) {
                         merged.pincode = parsedOrg.pincode;
                     }
-                    
+
                     if (dbSettings.deliveryChallan !== undefined) {
                         merged.deliveryChallan = Boolean(dbSettings.deliveryChallan);
                     } else if (dbSettings.settings && dbSettings.settings.deliveryChallan !== undefined) {
@@ -371,7 +371,7 @@ const BusinessCustomization = () => {
                     if (!merged.phone) {
                         merged.phone = userProfile.phone || '';
                     }
-                    
+
                     return merged;
                 });
             } catch (err) {
@@ -404,7 +404,7 @@ const BusinessCustomization = () => {
                 try {
                     const parsed = JSON.parse(e.newValue);
                     if (parsed) setConfig(prev => ({ ...prev, ...parsed }));
-                } catch {}
+                } catch { }
             }
         };
         window.addEventListener('storage', handleStorageChange);
@@ -451,8 +451,8 @@ const BusinessCustomization = () => {
                 }
             }
             setConfig(prev => {
-                const updated = { 
-                    ...prev, 
+                const updated = {
+                    ...prev,
                     gstinRef: sanitized,
                     ...(stateAuto ? { stateRegistered: stateAuto } : {})
                 };
@@ -512,7 +512,7 @@ const BusinessCustomization = () => {
         }
 
         const businessTitle = config.displayTitlePrint || config.companyName || 'CLIKS BUSINESS';
-        const paperLabel = isThermal 
+        const paperLabel = isThermal
             ? ((config.paperSize && config.paperSize.includes('Thermal')) ? config.paperSize : '3 Inch (Thermal)')
             : (config.paperSize || 'A4 Size');
 
@@ -522,8 +522,8 @@ const BusinessCustomization = () => {
                 ? '100mm'
                 : '80mm';
 
-        const pageSize = isThermal 
-            ? `${thermalWidth} 200mm` 
+        const pageSize = isThermal
+            ? `${thermalWidth} 200mm`
             : (paperLabel.includes('Letter') ? 'letter portrait' : paperLabel.includes('Legal') ? 'legal portrait' : 'a4 portrait');
 
         const htmlContent = `
@@ -838,7 +838,7 @@ const BusinessCustomization = () => {
     ];
 
     const renderContent = () => {
-        switch(activeTab) {
+        switch (activeTab) {
             case 'profile': return renderProfile();
             case 'general': return renderGeneral();
             case 'transaction': return renderTransaction();
@@ -860,19 +860,19 @@ const BusinessCustomization = () => {
         return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.359rem' }}>
                 {/* Hidden File Inputs for Native Document & Image Picking */}
-                <input 
-                    type="file" 
-                    ref={logoInputRef} 
-                    accept="image/*" 
-                    style={{ display: 'none' }} 
-                    onChange={handleLogoFileSelect} 
+                <input
+                    type="file"
+                    ref={logoInputRef}
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={handleLogoFileSelect}
                 />
-                <input 
-                    type="file" 
-                    ref={sigInputRef} 
-                    accept="image/*" 
-                    style={{ display: 'none' }} 
-                    onChange={handleSigFileSelect} 
+                <input
+                    type="file"
+                    ref={sigInputRef}
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={handleSigFileSelect}
                 />
 
                 <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '1.812rem', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
@@ -881,7 +881,7 @@ const BusinessCustomization = () => {
                             <div style={{ position: 'relative', cursor: 'pointer' }} onClick={handleLogoClick} title="Click to upload company logo from your device">
                                 {config.logoUrl ? (
                                     <div style={{ width: '100px', height: '100px', borderRadius: '50%', border: '2.5px solid #1B6B3A', background: '#F0FDF4', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                                        <img src={config.logoUrl} alt="Company Branding Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e) => { e.target.style.display='none'; }} />
+                                        <img src={config.logoUrl} alt="Company Branding Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e) => { e.target.style.display = 'none'; }} />
                                     </div>
                                 ) : (
                                     <div style={{ width: '100px', height: '100px', borderRadius: '50%', border: '2.5px dashed #CBD5E1', background: '#F8FAFC', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', color: '#64748B' }}>
@@ -894,8 +894,8 @@ const BusinessCustomization = () => {
                                 </div>
                             </div>
                             {config.logoUrl && (
-                                <button 
-                                    type="button" 
+                                <button
+                                    type="button"
                                     onClick={handleRemoveLogo}
                                     style={{ border: 'none', background: '#FEF2F2', color: '#EF4444', fontSize: '0.634rem', fontWeight: '750', padding: '0.181rem 0.453rem', borderRadius: '6px', cursor: 'pointer' }}
                                 >
@@ -912,28 +912,28 @@ const BusinessCustomization = () => {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2.266rem' }}>
                         {/* Column 1: Core Details */}
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}>
-                            <h3 style={{ margin: 0, fontSize: '0.816rem', fontWeight: '800', color: '#1E293B', borderBottom: '1px solid #F1F5F9', paddingBottom: '0.453rem' }}>Business Details</h3>
-                            <ProfileInputField 
-                                label="Business Name *" 
-                                icon={Building2} 
-                                value={config.companyName} 
-                                onChange={(e) => handleTextChange('companyName', e.target.value)} 
+                            <h3 style={{ margin: 0, fontSize: '0.816rem', fontWeight: '800', color: '#1E293B', borderBottom: '1px solid #F1F5F9', paddingBottom: '0.453rem' }}>Books Details</h3>
+                            <ProfileInputField
+                                label="Business Name *"
+                                icon={Building2}
+                                value={config.companyName}
+                                onChange={(e) => handleTextChange('companyName', e.target.value)}
                             />
-                            <ProfileInputField 
-                                label="Phone Number" 
-                                icon={Phone} 
-                                placeholder="Enter mobile no." 
-                                value={config.phone} 
-                                onChange={(e) => handleTextChange('phone', e.target.value)} 
+                            <ProfileInputField
+                                label="Phone Number"
+                                icon={Phone}
+                                placeholder="Enter mobile no."
+                                value={config.phone}
+                                onChange={(e) => handleTextChange('phone', e.target.value)}
                             />
-                            <ProfileInputField 
-                                label="GSTIN Reference" 
-                                icon={ShieldCheck} 
-                                placeholder="E.g. 05AAAPG7885R002" 
-                                value={config.gstinRef || ''} 
+                            <ProfileInputField
+                                label="GSTIN Reference"
+                                icon={ShieldCheck}
+                                placeholder="E.g. 05AAAPG7885R002"
+                                value={config.gstinRef || ''}
                                 maxLength={15}
                                 error={isGstinTyped && !isGstinValid}
-                                onChange={(e) => handleTextChange('gstinRef', e.target.value)} 
+                                onChange={(e) => handleTextChange('gstinRef', e.target.value)}
                                 helper={
                                     !isGstinTyped ? (
                                         <span style={{ fontSize: '0.634rem', color: '#64748B' }}>Format: 15-character GSTIN (e.g. 05AAAPG7885R002 or 27AAAAA0000A1Z5)</span>
@@ -944,19 +944,19 @@ const BusinessCustomization = () => {
                                     )
                                 }
                             />
-                            <ProfileInputField 
-                                label="Contact Email ID" 
-                                icon={Mail} 
-                                placeholder="mail@business.com" 
-                                value={config.email} 
-                                onChange={(e) => handleTextChange('email', e.target.value)} 
+                            <ProfileInputField
+                                label="Contact Email ID"
+                                icon={Mail}
+                                placeholder="mail@business.com"
+                                value={config.email}
+                                onChange={(e) => handleTextChange('email', e.target.value)}
                             />
-                            <ProfileInputField 
-                                label="Books Beginning Date" 
-                                icon={Calendar} 
-                                type="date" 
-                                value={config.booksBeginDate} 
-                                onChange={(e) => handleTextChange('booksBeginDate', e.target.value)} 
+                            <ProfileInputField
+                                label="Books Beginning Date"
+                                icon={Calendar}
+                                type="date"
+                                value={config.booksBeginDate}
+                                onChange={(e) => handleTextChange('booksBeginDate', e.target.value)}
                             />
                         </div>
 
@@ -965,9 +965,9 @@ const BusinessCustomization = () => {
                             <h3 style={{ margin: 0, fontSize: '0.816rem', fontWeight: '800', color: '#1E293B', borderBottom: '1px solid #F1F5F9', paddingBottom: '0.453rem' }}>Localization</h3>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.363rem' }}>
                                 <label style={{ fontSize: '0.68rem', fontWeight: '750', color: '#475569' }}>Business Vertical Type</label>
-                                <select 
-                                    style={selectStyle} 
-                                    value={config.businessVerticalType} 
+                                <select
+                                    style={selectStyle}
+                                    value={config.businessVerticalType}
                                     onChange={(e) => handleTextChange('businessVerticalType', e.target.value)}
                                 >
                                     <option>Retail</option>
@@ -977,9 +977,9 @@ const BusinessCustomization = () => {
                             </div>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.363rem' }}>
                                 <label style={{ fontSize: '0.68rem', fontWeight: '750', color: '#475569' }}>Business Category</label>
-                                <select 
-                                    style={selectStyle} 
-                                    value={config.businessCategory} 
+                                <select
+                                    style={selectStyle}
+                                    value={config.businessCategory}
                                     onChange={(e) => handleTextChange('businessCategory', e.target.value)}
                                 >
                                     <option>Grocery</option>
@@ -991,15 +991,15 @@ const BusinessCustomization = () => {
                             </div>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.363rem' }}>
                                 <label style={{ fontSize: '0.68rem', fontWeight: '750', color: '#475569' }}>State Registered</label>
-                                <select 
-                                    style={selectStyle} 
+                                <select
+                                    style={selectStyle}
                                     value={
-                                        INDIAN_STATES.find(s => 
+                                        INDIAN_STATES.find(s =>
                                             s.name.toLowerCase() === (config.stateRegistered || '').toLowerCase() ||
                                             s.code === config.stateRegistered ||
                                             `${s.code} - ${s.name}`.toLowerCase() === (config.stateRegistered || '').toLowerCase()
                                         )?.name || config.stateRegistered || 'Maharashtra'
-                                    } 
+                                    }
                                     onChange={(e) => handleTextChange('stateRegistered', e.target.value)}
                                 >
                                     {INDIAN_STATES.map((s) => (
@@ -1009,12 +1009,12 @@ const BusinessCustomization = () => {
                                     ))}
                                 </select>
                             </div>
-                            <ProfileInputField 
-                                label="Pincode" 
-                                icon={MapPin} 
-                                placeholder="6 digit code" 
-                                value={config.pincode} 
-                                onChange={(e) => handleTextChange('pincode', e.target.value)} 
+                            <ProfileInputField
+                                label="Pincode"
+                                icon={MapPin}
+                                placeholder="6 digit code"
+                                value={config.pincode}
+                                onChange={(e) => handleTextChange('pincode', e.target.value)}
                             />
                         </div>
 
@@ -1023,18 +1023,18 @@ const BusinessCustomization = () => {
                             <h3 style={{ margin: 0, fontSize: '0.816rem', fontWeight: '800', color: '#1E293B', borderBottom: '1px solid #F1F5F9', paddingBottom: '0.453rem' }}>Physical Presence</h3>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.363rem' }}>
                                 <label style={{ fontSize: '0.68rem', fontWeight: '750', color: '#475569' }}>Full Registered Address</label>
-                                <textarea 
-                                    rows="3" 
-                                    style={{ padding: '0.544rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.77rem', resize: 'none' }} 
+                                <textarea
+                                    rows="3"
+                                    style={{ padding: '0.544rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.77rem', resize: 'none' }}
                                     placeholder="Enter detailed operating address..."
                                     value={config.registeredAddress}
                                     onChange={(e) => handleTextChange('registeredAddress', e.target.value)}
                                 />
                             </div>
-                            
+
                             <div style={{ marginTop: '0.453rem' }}>
                                 <label style={{ fontSize: '0.68rem', fontWeight: '750', color: '#475569', display: 'block', marginBottom: '0.453rem' }}>Authorized E-Signature</label>
-                                <div 
+                                <div
                                     onClick={handleSigClick}
                                     style={{ height: '110px', border: config.signatureUrl ? '2px solid #10B981' : '2px dashed #CBD5E1', borderRadius: '10px', background: config.signatureUrl ? '#ECFDF5' : '#F8FAFC', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', cursor: 'pointer', padding: '0.453rem', position: 'relative' }}
                                     title="Click to upload electronic signature image from your device"
@@ -1053,7 +1053,7 @@ const BusinessCustomization = () => {
                                     )}
                                 </div>
                                 {config.signatureUrl && (
-                                    <button 
+                                    <button
                                         type="button"
                                         onClick={handleRemoveSignature}
                                         style={{ border: 'none', background: '#FEF2F2', color: '#EF4444', fontSize: '0.634rem', fontWeight: '750', padding: '0.181rem 0.453rem', borderRadius: '6px', cursor: 'pointer', marginTop: '0.363rem' }}
@@ -1075,11 +1075,11 @@ const BusinessCustomization = () => {
                 <p style={{ fontSize: '0.77rem', color: '#64748B', lineHeight: '1.5', marginBottom: '1.359rem' }}>
                     Enabling the accounting engine activates journal vouchers, ledger mapping, auto-balancing trial sheets, and real-time P&L generated directly from system debits and credits.
                 </p>
-                <PremiumToggleItem 
-                    label="Enable Full-Scale Accounting Module" 
-                    desc="Unlock advanced balance sheet mechanics." 
-                    active={config.accountingModule} 
-                    onToggle={() => handleToggle('accountingModule')} 
+                <PremiumToggleItem
+                    label="Enable Full-Scale Accounting Module"
+                    desc="Unlock advanced balance sheet mechanics."
+                    active={config.accountingModule}
+                    onToggle={() => handleToggle('accountingModule')}
                 />
             </CustomizationCard>
         </div>
@@ -1090,30 +1090,30 @@ const BusinessCustomization = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.359rem' }}>
                 <CustomizationCard title="Payment Integration Rules" icon={Coins}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}>
-                        <PremiumToggleItem 
-                            label="Instant UPI Dynamic QR Generation" 
-                            desc="Embed auto-generated dynamic UPI QR codes on all invoices for instant customer scans." 
-                            active={config.paymentUpi} 
-                            onToggle={() => handleToggle('paymentUpi')} 
+                        <PremiumToggleItem
+                            label="Instant UPI Dynamic QR Generation"
+                            desc="Embed auto-generated dynamic UPI QR codes on all invoices for instant customer scans."
+                            active={config.paymentUpi}
+                            onToggle={() => handleToggle('paymentUpi')}
                         />
                         <Divider />
-                        <PremiumToggleItem 
-                            label="Card Payment Settlements" 
-                            desc="Support direct credit/debit card transactions (Visa, Mastercard, RuPay) during billing checkout." 
-                            active={config.paymentCard} 
-                            onToggle={() => handleToggle('paymentCard')} 
+                        <PremiumToggleItem
+                            label="Card Payment Settlements"
+                            desc="Support direct credit/debit card transactions (Visa, Mastercard, RuPay) during billing checkout."
+                            active={config.paymentCard}
+                            onToggle={() => handleToggle('paymentCard')}
                         />
                         <Divider />
-                        <PremiumToggleItem 
-                            label="Automated Outstanding Reminders" 
-                            desc="Automatically ping customers via WhatsApp/SMS when invoice due date is near or elapsed." 
-                            active={config.paymentReminders} 
-                            onToggle={() => handleToggle('paymentReminders')} 
+                        <PremiumToggleItem
+                            label="Automated Outstanding Reminders"
+                            desc="Automatically ping customers via WhatsApp/SMS when invoice due date is near or elapsed."
+                            active={config.paymentReminders}
+                            onToggle={() => handleToggle('paymentReminders')}
                         />
                     </div>
                 </CustomizationCard>
             </div>
-            
+
             <div style={{ background: 'white', border: '1px solid #E2E8F0', borderRadius: '16px', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
                 <div style={{ padding: '0.906rem', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: '0.453rem', fontWeight: '800', color: '#1E293B' }}>
                     <Eye size={16} color="#3B82F6" /> REALTIME PAYMENT PREVIEW
@@ -1128,14 +1128,14 @@ const BusinessCustomization = () => {
                             </div>
                             <Coins size={20} />
                         </div>
-                        
+
                         {/* Body */}
                         <div style={{ padding: '1.133rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.906rem' }}>
                             <div style={{ textAlign: 'center' }}>
                                 <div style={{ fontSize: '0.589rem', color: '#64748B', fontWeight: '750', textTransform: 'uppercase' }}>Amount Due</div>
                                 <div style={{ fontSize: '1.359rem', fontWeight: '900', color: '#0F172A' }}>{currency.symbol} 5,249.00</div>
                             </div>
-                            
+
                             {/* UPI QR Display */}
                             {config.paymentUpi ? (
                                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.453rem', padding: '0.68rem', border: '1.5px solid #E2E8F0', borderRadius: '8px', background: '#FAFBFC' }}>
@@ -1146,12 +1146,12 @@ const BusinessCustomization = () => {
                                         <path d="M70,0 h30 v30 h-10 v-20 h-20 z" fill="#0F172A" />
                                         <path d="M0,70 h10 v20 h20 v10 h-30 z" fill="#0F172A" />
                                         <path d="M70,100 h30 v-30 h-10 v20 h-20 z" fill="#0F172A" />
-                                        
+
                                         {/* Inner squares */}
                                         <rect x="5" y="5" width="10" height="10" fill="#0F172A" />
                                         <rect x="85" y="5" width="10" height="10" fill="#0F172A" />
                                         <rect x="5" y="85" width="10" height="10" fill="#0F172A" />
-                                        
+
                                         {/* Random mock QR dots */}
                                         <rect x="25" y="25" width="10" height="10" fill="#3B82F6" />
                                         <rect x="45" y="15" width="5" height="15" fill="#0F172A" />
@@ -1175,7 +1175,7 @@ const BusinessCustomization = () => {
                                     <span style={{ fontSize: '0.453rem', marginTop: '2px' }}>Enable dynamic QR generation to display code</span>
                                 </div>
                             )}
-                            
+
                             {/* Settlement methods */}
                             <div style={{ width: '100%', borderTop: '1px solid #F1F5F9', paddingTop: '0.68rem', display: 'flex', justifyContent: 'space-around', fontSize: '0.589rem', fontWeight: '700', color: '#64748B' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: config.paymentCard ? '#10B981' : '#94A3B8' }}>
@@ -1238,12 +1238,12 @@ const BusinessCustomization = () => {
                                 )}
                             </div>
                             <h3 style={{ margin: '0.317rem 0 0.181rem 0', fontSize: '1.133rem', fontWeight: '850', color: '#0F172A' }}>
-                                {caVerificationStatus === 'VERIFIED' 
-                                    ? `Verified Chartered Accountant — ${icaiVerification.fullName || 'Member'}` 
-                                    : (caVerificationStatus === 'PENDING_REVIEW' 
-                                        ? `ICAI Verification Under Administrator Review` 
-                                        : (caVerificationStatus === 'REJECTED' 
-                                            ? `ICAI Verification Rejected` 
+                                {caVerificationStatus === 'VERIFIED'
+                                    ? `Verified Chartered Accountant — ${icaiVerification.fullName || 'Member'}`
+                                    : (caVerificationStatus === 'PENDING_REVIEW'
+                                        ? `ICAI Verification Under Administrator Review`
+                                        : (caVerificationStatus === 'REJECTED'
+                                            ? `ICAI Verification Rejected`
                                             : `Chartered Accountant (ICAI) Credential Gate`))}
                             </h3>
                             <p style={{ margin: 0, fontSize: '0.77rem', color: '#475569', maxWidth: '650px', lineHeight: '1.45' }}>
@@ -1638,30 +1638,30 @@ const BusinessCustomization = () => {
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.359rem' }}>
                                 <CustomizationCard title="Professional Ledger & AI Analytics" icon={Zap}>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}>
-                                        <PremiumToggleItem 
-                                            label="Multi-Currency Ledgers" 
-                                            desc="Enable cross-border entries with real-time currency conversions and daily forex adjustments." 
-                                            active={config.finProMultiCurrency} 
-                                            onToggle={() => handleToggle('finProMultiCurrency')} 
+                                        <PremiumToggleItem
+                                            label="Multi-Currency Ledgers"
+                                            desc="Enable cross-border entries with real-time currency conversions and daily forex adjustments."
+                                            active={config.finProMultiCurrency}
+                                            onToggle={() => handleToggle('finProMultiCurrency')}
                                         />
                                         <Divider />
-                                        <PremiumToggleItem 
-                                            label="AI Predictive Cashflow Projections" 
-                                            desc="Activate self-learning neural engines to forecast cash runways, collections, and burn rates." 
-                                            active={config.finProAiCashflow} 
-                                            onToggle={() => handleToggle('finProAiCashflow')} 
+                                        <PremiumToggleItem
+                                            label="AI Predictive Cashflow Projections"
+                                            desc="Activate self-learning neural engines to forecast cash runways, collections, and burn rates."
+                                            active={config.finProAiCashflow}
+                                            onToggle={() => handleToggle('finProAiCashflow')}
                                         />
                                         <Divider />
-                                        <PremiumToggleItem 
-                                            label="Smart Audit Trail GST Sync" 
-                                            desc="Maintain a cryptographically hashed log of every invoice action with instant tax node parity." 
-                                            active={config.finProSmartAudit} 
-                                            onToggle={() => handleToggle('finProSmartAudit')} 
+                                        <PremiumToggleItem
+                                            label="Smart Audit Trail GST Sync"
+                                            desc="Maintain a cryptographically hashed log of every invoice action with instant tax node parity."
+                                            active={config.finProSmartAudit}
+                                            onToggle={() => handleToggle('finProSmartAudit')}
                                         />
                                     </div>
                                 </CustomizationCard>
                             </div>
-                            
+
                             <div style={{ background: '#0F172A', border: '1px solid #1E293B', borderRadius: '16px', overflow: 'hidden', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.3)', position: 'relative' }}>
                                 <div style={{ padding: '0.906rem', background: '#1E293B', borderBottom: '1px solid #334155', display: 'flex', alignItems: 'center', gap: '0.453rem', fontWeight: '800', color: '#F8FAFC' }}>
                                     <Crown size={16} color="#F59E0B" /> FIN-PRO PLATINUM SUITE
@@ -1731,12 +1731,12 @@ const BusinessCustomization = () => {
                                 <div style={{ marginLeft: '2.492rem', padding: '0.68rem 0.906rem', background: '#F8FAFC', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.906rem' }}>
                                     <label style={{ fontSize: '0.68rem', fontWeight: '750', color: '#475569' }}>Security PIN:</label>
                                     <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
-                                        <input 
-                                            type={showPin ? 'text' : 'password'} 
-                                            maxLength={6} 
-                                            value={config.passcodePin || '1234'} 
-                                            onChange={(e) => handleTextChange('passcodePin', e.target.value)} 
-                                            style={{ width: '95px', padding: '0.317rem 1.541rem 0.317rem 0.453rem', borderRadius: '6px', border: '1px solid #CBD5E1', textAlign: 'center', fontWeight: '800', letterSpacing: '2px', fontSize: '0.816rem' }} 
+                                        <input
+                                            type={showPin ? 'text' : 'password'}
+                                            maxLength={6}
+                                            value={config.passcodePin || '1234'}
+                                            onChange={(e) => handleTextChange('passcodePin', e.target.value)}
+                                            style={{ width: '95px', padding: '0.317rem 1.541rem 0.317rem 0.453rem', borderRadius: '6px', border: '1px solid #CBD5E1', textAlign: 'center', fontWeight: '800', letterSpacing: '2px', fontSize: '0.816rem' }}
                                         />
                                         <button
                                             type="button"
@@ -1762,19 +1762,19 @@ const BusinessCustomization = () => {
                             {config.deliveryChallan && (
                                 <div style={{ marginLeft: '2.492rem', padding: '0.906rem', background: '#F8FAFC', borderRadius: '8px', display: 'flex', gap: '0.906rem' }}>
                                     <label style={{ display: 'flex', gap: '0.453rem', fontSize: '0.725rem', fontWeight: '600', color: '#475569', cursor: 'pointer' }}>
-                                        <input 
-                                            type="checkbox" 
-                                            checked={config.reverseGoodsLogic} 
-                                            onChange={() => handleToggle('reverseGoodsLogic')} 
-                                            style={{ accentColor: '#1B6B3A' }} 
+                                        <input
+                                            type="checkbox"
+                                            checked={config.reverseGoodsLogic}
+                                            onChange={() => handleToggle('reverseGoodsLogic')}
+                                            style={{ accentColor: '#1B6B3A' }}
                                         /> {t('reverseGoodsLogic', 'Reverse Goods Logic')}
                                     </label>
                                     <label style={{ display: 'flex', gap: '0.453rem', fontSize: '0.725rem', fontWeight: '600', color: '#475569', cursor: 'pointer' }}>
-                                        <input 
-                                            type="checkbox" 
-                                            checked={config.displayAmountChallan} 
-                                            onChange={() => handleToggle('displayAmountChallan')} 
-                                            style={{ accentColor: '#1B6B3A' }} 
+                                        <input
+                                            type="checkbox"
+                                            checked={config.displayAmountChallan}
+                                            onChange={() => handleToggle('displayAmountChallan')}
+                                            style={{ accentColor: '#1B6B3A' }}
                                         /> {t('displayAmount', 'Display Amount')}
                                     </label>
                                 </div>
@@ -1799,11 +1799,11 @@ const BusinessCustomization = () => {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.359rem' }}>
                 <CustomizationCard title={t('preferences', 'Preferences')} icon={Globe}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}>
-                        <PremiumToggleItem 
-                            label={t('darkMode', 'Dark Mode')} 
-                            desc={t('darkModeDesc', 'Use a dark theme for the application interface.')} 
-                            active={config.darkMode} 
-                            onToggle={() => handleToggle('darkMode')} 
+                        <PremiumToggleItem
+                            label={t('darkMode', 'Dark Mode')}
+                            desc={t('darkModeDesc', 'Use a dark theme for the application interface.')}
+                            active={config.darkMode}
+                            onToggle={() => handleToggle('darkMode')}
                         />
                         <Divider />
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1811,8 +1811,8 @@ const BusinessCustomization = () => {
                                 <h4 style={{ margin: 0, fontSize: '0.77rem', fontWeight: '750', color: '#334155' }}>{t('language', 'Language')}</h4>
                                 <p style={{ margin: 0, fontSize: '0.68rem', color: '#64748B', marginTop: '0.181rem' }}>{t('systemLanguageDesc', 'System localization language')}</p>
                             </div>
-                            <select 
-                                value={config.language || 'EN-US'} 
+                            <select
+                                value={config.language || 'EN-US'}
                                 onChange={(e) => handleTextChange('language', e.target.value)}
                                 style={{ fontSize: '0.68rem', padding: '0.317rem 0.544rem', background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '6px', fontWeight: '750', color: '#1E293B', cursor: 'pointer', outline: 'none' }}
                             >
@@ -1829,43 +1829,43 @@ const BusinessCustomization = () => {
 
                 <CustomizationCard title={t('notifications', 'Notifications')} icon={Bell}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}>
-                        <PremiumToggleItem 
-                            label={t('pushNotifications', 'Push Notifications')} 
-                            desc="Receive real-time alerts for updates and activities." 
-                            active={config.notifications} 
-                            onToggle={() => handleToggle('notifications')} 
+                        <PremiumToggleItem
+                            label={t('pushNotifications', 'Push Notifications')}
+                            desc="Receive real-time alerts for updates and activities."
+                            active={config.notifications}
+                            onToggle={() => handleToggle('notifications')}
                         />
                         <Divider />
-                        <PremiumToggleItem 
-                            label={t('emailDigest', 'Email Digest')} 
-                            desc="Receive a weekly summary of your financial activity." 
-                            active={config.emailDigest} 
-                            onToggle={() => handleToggle('emailDigest')} 
+                        <PremiumToggleItem
+                            label={t('emailDigest', 'Email Digest')}
+                            desc="Receive a weekly summary of your financial activity."
+                            active={config.emailDigest}
+                            onToggle={() => handleToggle('emailDigest')}
                         />
                     </div>
                 </CustomizationCard>
 
                 <CustomizationCard title={t('privacySecurity', 'Privacy & Security')} icon={Shield}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}>
-                        <PremiumToggleItem 
-                            label={t('publicProfile', 'Public Profile')} 
-                            desc="Allow other users on the platform to find you." 
-                            active={config.publicProfile} 
-                            onToggle={() => handleToggle('publicProfile')} 
+                        <PremiumToggleItem
+                            label={t('publicProfile', 'Public Profile')}
+                            desc="Allow other users on the platform to find you."
+                            active={config.publicProfile}
+                            onToggle={() => handleToggle('publicProfile')}
                         />
                         <Divider />
-                        <PremiumToggleItem 
-                            label={t('twoFactor', 'Two-Factor Authentication')} 
-                            desc="Add an extra layer of security to your account." 
-                            active={config.twoFactor} 
-                            onToggle={() => handleToggle('twoFactor')} 
+                        <PremiumToggleItem
+                            label={t('twoFactor', 'Two-Factor Authentication')}
+                            desc="Add an extra layer of security to your account."
+                            active={config.twoFactor}
+                            onToggle={() => handleToggle('twoFactor')}
                         />
                         <Divider />
-                        <PremiumToggleItem 
-                            label={t('dataSharing', 'Data & Analytics')} 
-                            desc="Allow usage data to be collected to improve experience." 
-                            active={config.dataSharing} 
-                            onToggle={() => handleToggle('dataSharing')} 
+                        <PremiumToggleItem
+                            label={t('dataSharing', 'Data & Analytics')}
+                            desc="Allow usage data to be collected to improve experience."
+                            active={config.dataSharing}
+                            onToggle={() => handleToggle('dataSharing')}
                         />
                     </div>
                 </CustomizationCard>
@@ -1926,72 +1926,72 @@ const BusinessCustomization = () => {
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.227rem' }}>
                             <label style={{ fontSize: '0.68rem', fontWeight: '700', color: '#475569' }}>Sale</label>
-                            <input 
-                                type="text" 
-                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }} 
+                            <input
+                                type="text"
+                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }}
                                 value={config.prefixSale || ''}
                                 onChange={(e) => handleTextChange('prefixSale', e.target.value)}
                             />
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.227rem' }}>
                             <label style={{ fontSize: '0.68rem', fontWeight: '700', color: '#475569' }}>Credit Note</label>
-                            <input 
-                                type="text" 
-                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }} 
+                            <input
+                                type="text"
+                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }}
                                 value={config.prefixCredit || ''}
                                 onChange={(e) => handleTextChange('prefixCredit', e.target.value)}
                             />
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.227rem' }}>
                             <label style={{ fontSize: '0.68rem', fontWeight: '700', color: '#475569' }}>Sale Order</label>
-                            <input 
-                                type="text" 
-                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }} 
+                            <input
+                                type="text"
+                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }}
                                 value={config.prefixSaleOrder || ''}
                                 onChange={(e) => handleTextChange('prefixSaleOrder', e.target.value)}
                             />
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.227rem' }}>
                             <label style={{ fontSize: '0.68rem', fontWeight: '700', color: '#475569' }}>Purchase Order</label>
-                            <input 
-                                type="text" 
-                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }} 
+                            <input
+                                type="text"
+                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }}
                                 value={config.prefixPurchase || ''}
                                 onChange={(e) => handleTextChange('prefixPurchase', e.target.value)}
                             />
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.227rem' }}>
                             <label style={{ fontSize: '0.68rem', fontWeight: '700', color: '#475569' }}>Estimate</label>
-                            <input 
-                                type="text" 
-                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }} 
+                            <input
+                                type="text"
+                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }}
                                 value={config.prefixEstimate || ''}
                                 onChange={(e) => handleTextChange('prefixEstimate', e.target.value)}
                             />
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.227rem' }}>
                             <label style={{ fontSize: '0.68rem', fontWeight: '700', color: '#475569' }}>Proforma Invoice</label>
-                            <input 
-                                type="text" 
-                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }} 
+                            <input
+                                type="text"
+                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }}
                                 value={config.prefixProforma || ''}
                                 onChange={(e) => handleTextChange('prefixProforma', e.target.value)}
                             />
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.227rem' }}>
                             <label style={{ fontSize: '0.68rem', fontWeight: '700', color: '#475569' }}>Delivery Challan</label>
-                            <input 
-                                type="text" 
-                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }} 
+                            <input
+                                type="text"
+                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }}
                                 value={config.prefixChallan || ''}
                                 onChange={(e) => handleTextChange('prefixChallan', e.target.value)}
                             />
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.227rem' }}>
                             <label style={{ fontSize: '0.68rem', fontWeight: '700', color: '#475569' }}>Payment In</label>
-                            <input 
-                                type="text" 
-                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }} 
+                            <input
+                                type="text"
+                                style={{ padding: '0.453rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.725rem' }}
                                 value={config.prefixPaymentIn || ''}
                                 onChange={(e) => handleTextChange('prefixPaymentIn', e.target.value)}
                             />
@@ -2002,21 +2002,21 @@ const BusinessCustomization = () => {
                 <CustomizationCard title="Billing Type" icon={Sliders}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.906rem' }}>
                         <label style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', cursor: 'pointer' }}>
-                            <input 
-                                type="radio" 
-                                name="billingType" 
-                                checked={config.billingType === 'lite'} 
-                                onChange={() => handleTextChange('billingType', 'lite')} 
+                            <input
+                                type="radio"
+                                name="billingType"
+                                checked={config.billingType === 'lite'}
+                                onChange={() => handleTextChange('billingType', 'lite')}
                                 style={{ accentColor: '#1B6B3A' }}
                             />
                             <span style={{ fontSize: '0.77rem', fontWeight: '700', color: '#475569' }}>Lite Sale</span>
                         </label>
                         <label style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', cursor: 'pointer' }}>
-                            <input 
-                                type="radio" 
-                                name="billingType" 
-                                checked={config.billingType === 'full'} 
-                                onChange={() => handleTextChange('billingType', 'full')} 
+                            <input
+                                type="radio"
+                                name="billingType"
+                                checked={config.billingType === 'full'}
+                                onChange={() => handleTextChange('billingType', 'full')}
                                 style={{ accentColor: '#1B6B3A' }}
                             />
                             <span style={{ fontSize: '0.77rem', fontWeight: '700', color: '#475569' }}>Full Sale</span>
@@ -2035,7 +2035,7 @@ const BusinessCustomization = () => {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.359rem' }}>
                     <CustomizationCard title="Printer Mechanism" icon={Printer}>
                         <div style={{ display: 'flex', gap: '0.906rem', marginBottom: '0.906rem' }}>
-                            <button 
+                            <button
                                 type="button"
                                 onClick={() => {
                                     setConfig((prev) => {
@@ -2045,23 +2045,23 @@ const BusinessCustomization = () => {
                                         triggerAutoSave(updated);
                                         return updated;
                                     });
-                                }} 
-                                style={{ 
-                                    flex: 1, 
-                                    padding: '0.68rem', 
-                                    borderRadius: '10px', 
-                                    border: config.printerType === 'regular' ? '2px solid #8B5CF6' : '1px solid #CBD5E1', 
-                                    background: config.printerType === 'regular' ? '#8B5CF6' : '#FFFFFF', 
-                                    color: config.printerType === 'regular' ? '#FFFFFF' : '#475569', 
-                                    fontWeight: '800', 
-                                    cursor: 'pointer', 
+                                }}
+                                style={{
+                                    flex: 1,
+                                    padding: '0.68rem',
+                                    borderRadius: '10px',
+                                    border: config.printerType === 'regular' ? '2px solid #8B5CF6' : '1px solid #CBD5E1',
+                                    background: config.printerType === 'regular' ? '#8B5CF6' : '#FFFFFF',
+                                    color: config.printerType === 'regular' ? '#FFFFFF' : '#475569',
+                                    fontWeight: '800',
+                                    cursor: 'pointer',
                                     boxShadow: config.printerType === 'regular' ? '0 4px 12px rgba(139, 92, 246, 0.3)' : 'none',
-                                    transition: 'all 0.2s' 
+                                    transition: 'all 0.2s'
                                 }}
                             >
                                 REGULAR
                             </button>
-                            <button 
+                            <button
                                 type="button"
                                 onClick={() => {
                                     setConfig((prev) => {
@@ -2071,18 +2071,18 @@ const BusinessCustomization = () => {
                                         triggerAutoSave(updated);
                                         return updated;
                                     });
-                                }} 
-                                style={{ 
-                                    flex: 1, 
-                                    padding: '0.68rem', 
-                                    borderRadius: '10px', 
-                                    border: config.printerType === 'thermal' ? '2px solid #8B5CF6' : '1px solid #CBD5E1', 
-                                    background: config.printerType === 'thermal' ? '#8B5CF6' : '#FFFFFF', 
-                                    color: config.printerType === 'thermal' ? '#FFFFFF' : '#475569', 
-                                    fontWeight: '800', 
-                                    cursor: 'pointer', 
+                                }}
+                                style={{
+                                    flex: 1,
+                                    padding: '0.68rem',
+                                    borderRadius: '10px',
+                                    border: config.printerType === 'thermal' ? '2px solid #8B5CF6' : '1px solid #CBD5E1',
+                                    background: config.printerType === 'thermal' ? '#8B5CF6' : '#FFFFFF',
+                                    color: config.printerType === 'thermal' ? '#FFFFFF' : '#475569',
+                                    fontWeight: '800',
+                                    cursor: 'pointer',
                                     boxShadow: config.printerType === 'thermal' ? '0 4px 12px rgba(139, 92, 246, 0.3)' : 'none',
-                                    transition: 'all 0.2s' 
+                                    transition: 'all 0.2s'
                                 }}
                             >
                                 THERMAL
@@ -2116,17 +2116,17 @@ const BusinessCustomization = () => {
                     </CustomizationCard>
                     <CustomizationCard title="Info Overrides" icon={Edit}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.906rem' }}>
-                            <ProfileInputField 
-                                label="Display Title for Print" 
-                                icon={Briefcase} 
-                                value={config.displayTitlePrint} 
-                                onChange={(e) => handleTextChange('displayTitlePrint', e.target.value)} 
+                            <ProfileInputField
+                                label="Display Title for Print"
+                                icon={Briefcase}
+                                value={config.displayTitlePrint}
+                                onChange={(e) => handleTextChange('displayTitlePrint', e.target.value)}
                             />
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.906rem' }}>
                                 <span style={{ fontSize: '0.77rem', fontWeight: '600', color: '#475569' }}>Page Dim:</span>
-                                <select 
-                                    style={selectStyle} 
-                                    value={config.paperSize} 
+                                <select
+                                    style={selectStyle}
+                                    value={config.paperSize}
                                     onChange={(e) => {
                                         const val = e.target.value;
                                         const targetPrinterType = val.includes('Thermal') ? 'thermal' : 'regular';
@@ -2231,18 +2231,18 @@ const BusinessCustomization = () => {
             <div style={{ width: '100%', background: 'linear-gradient(135deg, #1E293B 0%, #0F172A 100%)', borderRadius: '16px', padding: '3.172rem', textAlign: 'center', color: 'white', position: 'relative', overflow: 'hidden', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)' }}>
                 <div style={{ position: 'absolute', right: '-50px', top: '-50px', width: '300px', height: '300px', background: 'rgba(245, 158, 11, 0.05)', borderRadius: '50%', pointerEvents: 'none' }} />
                 <div style={{ position: 'absolute', left: '-50px', bottom: '-50px', width: '200px', height: '200px', background: 'rgba(245, 158, 11, 0.05)', borderRadius: '50%', pointerEvents: 'none' }} />
-                
+
                 <Crown size={64} color="#F59E0B" style={{ marginBottom: '1.359rem', filter: 'drop-shadow(0 0 15px rgba(245,158,11,0.5))' }} />
                 <h2 style={{ margin: 0, fontSize: '2.266rem', fontWeight: '900', color: '#FCD34D', letterSpacing: '-0.02em' }}>Join the Beta Club</h2>
                 <p style={{ margin: '1.359rem auto', fontSize: '0.997rem', color: '#94A3B8', maxWidth: '650px', lineHeight: '1.7', fontWeight: '500' }}>
                     Gain exclusive early access to experimental features, AI-powered insights, and advanced integrations before they roll out to the public.
                 </p>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.906rem', marginTop: '2.266rem' }}>
-                    <button 
-                        onClick={handleApplyBeta} 
-                        style={{ 
-                            background: config.betaClubApplied ? 'linear-gradient(135deg, #10B981 0%, #059669 100%)' : 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)', 
-                            color: '#FFFFFF', border: 'none', padding: '0.906rem 2.266rem', borderRadius: '12px', fontWeight: '800', fontSize: '0.906rem', cursor: 'pointer', boxShadow: '0 10px 25px rgba(245, 158, 11, 0.3)', transition: 'all 0.2s', display: 'flex', alignItems: 'center', gap: '0.453rem' 
+                    <button
+                        onClick={handleApplyBeta}
+                        style={{
+                            background: config.betaClubApplied ? 'linear-gradient(135deg, #10B981 0%, #059669 100%)' : 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)',
+                            color: '#FFFFFF', border: 'none', padding: '0.906rem 2.266rem', borderRadius: '12px', fontWeight: '800', fontSize: '0.906rem', cursor: 'pointer', boxShadow: '0 10px 25px rgba(245, 158, 11, 0.3)', transition: 'all 0.2s', display: 'flex', alignItems: 'center', gap: '0.453rem'
                         }}
                     >
                         <Crown size={18} /> {config.betaClubApplied ? '✓ APPLICATION UNDER BOARD REVIEW' : 'APPLY FOR ACCESS'}
@@ -2619,19 +2619,19 @@ const ProfileInputField = ({ label, icon: Icon, error, helper, style, ...props }
         <label style={{ fontSize: '0.68rem', fontWeight: '750', color: '#475569' }}>{label}</label>
         <div style={{ position: 'relative' }}>
             <Icon size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: error ? '#EF4444' : '#94A3B8' }} />
-            <input 
-                {...props} 
-                style={{ 
-                    width: '100%', 
-                    padding: '0.544rem 0.544rem 0.544rem 2.266rem', 
-                    borderRadius: '8px', 
-                    border: error ? '1.5px solid #EF4444' : (props.value && String(props.value).length === 15 ? '1.5px solid #10B981' : '1px solid #E2E8F0'), 
-                    background: 'white', 
-                    outline: 'none', 
-                    fontSize: '0.77rem', 
+            <input
+                {...props}
+                style={{
+                    width: '100%',
+                    padding: '0.544rem 0.544rem 0.544rem 2.266rem',
+                    borderRadius: '8px',
+                    border: error ? '1.5px solid #EF4444' : (props.value && String(props.value).length === 15 ? '1.5px solid #10B981' : '1px solid #E2E8F0'),
+                    background: 'white',
+                    outline: 'none',
+                    fontSize: '0.77rem',
                     boxSizing: 'border-box',
-                    ...style 
-                }} 
+                    ...style
+                }}
             />
         </div>
         {helper && <div style={{ marginTop: '0.091rem' }}>{helper}</div>}

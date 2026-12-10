@@ -33,7 +33,7 @@ export default function BookEntryFilters({ label, filters, categoryLabel }) {
                 <input type="search" placeholder={label} aria-label={label} className="search-input"
                     value={search} onChange={event => setSearch(event.target.value)} />
             </div>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-3 entry-filter-group">
                 <label className="filter-btn">
                     <Filter size={16} aria-hidden="true" />
                     <select aria-label="Category" value={category} onChange={event => setCategory(event.target.value)}>

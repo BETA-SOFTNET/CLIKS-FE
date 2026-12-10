@@ -1,3 +1,4 @@
+
 @import "tailwindcss/base";
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
@@ -1827,9 +1828,8 @@ button.btn-primary {
 
 .top-nav-links .top-nav-link.active,
 [data-theme='dark'] .topbar .top-nav-link.active {
-  background: var(--primary) !important;
+  background: rgba(255, 255, 255, 0.15) !important;
   color: #fff !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 .app-root :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,

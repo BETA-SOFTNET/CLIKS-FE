@@ -1,12 +1,13 @@
 import { apiClient } from '../api/client';
+import { unwrapApiData } from '../lib/apiResponse';
 
 /**
  * Settings Service
- * (Usually mapped to profile endpoints)
+ * (Mapped to profile endpoints)
  */
 export const settingsService = {
-    getSettings: async () => await apiClient.get('/profile'),
-    updateSettings: async (data) => await apiClient.patch('/profile', data),
+    getSettings: async () => unwrapApiData(await apiClient.get('/profile')),
+    updateSettings: async (data) => unwrapApiData(await apiClient.patch('/profile', data)),
 };
 
 export default settingsService;

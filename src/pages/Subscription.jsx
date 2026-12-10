@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { 
-    CreditCard, 
-    Check, 
-    Zap, 
-    ShieldCheck, 
+import {
+    CreditCard,
+    Check,
+    Zap,
+    ShieldCheck,
     ShieldAlert,
-    Award, 
-    Crown, 
-    History, 
-    ArrowUpRight, 
-    Download, 
+    Award,
+    Crown,
+    History,
+    ArrowUpRight,
+    Download,
     Calendar,
     Sparkles,
     Minus,
@@ -21,7 +21,7 @@ import { load } from '@cashfreepayments/cashfree-js';
 import { apiClient } from '../api/client';
 import { caService } from '../services';
 import { profileService } from '../services/profileService';
-import { getPlanDuration } from '../utils/subscriptionUtils';
+import { getPlanDuration, getBooksSubscriptionDetails } from '../utils/subscriptionUtils';
 import '../App.css';
 import './subscription-responsive.css';
 import { formatCurrency } from '../lib/formatCurrency';
@@ -38,16 +38,28 @@ const Subscription = () => {
     });
     const isCaVerified = (icaiData?.data || icaiData || {}).status === 'VERIFIED';
     const currency = { code: 'INR' };
-    const storedFinProPlan = user?.active_subscriptions?.fin_pro?.plan || user?.finpro_plan;
+    const { data: profileRes } = useQuery({
+        queryKey: ['profile'],
+        queryFn: () => profileService.getProfile(),
+        retry: false
+    });
+    const effectiveUser = profileRes?.data || profileRes || user;
+    const booksSub = getBooksSubscriptionDetails(effectiveUser);
+    let parsedSubs = effectiveUser?.active_subscriptions;
+    if (typeof parsedSubs === 'string') {
+        try { parsedSubs = JSON.parse(parsedSubs); } catch { parsedSubs = null; }
+    }
+    const businessSub = parsedSubs?.business || null;
+    const storedFinProPlan = parsedSubs?.fin_pro?.plan || effectiveUser?.finpro_plan;
     const legacyFinProPlans = {
         'FIN-PRO Standard': 'Fin-Pro Solo',
         'FIN-PRO Premium': 'Fin-Pro Firm',
         'FIN-PRO Enterprise': 'Fin-Pro Firm'
     };
     const initialFinProPlan = legacyFinProPlans[storedFinProPlan] || storedFinProPlan || null;
-    const [activeCategory, setActiveCategory] = useState('ca');
-    const [betaSubCategory, setBetaSubCategory] = useState('investor'); 
-    const [selectedTier, setSelectedTier] = useState(initialFinProPlan);
+    const [activeCategory, setActiveCategory] = useState('basic');
+    const [betaSubCategory, setBetaSubCategory] = useState('investor');
+    const [selectedTier, setSelectedTier] = useState(booksSub.isActive ? booksSub.planName : null);
     const [activeFinProPlan, setActiveFinProPlan] = useState(initialFinProPlan);
     const [firmTeamMembers, setFirmTeamMembers] = useState(3);
     const [isProcessing, setIsProcessing] = useState(false);
@@ -325,9 +337,9 @@ const Subscription = () => {
         if (!selectedTier) {
             return {
                 price: null,
-                desc: 'No FIN-PRO subscription is active. Choose a plan below to get started.',
-                gradient: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)',
-                color: '#1B6B3A',
+                desc: 'No BOOKS subscription is active. Choose a plan below to get started.',
+                gradient: 'linear-gradient(135deg, #0E4F2E 0%, #064E3B 100%)',
+                color: '#0E4F2E',
                 billingPeriod: null
             };
         }
@@ -342,18 +354,18 @@ const Subscription = () => {
         }
         if (!foundTier) {
             return {
-                price: null,
-                desc: 'Subscription details are not available for this plan.',
-                gradient: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)',
-                color: '#1B6B3A',
-                billingPeriod: null
+                price: businessSub?.price ?? 249,
+                desc: `Your workspace is running the Books ${selectedTier}.`,
+                gradient: 'linear-gradient(135deg, #0E4F2E 0%, #064E3B 100%)',
+                color: '#0E4F2E',
+                billingPeriod: 'year'
             };
         }
-        
+
         let desc = '';
         let gradient = '';
         if (foundTier.category === 'basic') {
-            desc = `Your workspace is running the Business plan with no ads, valid for up to 12 days.`;
+            desc = `Your workspace is running the Books plan with no ads, valid for up to 12 days.`;
             gradient = 'linear-gradient(135deg, #0E4F2E 0%, #064E3B 100%)';
         } else if (foundTier.category === 'business') {
             desc = `Your workspace is configured with high-performance ERP pipelines under the Business ${foundTier.name} tier.`;
@@ -372,7 +384,7 @@ const Subscription = () => {
         const extraTeamMembers = foundTier.includedTeamMembers
             ? Math.max(0, firmTeamMembers - foundTier.includedTeamMembers)
             : 0;
-        
+
         return {
             price: (foundTier.priceMonthly ?? foundTier.priceAnnually)
                 + extraTeamMembers * (foundTier.additionalMemberMonthlyPrice || 0),
@@ -386,7 +398,7 @@ const Subscription = () => {
     const renewal = getRenewalDetails();
 
     return (
-        <div className="sub-page-container" style={{ padding: '1.133rem 2.266rem 5.5rem 2.266rem', background: '#F8FAFC', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
+        <div className="sub-page-container" style={{ padding: '1.133rem 2.266rem 0 2.266rem', background: '#F8FAFC', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
             <style>{`
                 .sub-tab-btn {
                     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -422,7 +434,7 @@ const Subscription = () => {
                     </div>
                     <p style={{ color: '#475569', fontWeight: '500' }}>Manage your active workspace tier, feature access, and transaction statements.</p>
                 </div>
-                
+
                 {/* Billing Badge */}
                 <div className="sub-badge-wrapper" style={{ display: 'flex', background: '#DCF2E4', padding: '0.544rem 1.133rem', borderRadius: '14px', alignItems: 'center', gap: '0.453rem' }}>
                     <span style={{ color: '#064E3B', fontWeight: '800', fontSize: '0.77rem' }}>
@@ -439,482 +451,484 @@ const Subscription = () => {
             {/* Scrollable Main Content Wrapper */}
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: '1.812rem' }}>
 
-            {/* Current Tier Widget */}
-            <div className="sub-plan-status-card" style={{
-                background: renewal.gradient, 
-                borderRadius: '16px', 
-                padding: '1.133rem 1.812rem', 
-                color: 'white', 
-                marginBottom: '1.812rem', 
-                position: 'relative', 
-                overflow: 'hidden', 
-                boxShadow: `0 12px 20px -8px ${renewal.color}30`, 
-                transition: 'all 0.5s ease',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '1.359rem'
-            }}>
-                <div style={{ position: 'absolute', right: '-50px', top: '-50px', width: '200px', height: '200px', background: 'rgba(255,255,255,0.03)', borderRadius: '50%', pointerEvents: 'none' }} />
-                
-                <div className="sub-plan-status-left" style={{ display: 'flex', alignItems: 'center', gap: '1.359rem', flexWrap: 'wrap' }}>
-                    <div style={{ background: 'rgba(255,255,255,0.15)', width: '48px', height: '48px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <Sparkles size={20} />
-                    </div>
-                    <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.227rem' }}>
-                            <span style={{ fontSize: '0.68rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.05em', opacity: 0.9 }}>
-                                {selectedTier ? 'Active Plan:' : 'Plan Status:'}
-                            </span>
-                            <h2 style={{ fontSize: '1.359rem', fontWeight: '900', margin: 0, lineHeight: 1.2 }}>
-                                {selectedTier === 'Basic Plan' ? 'Business' : selectedTier || 'No Active Plan'}
-                            </h2>
-                        </div>
-                        <p style={{ color: '#DCF2E4', fontWeight: '500', fontSize: '0.77rem', margin: 0, opacity: 0.95 }}>{renewal.desc}</p>
-                    </div>
-                </div>
-
-                <div className="sub-plan-renewal-box" style={{
-                    background: 'rgba(255, 255, 255, 0.1)', 
-                    padding: '0.68rem 1.359rem', 
-                    borderRadius: '16px', 
-                    border: '1px solid rgba(255,255,255,0.12)', 
+                {/* Current Tier Widget */}
+                <div className="sub-plan-status-card" style={{
+                    background: renewal.gradient,
+                    borderRadius: '16px',
+                    padding: '1.133rem 1.812rem',
+                    color: 'white',
+                    marginBottom: '1.812rem',
+                    position: 'relative',
+                    overflow: 'hidden',
+                    boxShadow: `0 12px 20px -8px ${renewal.color}30`,
+                    transition: 'all 0.5s ease',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '1.359rem',
-                    flexWrap: 'wrap'
-                }}>
-                    <div style={{ textAlign: 'left' }}>
-                        <p style={{ fontSize: '0.589rem', fontWeight: '800', color: '#DCF2E4', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>Next Renewal</p>
-                        <h3 style={{ fontSize: '0.997rem', fontWeight: '900', margin: 0 }}>
-                            {selectedTier ? '01 May, 2027' : 'Not scheduled'}
-                        </h3>
-                    </div>
-                    <div style={{ width: '1px', height: '24px', background: 'rgba(255,255,255,0.2)' }} />
-                    <div style={{ textAlign: 'left' }}>
-                        <p style={{ fontSize: '0.589rem', fontWeight: '800', color: '#DCF2E4', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>Renewal Amount</p>
-                        <p style={{ fontSize: '0.997rem', fontWeight: '900', margin: 0 }}>
-                            {renewal.price == null ? '—' : formatCurrency(renewal.price)}
-                            {renewal.price != null && (
-                                <span style={{ fontSize: '0.68rem', fontWeight: '500', opacity: 0.8 }}>
-                                    {' '}+ GST / {renewal.billingPeriod}
-                                </span>
-                            )}
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            {/* Custom Modern Tabs */}
-            <div className="sub-tabs-wrapper" style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.812rem' }}>
-                <div className="sub-tabs-inner" style={{
-                    display: 'flex', 
-                    background: 'rgba(220, 242, 228, 0.7)', 
-                    backdropFilter: 'blur(8px)',
-                    padding: '0.363rem', 
-                    borderRadius: '16px', 
-                    border: '1px solid rgba(27, 107, 58, 0.15)',
-                    boxShadow: '0 8px 32px 0 rgba(27, 107, 58, 0.04)',
-                    gap: '0.227rem',
+                    justifyContent: 'space-between',
                     flexWrap: 'wrap',
-                    justifyContent: 'center'
+                    gap: '1.359rem'
                 }}>
-                    {[
-                        { id: 'basic', label: 'Business', icon: ShieldCheck, color: '#0E4F2E' },
-                        { id: 'ca', label: 'FIN-PRO', icon: Award, color: '#1E3A8A' },
-                        { id: 'betaclub', label: 'Partner Launch Desk', icon: Crown, color: '#7C3AED' }
-                    ].map((tab) => {
-                        const isTabActive = activeCategory === tab.id;
-                        return (
-                            <button
-                                key={tab.id}
-                                data-tour={`subscription-category-${tab.id}`}
-                                className="sub-tab-btn"
-                                onClick={() => setActiveCategory(tab.id)}
-                                style={{
-                                    padding: '0.68rem 1.812rem',
-                                    borderRadius: '20px',
-                                    border: 'none',
-                                    background: isTabActive 
-                                        ? `linear-gradient(135deg, ${tab.color} 0%, #0c0f1d 160%)` 
-                                        : 'transparent',
-                                    color: isTabActive ? 'white' : '#475569',
-                                    fontSize: '0.816rem',
-                                    fontWeight: '800',
-                                    cursor: 'pointer',
-                                    textTransform: 'uppercase',
-                                    letterSpacing: '0.05em',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '0.453rem',
-                                    transform: isTabActive ? 'scale(1.04)' : 'scale(1)',
-                                    boxShadow: isTabActive ? `0 10px 15px -3px ${tab.color}40` : 'none'
-                                }}
-                            >
-                                <tab.icon size={16} />
-                                {tab.label}
-                            </button>
-                        );
-                    })}
-                </div>
-            </div>
+                    <div style={{ position: 'absolute', right: '-50px', top: '-50px', width: '200px', height: '200px', background: 'rgba(255,255,255,0.03)', borderRadius: '50%', pointerEvents: 'none' }} />
 
-            {/* Nested sub-selector for Partner Launch Desk */}
-            {activeCategory === 'betaclub' && (
-                <div style={{ 
-                    display: 'flex', 
-                    justifyContent: 'center', 
-                    gap: '1.812rem', 
-                    marginBottom: '2.719rem', 
-                    flexWrap: 'wrap' 
-                }}>
-                    <div 
-                        onClick={() => setBetaSubCategory('investor')}
-                        style={{
-                            background: betaSubCategory === 'investor' ? 'linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%)' : 'white',
-                            color: betaSubCategory === 'investor' ? 'white' : '#1E293B',
-                            border: betaSubCategory === 'investor' ? 'none' : '1px solid #E2E8F0',
-                            padding: '1.133rem 1.812rem',
-                            borderRadius: '16px',
-                            cursor: 'pointer',
-                            width: '280px',
-                            textAlign: 'center',
-                            transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                            boxShadow: betaSubCategory === 'investor' ? '0 15px 30px rgba(124, 58, 237, 0.25)' : 'none',
-                            transform: betaSubCategory === 'investor' ? 'scale(1.05) translateY(-4px)' : 'scale(1)'
-                        }}
-                    >
-                        <h4 style={{ margin: 0, fontSize: '1.133rem', fontWeight: '850', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.453rem' }}>
-                            <Crown size={20} /> Investor Club
-                        </h4>
+                    <div className="sub-plan-status-left" style={{ display: 'flex', alignItems: 'center', gap: '1.359rem', flexWrap: 'wrap' }}>
+                        <div style={{ background: 'rgba(255,255,255,0.15)', width: '48px', height: '48px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <Sparkles size={20} />
+                        </div>
+                        <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.227rem' }}>
+                                <span style={{ fontSize: '0.68rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.05em', opacity: 0.9 }}>
+                                    {selectedTier ? 'Active Plan:' : 'Plan Status:'}
+                                </span>
+                                <h2 style={{ fontSize: '1.359rem', fontWeight: '900', margin: 0, lineHeight: 1.2 }}>
+                                    {selectedTier === 'Basic Plan' ? 'Books' : selectedTier || 'No Active Plan'}
+                                </h2>
+                            </div>
+                            <p style={{ color: '#DCF2E4', fontWeight: '500', fontSize: '0.77rem', margin: 0, opacity: 0.95 }}>{renewal.desc}</p>
+                        </div>
                     </div>
 
-                    <div 
-                        onClick={() => setBetaSubCategory('product')}
-                        style={{
-                            background: betaSubCategory === 'product' ? 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)' : 'white',
-                            color: betaSubCategory === 'product' ? 'white' : '#1E293B',
-                            border: betaSubCategory === 'product' ? 'none' : '1px solid #E2E8F0',
-                            padding: '1.133rem 1.812rem',
-                            borderRadius: '16px',
-                            cursor: 'pointer',
-                            width: '280px',
-                            textAlign: 'center',
-                            transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                            boxShadow: betaSubCategory === 'product' ? '0 15px 30px rgba(236, 72, 153, 0.25)' : 'none',
-                            transform: betaSubCategory === 'product' ? 'scale(1.05) translateY(-4px)' : 'scale(1)'
-                        }}
-                    >
-                        <h4 style={{ margin: 0, fontSize: '1.133rem', fontWeight: '850', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.453rem' }}>
-                            <Zap size={20} /> Products & Ideas
-                        </h4>
+                    <div className="sub-plan-renewal-box" style={{
+                        background: 'rgba(255, 255, 255, 0.1)',
+                        padding: '0.68rem 1.359rem',
+                        borderRadius: '16px',
+                        border: '1px solid rgba(255,255,255,0.12)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '1.359rem',
+                        flexWrap: 'wrap'
+                    }}>
+                        <div style={{ textAlign: 'left' }}>
+                            <p style={{ fontSize: '0.589rem', fontWeight: '800', color: '#DCF2E4', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>Next Renewal</p>
+                            <h3 style={{ fontSize: '0.997rem', fontWeight: '900', margin: 0 }}>
+                                {booksSub.isActive ? booksSub.renewalDate : 'Not Scheduled'}
+                            </h3>
+                        </div>
+                        <div style={{ width: '1px', height: '24px', background: 'rgba(255,255,255,0.2)' }} />
+                        <div style={{ textAlign: 'left' }}>
+                            <p style={{ fontSize: '0.589rem', fontWeight: '800', color: '#DCF2E4', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>Renewal Amount</p>
+                            <p style={{ fontSize: '0.997rem', fontWeight: '900', margin: 0 }}>
+                                {renewal.price == null ? '—' : formatCurrency(renewal.price)}
+                                {renewal.price != null && (
+                                    <span style={{ fontSize: '0.68rem', fontWeight: '500', opacity: 0.8 }}>
+                                        {' '}+ GST / {renewal.billingPeriod}
+                                    </span>
+                                )}
+                            </p>
+                        </div>
                     </div>
                 </div>
-            )}
 
-            {/* Pricing Tiers Selection Grid */}
-            <h3 data-tour="subscription-plans-heading" style={{ fontSize: '1.359rem', fontWeight: '850', color: '#064E3B', marginBottom: '1.133rem' }}>
-                {activeCategory === 'basic' ? 'Business Details' : 'Upgrade Workspace Tier'}
-            </h3>
-            <div className="sub-pricing-grid" style={{
-                display: 'grid',
-                gridTemplateColumns: activeCategory === 'basic'
-                    ? 'repeat(1, minmax(0, 360px))'
-                    : activeCategory === 'ca'
-                        ? 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))'
-                        : 'repeat(3, 1fr)',
-                gap: activeCategory === 'ca' ? '0.906rem' : '1.359rem',
-                marginBottom: '2.719rem',
-                justifyContent: activeCategory === 'basic' || activeCategory === 'ca' ? 'center' : 'stretch',
-                maxWidth: activeCategory === 'ca' ? '600px' : 'none',
-                marginLeft: activeCategory === 'ca' ? 'auto' : 0,
-                marginRight: activeCategory === 'ca' ? 'auto' : 0
-            }}>
-                {allTiers[activeCategory === 'betaclub' ? (betaSubCategory === 'investor' ? 'betaclub_investor' : 'betaclub_product') : activeCategory].map((tier, idx) => {
-                    const extraTeamMembers = tier.includedTeamMembers
-                        ? Math.max(0, firmTeamMembers - tier.includedTeamMembers)
-                        : 0;
-                    const price = (tier.priceMonthly ?? tier.priceAnnually)
-                        + extraTeamMembers * (tier.additionalMemberMonthlyPrice || 0);
-                    const originalPrice = tier.originalPrice == null
-                        ? null
-                        : tier.originalPrice + extraTeamMembers * (tier.additionalMemberMonthlyPrice || 0);
-                    const billingPeriod = tier.priceMonthly ? 'month' : 'year';
-                    const currentCategoryKey = activeCategory === 'betaclub' ? (betaSubCategory === 'investor' ? 'betaclub_investor' : 'betaclub_product') : activeCategory;
-                    const activeModulePlan = 
-                        currentCategoryKey === 'business' ? (user?.active_subscriptions?.business?.plan || user?.tier || 'Starter Plan') :
-                        currentCategoryKey === 'ca' ? activeFinProPlan :
-                        currentCategoryKey === 'betaclub_investor' ? (user?.active_subscriptions?.investor?.plan || user?.investor_plan || (localStorage.getItem('cliks_investor_active') === 'true' ? 'Basic Investor' : null)) :
-                        currentCategoryKey === 'betaclub_product' ? (user?.active_subscriptions?.poster?.plan || user?.poster_plan || (localStorage.getItem('cliks_poster_active') === 'true' ? 'Monthly Innovator' : null)) : null;
+                {/* Custom Modern Tabs (temporarily hidden while only BOOKS is visible) */}
+                {false && (
+                    <div className="sub-tabs-wrapper" style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.812rem' }}>
+                        <div className="sub-tabs-inner" style={{
+                            display: 'flex',
+                            background: 'rgba(220, 242, 228, 0.7)',
+                            backdropFilter: 'blur(8px)',
+                            padding: '0.363rem',
+                            borderRadius: '16px',
+                            border: '1px solid rgba(27, 107, 58, 0.15)',
+                            boxShadow: '0 8px 32px 0 rgba(27, 107, 58, 0.04)',
+                            gap: '0.227rem',
+                            flexWrap: 'wrap',
+                            justifyContent: 'center'
+                        }}>
+                            {[
+                                { id: 'basic', label: 'Books', icon: ShieldCheck, color: '#0E4F2E' },
+                                { id: 'ca', label: 'FIN-PRO', icon: Award, color: '#1E3A8A' },
+                                // Temporarily hidden: { id: 'betaclub', label: 'Partner Launch Desk', icon: Crown, color: '#7C3AED' }
+                            ].map((tab) => {
+                                const isTabActive = activeCategory === tab.id;
+                                return (
+                                    <button
+                                        key={tab.id}
+                                        data-tour={`subscription-category-${tab.id}`}
+                                        className="sub-tab-btn"
+                                        onClick={() => setActiveCategory(tab.id)}
+                                        style={{
+                                            padding: '0.68rem 1.812rem',
+                                            borderRadius: '20px',
+                                            border: 'none',
+                                            background: isTabActive
+                                                ? `linear-gradient(135deg, ${tab.color} 0%, #0c0f1d 160%)`
+                                                : 'transparent',
+                                            color: isTabActive ? 'white' : '#475569',
+                                            fontSize: '0.816rem',
+                                            fontWeight: '800',
+                                            cursor: 'pointer',
+                                            textTransform: 'uppercase',
+                                            letterSpacing: '0.05em',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '0.453rem',
+                                            transform: isTabActive ? 'scale(1.04)' : 'scale(1)',
+                                            boxShadow: isTabActive ? `0 10px 15px -3px ${tab.color}40` : 'none'
+                                        }}
+                                    >
+                                        <tab.icon size={16} />
+                                        {tab.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
 
-                    const isActive = tier.name === activeModulePlan || (tier.name === selectedTier && currentCategoryKey === 'business');
-                    const TierIcon = tier.icon;
-                    return (
-                        <div 
-                            key={idx} 
-                            className="plan-card"
-                            onClick={() => {
-                                if (currentCategoryKey !== 'ca') setSelectedTier(tier.name);
-                            }}
-                            style={{ 
-                                background: 'white', 
-                                borderRadius: '16px', 
-                                border: isActive ? `3px solid #0f766e` : '1px solid #E2E8F0',
-                                padding: activeCategory === 'ca' ? '1.359rem' : '1.586rem 1.812rem',
-                                position: 'relative',
-                                cursor: currentCategoryKey === 'ca' ? 'default' : 'pointer',
-                                transform: isActive ? 'translateY(-6px)' : 'none',
-                                boxShadow: isActive ? `0 20px 25px -5px rgba(15, 118, 110, 0.2)` : 'none'
+                {/* Nested sub-selector for Partner Launch Desk */}
+                {activeCategory === 'betaclub' && (
+                    <div style={{
+                        display: 'flex',
+                        justifyContent: 'center',
+                        gap: '1.812rem',
+                        marginBottom: '2.719rem',
+                        flexWrap: 'wrap'
+                    }}>
+                        <div
+                            onClick={() => setBetaSubCategory('investor')}
+                            style={{
+                                background: betaSubCategory === 'investor' ? 'linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%)' : 'white',
+                                color: betaSubCategory === 'investor' ? 'white' : '#1E293B',
+                                border: betaSubCategory === 'investor' ? 'none' : '1px solid #E2E8F0',
+                                padding: '1.133rem 1.812rem',
+                                borderRadius: '16px',
+                                cursor: 'pointer',
+                                width: '280px',
+                                textAlign: 'center',
+                                transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                                boxShadow: betaSubCategory === 'investor' ? '0 15px 30px rgba(124, 58, 237, 0.25)' : 'none',
+                                transform: betaSubCategory === 'investor' ? 'scale(1.05) translateY(-4px)' : 'scale(1)'
                             }}
                         >
-                            {isActive && (
-                                <span style={{ position: 'absolute', top: '1.133rem', right: '1.133rem', background: '#0f766e', color: 'white', fontSize: '0.634rem', fontWeight: '800', padding: '0.363rem 0.725rem', borderRadius: '10px', textTransform: 'uppercase' }}>
-                                    {tier.badge}
-                                </span>
-                            )}
-                            <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: `${tier.color}15`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: tier.color, marginBottom: '0.906rem' }}>
-                                <TierIcon size={24} />
-                            </div>
-                            <h4 style={{ fontSize: '1.223rem', fontWeight: '850', color: '#1E293B', marginBottom: '0.453rem' }}>
-                                {currentCategoryKey === 'basic' && tier.name === 'Basic Plan' ? 'Business' : tier.name}
+                            <h4 style={{ margin: 0, fontSize: '1.133rem', fontWeight: '850', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.453rem' }}>
+                                <Crown size={20} /> Investor Club
                             </h4>
-                            <p style={{ fontSize: '0.77rem', color: '#64748B', fontWeight: '500', marginBottom: '1.133rem', minHeight: '34px' }}>{tier.desc}</p>
+                        </div>
 
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.181rem', marginBottom: '1.133rem' }}>
-                                {originalPrice != null && (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.453rem' }}>
-                                        <span style={{ fontSize: '1.133rem', fontWeight: '700', color: '#94A3B8', textDecoration: 'line-through' }}>{formatCurrency(originalPrice)}</span>
-                                        <span style={{ fontSize: '0.725rem', fontWeight: '800', color: '#1B6B3A', background: '#DCF2E4', padding: '0.181rem 0.453rem', borderRadius: '6px' }}>
-                                            Save {formatCurrency(originalPrice - price)}
-                                        </span>
-                                    </div>
+                        <div
+                            onClick={() => setBetaSubCategory('product')}
+                            style={{
+                                background: betaSubCategory === 'product' ? 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)' : 'white',
+                                color: betaSubCategory === 'product' ? 'white' : '#1E293B',
+                                border: betaSubCategory === 'product' ? 'none' : '1px solid #E2E8F0',
+                                padding: '1.133rem 1.812rem',
+                                borderRadius: '16px',
+                                cursor: 'pointer',
+                                width: '280px',
+                                textAlign: 'center',
+                                transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                                boxShadow: betaSubCategory === 'product' ? '0 15px 30px rgba(236, 72, 153, 0.25)' : 'none',
+                                transform: betaSubCategory === 'product' ? 'scale(1.05) translateY(-4px)' : 'scale(1)'
+                            }}
+                        >
+                            <h4 style={{ margin: 0, fontSize: '1.133rem', fontWeight: '850', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.453rem' }}>
+                                <Zap size={20} /> Products & Ideas
+                            </h4>
+                        </div>
+                    </div>
+                )}
+
+                {/* Pricing Tiers Selection Grid */}
+                <h3 data-tour="subscription-plans-heading" style={{ fontSize: '1.359rem', fontWeight: '850', color: '#064E3B', marginBottom: '1.133rem' }}>
+                    {activeCategory === 'basic' ? 'Books Details' : 'Upgrade Workspace Tier'}
+                </h3>
+                <div className="sub-pricing-grid" style={{
+                    display: 'grid',
+                    gridTemplateColumns: activeCategory === 'basic'
+                        ? 'repeat(1, minmax(0, 360px))'
+                        : activeCategory === 'ca'
+                            ? 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))'
+                            : 'repeat(3, 1fr)',
+                    gap: activeCategory === 'ca' ? '0.906rem' : '1.359rem',
+                    marginBottom: '2.719rem',
+                    justifyContent: activeCategory === 'basic' || activeCategory === 'ca' ? 'center' : 'stretch',
+                    maxWidth: activeCategory === 'ca' ? '600px' : 'none',
+                    marginLeft: activeCategory === 'ca' ? 'auto' : 0,
+                    marginRight: activeCategory === 'ca' ? 'auto' : 0
+                }}>
+                    {allTiers[activeCategory === 'betaclub' ? (betaSubCategory === 'investor' ? 'betaclub_investor' : 'betaclub_product') : activeCategory].map((tier, idx) => {
+                        const extraTeamMembers = tier.includedTeamMembers
+                            ? Math.max(0, firmTeamMembers - tier.includedTeamMembers)
+                            : 0;
+                        const price = (tier.priceMonthly ?? tier.priceAnnually)
+                            + extraTeamMembers * (tier.additionalMemberMonthlyPrice || 0);
+                        const originalPrice = tier.originalPrice == null
+                            ? null
+                            : tier.originalPrice + extraTeamMembers * (tier.additionalMemberMonthlyPrice || 0);
+                        const billingPeriod = tier.priceMonthly ? 'month' : 'year';
+                        const currentCategoryKey = activeCategory === 'betaclub' ? (betaSubCategory === 'investor' ? 'betaclub_investor' : 'betaclub_product') : activeCategory;
+                        const activeModulePlan =
+                            currentCategoryKey === 'business' ? (user?.active_subscriptions?.business?.plan || user?.tier || 'Starter Plan') :
+                                currentCategoryKey === 'ca' ? activeFinProPlan :
+                                    currentCategoryKey === 'betaclub_investor' ? (user?.active_subscriptions?.investor?.plan || user?.investor_plan || (localStorage.getItem('cliks_investor_active') === 'true' ? 'Basic Investor' : null)) :
+                                        currentCategoryKey === 'betaclub_product' ? (user?.active_subscriptions?.poster?.plan || user?.poster_plan || (localStorage.getItem('cliks_poster_active') === 'true' ? 'Monthly Innovator' : null)) : null;
+
+                        const isActive = tier.name === activeModulePlan || (tier.name === selectedTier && currentCategoryKey === 'business');
+                        const TierIcon = tier.icon;
+                        return (
+                            <div
+                                key={idx}
+                                className="plan-card"
+                                onClick={() => {
+                                    if (currentCategoryKey !== 'ca') setSelectedTier(tier.name);
+                                }}
+                                style={{
+                                    background: 'white',
+                                    borderRadius: '16px',
+                                    border: isActive ? `3px solid #0f766e` : '1px solid #E2E8F0',
+                                    padding: activeCategory === 'ca' ? '1.359rem' : '1.586rem 1.812rem',
+                                    position: 'relative',
+                                    cursor: currentCategoryKey === 'ca' ? 'default' : 'pointer',
+                                    transform: isActive ? 'translateY(-6px)' : 'none',
+                                    boxShadow: isActive ? `0 20px 25px -5px rgba(15, 118, 110, 0.2)` : 'none'
+                                }}
+                            >
+                                {isActive && (
+                                    <span style={{ position: 'absolute', top: '1.133rem', right: '1.133rem', background: '#0f766e', color: 'white', fontSize: '0.634rem', fontWeight: '800', padding: '0.363rem 0.725rem', borderRadius: '10px', textTransform: 'uppercase' }}>
+                                        {tier.badge}
+                                    </span>
                                 )}
-                                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.227rem' }}>
-                                    <span style={{ fontSize: '2.039rem', fontWeight: '900', color: '#1E293B' }}>{formatCurrency(price)}</span>
-                                    <span style={{ color: '#64748B', fontWeight: '600', fontSize: '0.816rem' }}>/ {billingPeriod}</span>
+                                <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: `${tier.color}15`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: tier.color, marginBottom: '0.906rem' }}>
+                                    <TierIcon size={24} />
                                 </div>
-                                {tier.priceMonthly ? (
-                                    <span style={{ fontSize: '0.77rem', fontWeight: '600', color: '#64748B' }}>
-                                        (Billed every month)
-                                    </span>
-                                ) : (
-                                    <span style={{ fontSize: '0.77rem', fontWeight: '600', color: '#64748B' }}>
-                                        (Equivalent to {formatCurrency(Math.round(price / 12))} per month)
-                                    </span>
-                                )}
-                            </div>
+                                <h4 style={{ fontSize: '1.223rem', fontWeight: '850', color: '#1E293B', marginBottom: '0.453rem' }}>
+                                    {currentCategoryKey === 'basic' && tier.name === 'Basic Plan' ? 'Books' : tier.name}
+                                </h4>
+                                <p style={{ fontSize: '0.77rem', color: '#64748B', fontWeight: '500', marginBottom: '1.133rem', minHeight: '34px' }}>{tier.desc}</p>
 
-                            {tier.includedTeamMembers && (
-                                <div style={{
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: '0.453rem',
-                                    padding: '0.77rem 0.997rem',
-                                    marginBottom: '0.906rem',
-                                    border: '1px solid #E2E8F0',
-                                    borderRadius: '20px',
-                                    background: '#F8FAFC',
-                                    color: '#475569',
-                                    fontSize: '0.77rem',
-                                    fontWeight: '700'
-                                }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.68rem' }}>
-                                        <span>Total Team Members:</span>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.544rem' }}>
-                                            <button
-                                                type="button"
-                                                aria-label="Decrease team members"
-                                                disabled={firmTeamMembers <= 1}
-                                                onClick={(event) => {
-                                                    event.stopPropagation();
-                                                    setFirmTeamMembers(count => Math.max(1, count - 1));
-                                                }}
-                                                style={{
-                                                    width: '36px',
-                                                    height: '36px',
-                                                    borderRadius: '50%',
-                                                    border: '1px solid #CBD5E1',
-                                                    background: '#FFFFFF',
-                                                    color: firmTeamMembers <= 1 ? '#CBD5E1' : '#475569',
-                                                    cursor: firmTeamMembers <= 1 ? 'not-allowed' : 'pointer',
-                                                    display: 'grid',
-                                                    placeItems: 'center',
-                                                    padding: 0
-                                                }}
-                                            >
-                                                <Minus size={14} />
-                                            </button>
-                                            <span aria-live="polite" style={{ minWidth: '16px', textAlign: 'center', color: '#475569', fontSize: '0.906rem' }}>
-                                                {firmTeamMembers}
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.181rem', marginBottom: '1.133rem' }}>
+                                    {originalPrice != null && (
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.453rem' }}>
+                                            <span style={{ fontSize: '1.133rem', fontWeight: '700', color: '#94A3B8', textDecoration: 'line-through' }}>{formatCurrency(originalPrice)}</span>
+                                            <span style={{ fontSize: '0.725rem', fontWeight: '800', color: '#1B6B3A', background: '#DCF2E4', padding: '0.181rem 0.453rem', borderRadius: '6px' }}>
+                                                Save {formatCurrency(originalPrice - price)}
                                             </span>
-                                            <button
-                                                type="button"
-                                                aria-label="Increase team members"
-                                                onClick={(event) => {
-                                                    event.stopPropagation();
-                                                    setFirmTeamMembers(count => count + 1);
-                                                }}
-                                                style={{
-                                                    width: '36px',
-                                                    height: '36px',
-                                                    borderRadius: '50%',
-                                                    border: '1px solid #CBD5E1',
-                                                    background: '#FFFFFF',
-                                                    color: '#475569',
-                                                    cursor: 'pointer',
-                                                    display: 'grid',
-                                                    placeItems: 'center',
-                                                    padding: 0
-                                                }}
-                                            >
-                                                <Plus size={14} />
-                                            </button>
                                         </div>
+                                    )}
+                                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.227rem' }}>
+                                        <span style={{ fontSize: '2.039rem', fontWeight: '900', color: '#1E293B' }}>{formatCurrency(price)}</span>
+                                        <span style={{ color: '#64748B', fontWeight: '600', fontSize: '0.816rem' }}>/ {billingPeriod}</span>
                                     </div>
-                                    {extraTeamMembers > 0 && (
-                                        <span style={{ alignSelf: 'flex-end', color: '#3366FF', fontSize: '0.68rem', fontWeight: '700' }}>
-                                            +{extraTeamMembers} extra {extraTeamMembers === 1 ? 'member' : 'members'} ({formatCurrency(tier.additionalMemberMonthlyPrice)}/mo each)
+                                    {tier.priceMonthly ? (
+                                        <span style={{ fontSize: '0.77rem', fontWeight: '600', color: '#64748B' }}>
+                                            (Billed every month)
+                                        </span>
+                                    ) : (
+                                        <span style={{ fontSize: '0.77rem', fontWeight: '600', color: '#64748B' }}>
+                                            (Equivalent to {formatCurrency(Math.round(price / 12))} per month)
                                         </span>
                                     )}
                                 </div>
-                            )}
 
-                            {isActive ? (
-                                <button 
-                                    disabled
-                                    style={{ 
-                                        width: '100%', 
-                                        padding: '0.77rem', 
-                                        borderRadius: '9999px', 
-                                        border: 'none',
-                                        background: '#0f766e',
-                                        color: '#FFFFFF',
-                                        fontWeight: '700',
-                                        fontSize: '0.793rem',
-                                        letterSpacing: '0.025em',
-                                        textAlign: 'center',
-                                        cursor: 'default',
-                                        marginBottom: '1.133rem',
-                                        boxShadow: '0 4px 12px rgba(15, 118, 110, 0.25)',
+                                {tier.includedTeamMembers && (
+                                    <div style={{
                                         display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center'
-                                    }}
-                                >
-                                    Currently Active Plan
-                                </button>
-                            ) : activeCategory === 'betaclub' ? (
-                                <button 
-                                    type="button"
-                                    disabled
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                    }}
-                                    className="w-full py-2.5 px-4 border border-purple-400 text-purple-600 bg-white rounded-xl text-sm font-semibold cursor-default select-none transition-none shadow-none"
-                                    style={{ 
-                                        width: '100%', 
-                                        padding: '0.77rem', 
-                                        borderRadius: '16px', 
-                                        border: `1px solid ${tier.color || '#a855f7'}`,
-                                        background: 'white',
-                                        color: tier.color || '#7c3aed',
-                                        fontWeight: '800',
-                                        cursor: 'default',
-                                        pointerEvents: 'none',
-                                        userSelect: 'none',
-                                        marginBottom: '1.133rem'
-                                    }}
-                                >
-                                    Upgrade Plan
-                                </button>
-                            ) : (
-                                <button 
-                                    className="upgrade-btn"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleUpgrade(tier, currentCategoryKey, firmTeamMembers);
-                                    }}
-                                    disabled={isProcessing}
-                                    style={{ 
-                                        width: '100%', 
-                                        padding: '0.77rem', 
-                                        borderRadius: '16px', 
-                                        border: `1px solid ${tier.color}`,
-                                        background: isProcessing ? '#94A3B8' : 'white',
-                                        color: tier.color,
-                                        fontWeight: '800',
-                                        cursor: isProcessing ? 'not-allowed' : 'pointer',
-                                        marginBottom: '1.133rem'
-                                    }}
-                                >
-                                    {isProcessing ? 'Connecting...' : 'Upgrade Plan'}
-                                </button>
-                            )}
+                                        flexDirection: 'column',
+                                        gap: '0.453rem',
+                                        padding: '0.77rem 0.997rem',
+                                        marginBottom: '0.906rem',
+                                        border: '1px solid #E2E8F0',
+                                        borderRadius: '20px',
+                                        background: '#F8FAFC',
+                                        color: '#475569',
+                                        fontSize: '0.77rem',
+                                        fontWeight: '700'
+                                    }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.68rem' }}>
+                                            <span>Total Team Members:</span>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.544rem' }}>
+                                                <button
+                                                    type="button"
+                                                    aria-label="Decrease team members"
+                                                    disabled={firmTeamMembers <= 1}
+                                                    onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        setFirmTeamMembers(count => Math.max(1, count - 1));
+                                                    }}
+                                                    style={{
+                                                        width: '36px',
+                                                        height: '36px',
+                                                        borderRadius: '50%',
+                                                        border: '1px solid #CBD5E1',
+                                                        background: '#FFFFFF',
+                                                        color: firmTeamMembers <= 1 ? '#CBD5E1' : '#475569',
+                                                        cursor: firmTeamMembers <= 1 ? 'not-allowed' : 'pointer',
+                                                        display: 'grid',
+                                                        placeItems: 'center',
+                                                        padding: 0
+                                                    }}
+                                                >
+                                                    <Minus size={14} />
+                                                </button>
+                                                <span aria-live="polite" style={{ minWidth: '16px', textAlign: 'center', color: '#475569', fontSize: '0.906rem' }}>
+                                                    {firmTeamMembers}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    aria-label="Increase team members"
+                                                    onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        setFirmTeamMembers(count => count + 1);
+                                                    }}
+                                                    style={{
+                                                        width: '36px',
+                                                        height: '36px',
+                                                        borderRadius: '50%',
+                                                        border: '1px solid #CBD5E1',
+                                                        background: '#FFFFFF',
+                                                        color: '#475569',
+                                                        cursor: 'pointer',
+                                                        display: 'grid',
+                                                        placeItems: 'center',
+                                                        padding: 0
+                                                    }}
+                                                >
+                                                    <Plus size={14} />
+                                                </button>
+                                            </div>
+                                        </div>
+                                        {extraTeamMembers > 0 && (
+                                            <span style={{ alignSelf: 'flex-end', color: '#3366FF', fontSize: '0.68rem', fontWeight: '700' }}>
+                                                +{extraTeamMembers} extra {extraTeamMembers === 1 ? 'member' : 'members'} ({formatCurrency(tier.additionalMemberMonthlyPrice)}/mo each)
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
 
-                            <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '1.133rem' }}>
-                                <p style={{ fontSize: '0.725rem', fontWeight: '800', color: '#1E293B', textTransform: 'uppercase', marginBottom: '0.68rem', letterSpacing: '0.05em' }}>What's Included</p>
-                                <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.77rem' }}>
-                                    {tier.features.map((feature, i) => (
-                                        <li key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.453rem', fontSize: '0.77rem', color: '#475569', fontWeight: '500' }}>
-                                            <Check size={16} style={{ color: tier.color, flexShrink: 0, marginTop: '0.136rem' }} />
-                                            <span>{feature}</span>
-                                        </li>
-                                    ))}
-                                </ul>
+                                {isActive ? (
+                                    <button
+                                        disabled
+                                        style={{
+                                            width: '100%',
+                                            padding: '0.77rem',
+                                            borderRadius: '9999px',
+                                            border: 'none',
+                                            background: '#0f766e',
+                                            color: '#FFFFFF',
+                                            fontWeight: '700',
+                                            fontSize: '0.793rem',
+                                            letterSpacing: '0.025em',
+                                            textAlign: 'center',
+                                            cursor: 'default',
+                                            marginBottom: '1.133rem',
+                                            boxShadow: '0 4px 12px rgba(15, 118, 110, 0.25)',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center'
+                                        }}
+                                    >
+                                        Currently Active Plan
+                                    </button>
+                                ) : activeCategory === 'betaclub' ? (
+                                    <button
+                                        type="button"
+                                        disabled
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                        }}
+                                        className="w-full py-2.5 px-4 border border-purple-400 text-purple-600 bg-white rounded-xl text-sm font-semibold cursor-default select-none transition-none shadow-none"
+                                        style={{
+                                            width: '100%',
+                                            padding: '0.77rem',
+                                            borderRadius: '16px',
+                                            border: `1px solid ${tier.color || '#a855f7'}`,
+                                            background: 'white',
+                                            color: tier.color || '#7c3aed',
+                                            fontWeight: '800',
+                                            cursor: 'default',
+                                            pointerEvents: 'none',
+                                            userSelect: 'none',
+                                            marginBottom: '1.133rem'
+                                        }}
+                                    >
+                                        Upgrade Plan
+                                    </button>
+                                ) : (
+                                    <button
+                                        className="upgrade-btn"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleUpgrade(tier, currentCategoryKey, firmTeamMembers);
+                                        }}
+                                        disabled={isProcessing}
+                                        style={{
+                                            width: '100%',
+                                            padding: '0.77rem',
+                                            borderRadius: '16px',
+                                            border: `1px solid ${tier.color}`,
+                                            background: isProcessing ? '#94A3B8' : 'white',
+                                            color: tier.color,
+                                            fontWeight: '800',
+                                            cursor: isProcessing ? 'not-allowed' : 'pointer',
+                                            marginBottom: '1.133rem'
+                                        }}
+                                    >
+                                        {isProcessing ? 'Connecting...' : 'Upgrade Plan'}
+                                    </button>
+                                )}
+
+                                <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '1.133rem' }}>
+                                    <p style={{ fontSize: '0.725rem', fontWeight: '800', color: '#1E293B', textTransform: 'uppercase', marginBottom: '0.68rem', letterSpacing: '0.05em' }}>What's Included</p>
+                                    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.77rem' }}>
+                                        {tier.features.map((feature, i) => (
+                                            <li key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.453rem', fontSize: '0.77rem', color: '#475569', fontWeight: '500' }}>
+                                                <Check size={16} style={{ color: tier.color, flexShrink: 0, marginTop: '0.136rem' }} />
+                                                <span>{feature}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
                             </div>
-                        </div>
-                    );
-                })}
-            </div>
-
-            {/* Invoices History list */}
-            <div style={{ background: 'white', borderRadius: '20px', border: '1px solid #E2E8F0', padding: '2.266rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', marginBottom: '1.812rem' }}>
-                    <History size={20} style={{ color: '#1B6B3A' }} />
-                    <h3 style={{ fontSize: '1.133rem', fontWeight: '800', color: '#064E3B', margin: 0 }}>Billing & Statement History</h3>
+                        );
+                    })}
                 </div>
-                <div className="cliks-table-scroll" style={{ border: '1px solid #E2E8F0', borderRadius: '16px' }}>
-                    <table className="cliks-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-                        <thead style={{ background: '#F8FAFC' }}>
-                            <tr style={{ textAlign: 'left', borderBottom: '1px solid #E2E8F0' }}>
-                                <th style={{ padding: '0.625rem 0.906rem', fontSize: '0.652rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Invoice ID</th>
-                                <th style={{ padding: '0.625rem 0.906rem', fontSize: '0.652rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Billing Date</th>
-                                <th style={{ padding: '0.625rem 0.906rem', fontSize: '0.652rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Tier Details</th>
-                                <th style={{ padding: '0.625rem 0.906rem', fontSize: '0.652rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Payment Mode</th>
-                                <th style={{ padding: '0.625rem 0.906rem', fontSize: '0.652rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', whiteSpace: 'nowrap', textAlign: 'center' }}>Status</th>
-                                <th style={{ padding: '0.625rem 0.906rem', fontSize: '0.652rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', whiteSpace: 'nowrap', textAlign: 'right' }}>Amount Paid</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {invoices.length > 0 ? (
-                                invoices.map((inv, idx) => (
-                                    <tr key={idx} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                                        <td className="cell-nowrap" style={{ padding: '0.625rem 0.906rem', fontWeight: '800', color: '#064E3B', whiteSpace: 'nowrap' }} title={inv.id}>{inv.id}</td>
-                                        <td className="cell-nowrap" style={{ padding: '0.625rem 0.906rem', fontSize: '0.77rem', color: '#64748B', fontWeight: '500', whiteSpace: 'nowrap' }}>{inv.date}</td>
-                                        <td style={{ padding: '0.625rem 0.906rem', fontWeight: '700', color: '#1E293B', maxWidth: '200px' }} title={inv.tier}>
-                                            <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{inv.tier}</div>
-                                        </td>
-                                        <td className="cell-nowrap" style={{ padding: '0.625rem 0.906rem', fontSize: '0.725rem', color: '#475569', fontWeight: '600', whiteSpace: 'nowrap' }}><span className="badge-nowrap" style={{ background: '#F1F5F9', padding: '0.227rem 0.5rem', borderRadius: '8px' }}>{inv.method}</span></td>
-                                        <td className="cell-nowrap" style={{ padding: '0.625rem 0.906rem', textAlign: 'center', whiteSpace: 'nowrap' }}><span className="badge-nowrap" style={{ padding: '0.272rem 0.625rem', borderRadius: '10px', background: '#F0FDF4', color: '#1B6B3A', fontSize: '0.725rem', fontWeight: '750' }}>{inv.status}</span></td>
-                                        <td className="cell-num" style={{ padding: '0.625rem 0.906rem', textAlign: 'right', fontWeight: '850', color: '#1E293B', whiteSpace: 'nowrap' }}>{formatCurrency(inv.amount)}</td>
-                                    </tr>
-                                ))
-                            ) : (
-                                <tr>
-                                    <td colSpan={6} style={{ padding: '1.812rem 1.133rem', textAlign: 'center', color: '#64748B', fontWeight: '600' }}>
-                                        No billing history available.
-                                    </td>
+
+                {/* Invoices History list */}
+                <div style={{ background: 'white', borderRadius: '20px', border: '1px solid #E2E8F0', padding: '2.266rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', marginBottom: '1.812rem' }}>
+                        <History size={20} style={{ color: '#1B6B3A' }} />
+                        <h3 style={{ fontSize: '1.133rem', fontWeight: '800', color: '#064E3B', margin: 0 }}>Billing & Statement History</h3>
+                    </div>
+                    <div className="cliks-table-scroll" style={{ border: '1px solid #E2E8F0', borderRadius: '16px' }}>
+                        <table className="cliks-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                            <thead style={{ background: '#F8FAFC' }}>
+                                <tr style={{ textAlign: 'left', borderBottom: '1px solid #E2E8F0' }}>
+                                    <th style={{ padding: '0.625rem 0.906rem', fontSize: '0.652rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Invoice ID</th>
+                                    <th style={{ padding: '0.625rem 0.906rem', fontSize: '0.652rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Billing Date</th>
+                                    <th style={{ padding: '0.625rem 0.906rem', fontSize: '0.652rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Tier Details</th>
+                                    <th style={{ padding: '0.625rem 0.906rem', fontSize: '0.652rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Payment Mode</th>
+                                    <th style={{ padding: '0.625rem 0.906rem', fontSize: '0.652rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', whiteSpace: 'nowrap', textAlign: 'center' }}>Status</th>
+                                    <th style={{ padding: '0.625rem 0.906rem', fontSize: '0.652rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', whiteSpace: 'nowrap', textAlign: 'right' }}>Amount Paid</th>
                                 </tr>
-                            )}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {invoices.length > 0 ? (
+                                    invoices.map((inv, idx) => (
+                                        <tr key={idx} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                            <td className="cell-nowrap" style={{ padding: '0.625rem 0.906rem', fontWeight: '800', color: '#064E3B', whiteSpace: 'nowrap' }} title={inv.id}>{inv.id}</td>
+                                            <td className="cell-nowrap" style={{ padding: '0.625rem 0.906rem', fontSize: '0.77rem', color: '#64748B', fontWeight: '500', whiteSpace: 'nowrap' }}>{inv.date}</td>
+                                            <td style={{ padding: '0.625rem 0.906rem', fontWeight: '700', color: '#1E293B', maxWidth: '200px' }} title={inv.tier}>
+                                                <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{inv.tier}</div>
+                                            </td>
+                                            <td className="cell-nowrap" style={{ padding: '0.625rem 0.906rem', fontSize: '0.725rem', color: '#475569', fontWeight: '600', whiteSpace: 'nowrap' }}><span className="badge-nowrap" style={{ background: '#F1F5F9', padding: '0.227rem 0.5rem', borderRadius: '8px' }}>{inv.method}</span></td>
+                                            <td className="cell-nowrap" style={{ padding: '0.625rem 0.906rem', textAlign: 'center', whiteSpace: 'nowrap' }}><span className="badge-nowrap" style={{ padding: '0.272rem 0.625rem', borderRadius: '10px', background: '#F0FDF4', color: '#1B6B3A', fontSize: '0.725rem', fontWeight: '750' }}>{inv.status}</span></td>
+                                            <td className="cell-num" style={{ padding: '0.625rem 0.906rem', textAlign: 'right', fontWeight: '850', color: '#1E293B', whiteSpace: 'nowrap' }}>{formatCurrency(inv.amount)}</td>
+                                        </tr>
+                                    ))
+                                ) : (
+                                    <tr>
+                                        <td colSpan={6} style={{ padding: '1.812rem 1.133rem', textAlign: 'center', color: '#64748B', fontWeight: '600' }}>
+                                            No billing history available.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-            </div>
 
-            {/* ðŸ›¡ ICAI Verification Guard Modal */}
-            <style>{`
+                {/* ðŸ›¡ ICAI Verification Guard Modal */}
+                <style>{`
                 .icai-modal-card {
                     background: #ffffff;
                     border: 1px solid #E2E8F0;
@@ -970,118 +984,118 @@ const Subscription = () => {
                 }
             `}</style>
 
-            {/* ICAI Verification Guard Modal */}
-            {showIcaiGuardModal && (
-                <div style={{
-                    position: 'fixed',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    background: 'rgba(15, 23, 42, 0.75)',
-                    backdropFilter: 'blur(4px)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    zIndex: 999999,
-                    padding: '20px'
-                }}>
-                    <div className="icai-modal-card" style={{
-                        borderRadius: '16px',
-                        width: '100%',
-                        maxWidth: '520px',
-                        overflow: 'hidden',
-                        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
+                {/* ICAI Verification Guard Modal */}
+                {showIcaiGuardModal && (
+                    <div style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        background: 'rgba(15, 23, 42, 0.75)',
+                        backdropFilter: 'blur(4px)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 999999,
+                        padding: '20px'
                     }}>
-                        <div style={{
-                            padding: '28px 28px 20px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            textAlign: 'center'
+                        <div className="icai-modal-card" style={{
+                            borderRadius: '16px',
+                            width: '100%',
+                            maxWidth: '520px',
+                            overflow: 'hidden',
+                            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
                         }}>
                             <div style={{
-                                width: '64px',
-                                height: '64px',
-                                borderRadius: '20px',
-                                background: '#FEF3C7',
-                                color: '#D97706',
+                                padding: '28px 28px 20px',
                                 display: 'flex',
+                                flexDirection: 'column',
                                 alignItems: 'center',
-                                justifyContent: 'center',
-                                marginBottom: '16px',
-                                border: '1px solid #FDE68A'
+                                textAlign: 'center'
                             }}>
-                                <ShieldAlert size={34} />
-                            </div>
-                            <h3 style={{ fontSize: '20px', fontWeight: '850', margin: 0, letterSpacing: '-0.02em' }}>
-                                Institutional ICAI Verification Required
-                            </h3>
-                            <p style={{ fontSize: '14px', marginTop: '10px', lineHeight: '1.6' }}>
-                                You must verify your official ICAI credentials before subscribing to the <strong>FIN-PRO Advisory Suite</strong>. This ensures compliance with institutional CA standards.
-                            </p>
-                        </div>
-
-                        <div className="icai-modal-info" style={{
-                            padding: '16px 28px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '12px'
-                        }}>
-                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#059669', flexShrink: 0 }} />
-                            <span style={{ fontSize: '12.5px', fontWeight: '600' }}>
-                                Verification takes only a minute and unlocks multi-client auditing, direct workpapers, and client billing.
-                            </span>
-                        </div>
-
-                        <div style={{
-                            padding: '20px 28px',
-                            display: 'flex',
-                            gap: '12px',
-                            justifyContent: 'flex-end'
-                        }}>
-                            <button
-                                type="button"
-                                className="icai-modal-cancel-btn"
-                                onClick={() => setShowIcaiGuardModal(false)}
-                                style={{
-                                    padding: '11px 20px',
-                                    borderRadius: '12px',
-                                    fontSize: '13.5px',
-                                    fontWeight: '700',
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                Not Now
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setShowIcaiGuardModal(false);
-                                    navigate('/ca?verify_icai=true');
-                                }}
-                                style={{
-                                    padding: '11px 24px',
-                                    borderRadius: '12px',
-                                    background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
-                                    color: '#FFFFFF',
-                                    border: 'none',
-                                    fontSize: '13.5px',
-                                    fontWeight: '800',
-                                    cursor: 'pointer',
-                                    boxShadow: '0 4px 6px -1px rgba(5, 150, 105, 0.25)',
+                                <div style={{
+                                    width: '64px',
+                                    height: '64px',
+                                    borderRadius: '20px',
+                                    background: '#FEF3C7',
+                                    color: '#D97706',
                                     display: 'flex',
                                     alignItems: 'center',
-                                    gap: '8px'
-                                }}
-                            >
-                                <span>Proceed to ICAI Verification</span>
-                                <ArrowUpRight size={16} />
-                            </button>
+                                    justifyContent: 'center',
+                                    marginBottom: '16px',
+                                    border: '1px solid #FDE68A'
+                                }}>
+                                    <ShieldAlert size={34} />
+                                </div>
+                                <h3 style={{ fontSize: '20px', fontWeight: '850', margin: 0, letterSpacing: '-0.02em' }}>
+                                    Institutional ICAI Verification Required
+                                </h3>
+                                <p style={{ fontSize: '14px', marginTop: '10px', lineHeight: '1.6' }}>
+                                    You must verify your official ICAI credentials before subscribing to the <strong>FIN-PRO Advisory Suite</strong>. This ensures compliance with institutional CA standards.
+                                </p>
+                            </div>
+
+                            <div className="icai-modal-info" style={{
+                                padding: '16px 28px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '12px'
+                            }}>
+                                <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#059669', flexShrink: 0 }} />
+                                <span style={{ fontSize: '12.5px', fontWeight: '600' }}>
+                                    Verification takes only a minute and unlocks multi-client auditing, direct workpapers, and client billing.
+                                </span>
+                            </div>
+
+                            <div style={{
+                                padding: '20px 28px',
+                                display: 'flex',
+                                gap: '12px',
+                                justifyContent: 'flex-end'
+                            }}>
+                                <button
+                                    type="button"
+                                    className="icai-modal-cancel-btn"
+                                    onClick={() => setShowIcaiGuardModal(false)}
+                                    style={{
+                                        padding: '11px 20px',
+                                        borderRadius: '12px',
+                                        fontSize: '13.5px',
+                                        fontWeight: '700',
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    Not Now
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowIcaiGuardModal(false);
+                                        navigate('/ca?verify_icai=true');
+                                    }}
+                                    style={{
+                                        padding: '11px 24px',
+                                        borderRadius: '12px',
+                                        background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                                        color: '#FFFFFF',
+                                        border: 'none',
+                                        fontSize: '13.5px',
+                                        fontWeight: '800',
+                                        cursor: 'pointer',
+                                        boxShadow: '0 4px 6px -1px rgba(5, 150, 105, 0.25)',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '8px'
+                                    }}
+                                >
+                                    <span>Proceed to ICAI Verification</span>
+                                    <ArrowUpRight size={16} />
+                                </button>
+                            </div>
                         </div>
                     </div>
-                </div>
-            )}
+                )}
             </div>
         </div>
     );

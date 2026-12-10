@@ -42,6 +42,7 @@ const PeopleOverview = () => {
         mutationFn: (data) => peopleService.createPerson(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['people-list'] });
+            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             setIsModalOpen(false);
             setNewPerson({ name: '', role_type: 'friend', phone: '', email: '', company: '', relationship: '' });
         }
@@ -51,6 +52,7 @@ const PeopleOverview = () => {
         mutationFn: (id) => peopleService.deletePerson(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['people-list'] });
+            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
         }
     });
 

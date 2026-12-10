@@ -6,11 +6,11 @@ import { apiClient } from '../api/client';
 export const homeService = {
     getHomeStats: async () => {
         const res = await apiClient.get('/home');
-        return res.data;
+        return res?.data ?? res;
     },
     getBooksDashboardData: async () => {
         const res = await apiClient.get('/home/books');
-        return res.data;
+        return res?.data ?? res;
     }
 };
 

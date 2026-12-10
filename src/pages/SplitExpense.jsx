@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import BookEntryDialog from '../components/BookEntryDialog';
+import ShareStatementDialog from '../components/ShareStatementDialog';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { useCurrency, useAuth } from '../context';
 import {
@@ -37,8 +39,13 @@ import {
     Shield
 } from 'lucide-react';
 import '../App.css';
+import './split-expense-modal.css';
 import splitExpenseService from '../services/splitExpenseService';
 import { config } from '../lib/config';
+import DownloadDocumentModal from '../components/common/DownloadDocumentModal';
+import { useProtectedPdfDownload } from '../hooks/useProtectedPdfDownload';
+import { isPdfDocument, triggerUrlFileDownload } from '../lib/pdfProtection';
+import { generateSplitStatementPdfBytes } from '../lib/pdfGenerator';
 
 // Initial Seed Data for Split Groups
 const INITIAL_SPLITS = [];
@@ -89,7 +96,7 @@ export const getDirectAttachmentUrl = resolveFileUrl;
 export const resolveAttachmentUrl = resolveFileUrl;
 
 export const isPdfFile = (urlOrName = '') => {
-    return /\.pdf(\?.*)?$/i.test(urlOrName);
+    return isPdfDocument(urlOrName);
 };
 
 export const isImageFile = (urlOrName = '') => {
@@ -103,7 +110,7 @@ export const openAttachmentInNewTab = (attachment) => {
     if (!rawUrl) return;
 
     const fileUrl = resolveFileUrl(rawUrl);
-    const isPdf = isPdfFile(fileUrl || name);
+    const isPdf = isPdfFile(fileUrl) || isPdfFile(name);
 
     if (isPdf) {
         window.open(fileUrl, '_blank', 'noopener,noreferrer');
@@ -433,6 +440,7 @@ export const calculateSessionBalances = (expense, linkedSettlements = [], partic
 const BusinessSplitCollect = () => {
     const { currency } = useCurrency();
     const { user } = useAuth();
+    const { requestPdfDownload, downloadModalProps } = useProtectedPdfDownload();
 
     // ── State Management ───────────────────────────────────────────────────
     const [splits, setSplits] = useState([]);
@@ -459,6 +467,7 @@ const BusinessSplitCollect = () => {
     const [isAddExpenseModalOpen, setIsAddExpenseModalOpen] = useState(false);
     const [editingExpenseId, setEditingExpenseId] = useState(null);
     const [previewAttachment, setPreviewAttachment] = useState(null);
+    const [shareStatement, setShareStatement] = useState(null);
     const [expandedExpenseIds, setExpandedExpenseIds] = useState([]);
     const [isSummaryExpanded, setIsSummaryExpanded] = useState(true);
 
@@ -1656,8 +1665,9 @@ const BusinessSplitCollect = () => {
         summaryText += `Total Spent: ${activeSplit.currencySymbol}${groupTotal.toLocaleString()}\n\n`;
         summaryText += `👥 NET BALANCES:\n`;
         activeSplit.participants.forEach(p => {
-            const bal = calculatedBalances.members[p] || 0;
-            summaryText += `- ${p}: ${bal > 0 ? '+' : ''}${activeSplit.currencySymbol}${bal.toLocaleString()}\n`;
+            const name = getParticipantName(p);
+            const bal = calculatedBalances.members[name] || 0;
+            summaryText += `- ${name}: ${bal > 0 ? '+' : ''}${activeSplit.currencySymbol}${bal.toLocaleString()}\n`;
         });
         summaryText += `\n🤝 SIMPLIFIED SETTLEMENTS:\n`;
         if (calculatedBalances.debts.length === 0) {
@@ -1667,154 +1677,33 @@ const BusinessSplitCollect = () => {
                 summaryText += `- ${d.from} owes ${d.to} ${activeSplit.currencySymbol}${d.amount.toLocaleString()}\n`;
             });
         }
-        
-        navigator.clipboard.writeText(summaryText);
-        alert('📋 Splitwise statement summary copied to clipboard!');
+
+        setShareStatement({ title: `Splitwise Statement: ${activeSplit.title}`, text: summaryText });
     };
 
     const handleDownloadPDF = () => {
         if (!activeSplit) return;
         const groupTotal = calculateGroupOutlay(activeSplit.expenses);
-        
-        const printWindow = window.open('', '_blank');
-        if (!printWindow) {
-            alert('Popup blocked! Please allow popups to download/print the PDF.');
-            return;
-        }
+        const allItems = activeSplit.expenses || [];
+        const primaryExpenses = allItems.filter(item => isPrimaryExpense(item));
+        const settlements = allItems.filter(item => !isPrimaryExpense(item));
+        const safeTitle = String(activeSplit.title || 'Split_Statement')
+            .trim()
+            .replace(/[^a-z0-9_-]+/gi, '_');
 
-        const memberBalancesHTML = activeSplit.participants.map(m => {
-            const bal = calculatedBalances.members[m] || 0;
-            const balClass = bal > 0.01 ? 'balance-positive' : bal < -0.01 ? 'balance-negative' : '';
-            const sign = bal > 0.01 ? '+' : '';
-            return `
-                <tr>
-                    <td><strong>${m}</strong></td>
-                    <td class="${balClass}" style="text-align: right;">${sign}${activeSplit.currencySymbol}${bal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                </tr>
-            `;
-        }).join('');
-
-        const debtsHTML = calculatedBalances.debts.length === 0 
-            ? `<tr><td colspan="2" style="text-align: center; color: #059669; font-weight: 700; padding: 15px;">All accounts completely settled! 🎉</td></tr>`
-            : calculatedBalances.debts.map(d => `
-                <tr>
-                    <td><strong>${d.from}</strong> owes <strong>${d.to}</strong></td>
-                    <td style="text-align: right; color: #2563EB; font-weight: 800;">${activeSplit.currencySymbol}${d.amount.toLocaleString()}</td>
-                </tr>
-            `).join('');
-
-        const expensesHTML = activeSplit.expenses.length === 0
-            ? `<tr><td colspan="5" style="text-align: center; padding: 20px; color: #64748B;">No expenses logged yet.</td></tr>`
-            : activeSplit.expenses.map(e => `
-                <tr>
-                    <td>${e.date}</td>
-                    <td><strong>${e.title}</strong></td>
-                    <td>${e.paidBy}</td>
-                    <td><span class="badge">${e.splitType}</span></td>
-                    <td style="text-align: right; font-weight: 700;">${activeSplit.currencySymbol}${(parseFloat(e.amount) || 0).toLocaleString()}</td>
-                </tr>
-            `).join('');
-
-        printWindow.document.write(`
-            <html>
-            <head>
-                <title>Split Statement - ${activeSplit.title}</title>
-                <style>
-                    body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; padding: 40px; color: #1E293B; background: white; }
-                    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #064E3B; padding-bottom: 20px; margin-bottom: 30px; }
-                    .logo-area { display: flex; align-items: center; gap: 8px; }
-                    .logo { font-size: 26px; font-weight: 900; color: #064E3B; letter-spacing: -0.5px; }
-                    .logo-sub { font-size: 11px; font-weight: 700; color: #16A34A; text-transform: uppercase; letter-spacing: 1px; }
-                    .title { font-size: 28px; font-weight: 900; color: #0F172A; margin: 0; }
-                    .subtitle { font-size: 13px; color: #64748B; margin-top: 5px; font-weight: 500; }
-                    .outlay-box { background: #ECFDF5; border: 1.5px solid #A7F3D0; border-radius: 14px; padding: 15px; text-align: right; min-width: 200px; }
-                    .outlay-title { font-size: 11px; font-weight: 800; color: #047857; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px; }
-                    .outlay-amount { font-size: 26px; font-weight: 900; color: #065F46; }
-                    .section-title { font-size: 14px; font-weight: 900; color: #064E3B; text-transform: uppercase; border-bottom: 2px solid #E2E8F0; padding-bottom: 6px; margin-top: 35px; margin-bottom: 15px; letter-spacing: 0.5px; }
-                    table { width: 100%; border-collapse: collapse; margin-bottom: 25px; }
-                    th { background: #F8FAFC; text-align: left; padding: 12px 14px; font-size: 11px; font-weight: 800; color: #475569; border-bottom: 1.5px solid #E2E8F0; text-transform: uppercase; }
-                    td { padding: 12px 14px; font-size: 13px; color: #334155; border-bottom: 1px solid #F1F5F9; }
-                    .badge { background: #EFF6FF; color: #1E40AF; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
-                    .balance-positive { color: #16A34A; font-weight: 800; }
-                    .balance-negative { color: #DC2626; font-weight: 800; }
-                    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
-                    .footer { text-align: center; font-size: 11px; color: #94A3B8; margin-top: 60px; border-top: 1px solid #E2E8F0; padding-top: 20px; font-weight: 500; }
-                </style>
-            </head>
-            <body>
-                <div class="header">
-                    <div>
-                        <div class="logo-area">
-                            <span class="logo" style="font-weight: 900; color: #064E3B;">CliKs</span>
-                            <span class="logo-sub" style="font-weight: 700; color: #16A34A; margin-left: 5px;">Business</span>
-                        </div>
-                        <h1 class="title" style="margin-top: 15px;">${activeSplit.title}</h1>
-                        <p class="subtitle">${activeSplit.description || 'Split Ticket Statement'}</p>
-                    </div>
-                    <div class="outlay-box">
-                        <div class="outlay-title">Total Outlay</div>
-                        <div class="outlay-amount">${activeSplit.currencySymbol}${groupTotal.toLocaleString()}</div>
-                    </div>
-                </div>
-
-                <div class="grid-2">
-                    <div>
-                        <div class="section-title">Individual Balances</div>
-                        <div style={{ overflowX: "auto", width: "100%" }}><table>
-                            <thead>
-                                <tr>
-                                    <th style="text-align: left;">Member</th>
-                                    <th style="text-align: right;">Net Balance</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${memberBalancesHTML}
-                            </tbody>
-                        </table></div>
-                    </div>
-                    <div>
-                        <div class="section-title">Simplified Debts</div>
-                        <div style={{ overflowX: "auto", width: "100%" }}><table>
-                            <thead>
-                                <tr>
-                                    <th style="text-align: left;">Debt Settlement</th>
-                                    <th style="text-align: right;">Amount</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${debtsHTML}
-                            </tbody>
-                        </table></div>
-                    </div>
-                </div>
-
-                <div class="section-title">Logged Expenses Ledger</div>
-                <div style={{ overflowX: "auto", width: "100%" }}><table>
-                    <thead>
-                        <tr>
-                            <th style="width: 15%;">Date</th>
-                            <th style="width: 40%;">Description</th>
-                            <th style="width: 20%;">Paid By</th>
-                            <th style="width: 13%;">Protocol</th>
-                            <th style="text-align: right; width: 12%;">Amount</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${expensesHTML}
-                    </tbody>
-                </table></div>
-
-                <div class="footer">
-                    Generated via CLIKS Business Ledger on ${new Date().toLocaleDateString('en-IN', { dateStyle: 'full' })}. All rights reserved.
-                </div>
-            </body>
-            </html>
-        `);
-
-        printWindow.document.close();
-        setTimeout(() => {
-            printWindow.print();
-        }, 300);
+        requestPdfDownload({
+            filename: `${safeTitle}_Statement.pdf`,
+            source: () => generateSplitStatementPdfBytes({
+                split: activeSplit,
+                groupTotal,
+                participants: activeSplit.participants || [],
+                calculatedBalances,
+                primaryExpenses,
+                settlements,
+                getParticipantName,
+                getParticipantEmail,
+            }),
+        });
     };
 
     const hasInvalidCustomShares = expenseForm.splitType === 'custom' && (
@@ -1879,7 +1768,7 @@ const BusinessSplitCollect = () => {
             {/* Header Dashboard Banner */}
             <div className="split-header-wrapper" style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.359rem' }}>
                 <div className="split-header-text">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.544rem', marginBottom: '0.181rem' }}>
+                    <div data-tour="split-heading" style={{ display: 'flex', alignItems: 'center', gap: '0.544rem', marginBottom: '0.181rem' }}>
                         <div style={{ 
                             width: '36px', 
                             height: '36px', 
@@ -1894,7 +1783,7 @@ const BusinessSplitCollect = () => {
                         }}>
                             <CreditCard size={18} />
                         </div>
-                        <h1 data-tour="split-heading" style={{ fontSize: '1.269rem', fontWeight: '850', color: 'var(--text-main, #064E3B)', letterSpacing: '-0.02em', margin: 0 }}>Splitwise & Collect</h1>
+                        <h1 style={{ fontSize: '1.269rem', fontWeight: '850', color: 'var(--text-main, #064E3B)', letterSpacing: '-0.02em', margin: 0 }}>Splitwise & Collect</h1>
                     </div>
                     <p style={{ color: '#64748B', fontSize: '0.725rem', fontWeight: '500', margin: 0 }}>Divide collaborative bills, track expenses, and simplify balances with team members.</p>
                 </div>
@@ -2620,6 +2509,8 @@ const BusinessSplitCollect = () => {
                                         <button 
                                             onClick={handleShareGroup}
                                             title="Share Split Summary"
+                                            aria-label="Share statement"
+                                            aria-haspopup="dialog"
                                             style={{ background: 'white', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '0.408rem', cursor: 'pointer', color: '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                                         >
                                             <Share2 size={14} />
@@ -2982,17 +2873,51 @@ const BusinessSplitCollect = () => {
                                                                         </h5>
 
                                                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.498rem' }}>
-                                                                            {activeSplit.participants.map(m => {
-                                                                                const bal = sessionBalances.members[m] || 0;
+                                                                            {activeSplit.participants.map((m, mIdx) => {
+                                                                                const mName = getParticipantName(m);
+                                                                                const mEmail = getParticipantEmail(m);
+                                                                                const bal = sessionBalances.members[mName] ?? (mEmail ? sessionBalances.members[mEmail] : undefined) ?? 0;
                                                                                 return (
-                                                                                    <div key={m} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                                                        <span style={{ fontWeight: '750', color: '#334155', fontSize: '0.743rem' }}>{m}</span>
+                                                                                    <div key={mEmail || mName || mIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                                                        <span style={{ fontWeight: '750', color: '#334155', fontSize: '0.743rem' }}>{mName}</span>
                                                                                         <span style={{
                                                                                             fontWeight: '900',
                                                                                             fontSize: '0.743rem',
                                                                                             color: bal > 0.01 ? '#059669' : bal < -0.01 ? '#DC2626' : '#64748B'
                                                                                         }}>
                                                                                             {bal > 0.01 ? '+' : ''}{activeSplit.currencySymbol || '₹'}{bal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                                                        </span>
+                                                                                    </div>
+                                                                                );
+                                                                            })}
+                                                                        </div>
+                                                                    </div>
+
+                                                                    {/* 1b. SHARE ALLOCATIONS card */}
+                                                                    <div style={{ background: '#F8FAFC', borderRadius: '18px', border: '1px solid #E2E8F0', padding: '1.042rem' }}>
+                                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.68rem' }}>
+                                                                            <h5 style={{ margin: 0, fontSize: '0.68rem', fontWeight: '900', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                                                                Share Allocations
+                                                                            </h5>
+                                                                            <span style={{ fontSize: '0.65rem', fontWeight: '750', color: '#475569' }}>
+                                                                                {splitBadgeText}
+                                                                            </span>
+                                                                        </div>
+                                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                                                                            {activeSplit.participants.map((m, mIdx) => {
+                                                                                const mName = getParticipantName(m);
+                                                                                const mEmail = getParticipantEmail(m);
+                                                                                const numParticipants = activeSplit.participants?.length || 1;
+                                                                                const shareVal = (e.shares && (e.shares[mName] !== undefined || (mEmail && e.shares[mEmail] !== undefined)))
+                                                                                    ? (parseFloat(e.shares[mName] ?? e.shares[mEmail]) || 0)
+                                                                                    : (e.splitType && !e.splitType.toLowerCase().includes('equal')
+                                                                                        ? (parseFloat(e.shares?.[mName] ?? (mEmail ? e.shares?.[mEmail] : 0)) || 0)
+                                                                                        : ((parseFloat(e.amount) || 0) / numParticipants));
+                                                                                return (
+                                                                                    <div key={mEmail || mName || mIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                                                        <span style={{ fontWeight: '700', color: '#334155', fontSize: '0.743rem' }}>{mName}</span>
+                                                                                        <span style={{ fontWeight: '800', fontSize: '0.743rem', color: '#0F172A' }}>
+                                                                                            {activeSplit.currencySymbol || '₹'}{shareVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                                                         </span>
                                                                                     </div>
                                                                                 );
@@ -4424,278 +4349,269 @@ const BusinessSplitCollect = () => {
             </AnimatePresence>
 
             {/* ──────── MODAL: ADD EXPENSE ──────── */}
-            <AnimatePresence>
-                {isAddExpenseModalOpen && activeSplit && (
-                    <div style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.4)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-                        <Motion.div
-                            initial={{ opacity: 0, scale: 0.95 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.95 }}
-                            style={{ background: 'white', width: '100%', maxWidth: '520px', borderRadius: '18px', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', overflow: 'hidden', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}
-                        >
-                            <div style={{ padding: '1.133rem 1.359rem', borderBottom: '1px solid #F1F5F9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-                                <h3 style={{ fontSize: '1.042rem', fontWeight: '900', color: '#064E3B', margin: 0 }}>{editingExpenseId ? 'Edit Expense Item' : 'Record Expense'}</h3>
-                                <button style={{ background: '#F1F5F9', border: 'none', borderRadius: '10px', padding: '0.363rem', cursor: 'pointer', color: '#475569' }} onClick={closeExpenseModal}><X size={18} /></button>
+            <BookEntryDialog
+                open={isAddExpenseModalOpen && Boolean(activeSplit)}
+                titleId="split-expense-dialog-title"
+                title={editingExpenseId ? 'Edit Expense Item' : 'Record Expense'}
+                icon={Plus}
+                closeLabel="Close expense form"
+                onClose={closeExpenseModal}
+            >
+                {activeSplit && (
+                    <form onSubmit={handleAddExpense} className="book-entry-form">
+                        <div className="book-entry-fields">
+                            <div>
+                                <label htmlFor="split-expense-description" className="book-entry-label">Expense Description</label>
+                                <input
+                                    id="split-expense-description"
+                                    required
+                                    type="text"
+                                    placeholder="e.g. Dinner, Uber, Flight ticket"
+                                    value={expenseForm.title}
+                                    onChange={(e) => setExpenseForm({ ...expenseForm, title: e.target.value })}
+                                    className="book-entry-input"
+                                />
                             </div>
-                            
-                            <form onSubmit={handleAddExpense} style={{ padding: '1.359rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.133rem', flex: 1, background: '#FAFAFA' }}>
-                                
-                                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.68rem' }}>
-                                    <div>
-                                        <label style={{ display: 'block', fontSize: '0.634rem', fontWeight: '850', color: '#64748B', textTransform: 'uppercase', marginBottom: '0.317rem' }}>Expense Description</label>
-                                        <input 
-                                            required
-                                            type="text" 
-                                            placeholder="e.g. Dinner, Uber, Flight ticket"
-                                            value={expenseForm.title}
-                                            onChange={(e) => setExpenseForm({ ...expenseForm, title: e.target.value })}
-                                            style={{ width: '100%', padding: '0.68rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', boxSizing: 'border-box', fontWeight: '700', fontSize: '0.797rem' }}
-                                        />
-                                    </div>
-                                    <div>
-                                        <label style={{ display: 'block', fontSize: '0.634rem', fontWeight: '850', color: '#64748B', textTransform: 'uppercase', marginBottom: '0.317rem' }}>Amount ({activeSplit.currencySymbol})</label>
-                                        <input 
-                                            required
-                                            type="text" 
-                                            inputMode="decimal"
-                                            placeholder="0.00"
-                                            value={expenseForm.amount}
-                                            onChange={handleAmountChange}
-                                            style={{ width: '100%', padding: '0.68rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', boxSizing: 'border-box', fontWeight: '900', color: '#1B6B3A', fontSize: '0.861rem' }}
-                                        />
-                                    </div>
-                                </div>
-
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.68rem' }}>
-                                    <div>
-                                        <label style={{ display: 'block', fontSize: '0.634rem', fontWeight: '850', color: '#64748B', textTransform: 'uppercase', marginBottom: '0.317rem' }}>Who Paid?</label>
-                                        <select 
-                                            value={expenseForm.paidBy}
-                                            onChange={(e) => setExpenseForm({ ...expenseForm, paidBy: e.target.value })}
-                                            style={{ width: '100%', padding: '0.68rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: 'white', outline: 'none', fontWeight: '600' }}
-                                        >
-                                            {activeSplit.participants.map((p, idx) => {
-                                                const pName = getParticipantName(p);
-                                                const pEmail = getParticipantEmail(p);
-                                                return (
-                                                    <option key={pEmail || pName || idx} value={pName}>
-                                                        {pName} {pEmail ? `(${pEmail})` : ''}
-                                                    </option>
-                                                );
-                                            })}
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label style={{ display: 'block', fontSize: '0.634rem', fontWeight: '850', color: '#64748B', textTransform: 'uppercase', marginBottom: '0.317rem' }}>Date</label>
-                                        <input 
-                                            type="date"
-                                            value={expenseForm.date}
-                                            onChange={(e) => setExpenseForm({ ...expenseForm, date: e.target.value })}
-                                            style={{ width: '100%', padding: '0.68rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', boxSizing: 'border-box', fontWeight: '600' }}
-                                        />
-                                    </div>
-                                </div> {/* End Grid */}
-
-                                {/* ATTACH YOUR EXPENSES */}
+                            <div className="book-entry-grid">
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '0.634rem', fontWeight: '850', color: '#64748B', textTransform: 'uppercase', marginBottom: '0.317rem' }}>
-                                        ATTACH YOUR EXPENSES
-                                    </label>
-                                    
-                                    <input 
-                                        id="expense-attachment-input"
-                                        type="file"
-                                        accept="image/png,image/jpeg,image/webp,application/pdf"
-                                        style={{ display: 'none' }}
-                                        onChange={handleFileChange}
+                                    <label htmlFor="split-expense-amount" className="book-entry-label">Amount ({activeSplit.currencySymbol})</label>
+                                    <input
+                                        id="split-expense-amount"
+                                        required
+                                        type="text"
+                                        inputMode="decimal"
+                                        placeholder="0.00"
+                                        value={expenseForm.amount}
+                                        onChange={handleAmountChange}
+                                        className="book-entry-input book-entry-amount"
                                     />
-
-                                    {expenseForm.attachmentFile || expenseForm.attachmentName ? (
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.68rem 0.906rem', background: '#ECFDF5', border: '1.5px solid #A7F3D0', borderRadius: '12px' }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                                                <FileText size={18} style={{ color: '#059669', flexShrink: 0 }} />
-                                                <div style={{ minWidth: 0 }}>
-                                                    <div style={{ fontSize: '0.743rem', fontWeight: '850', color: '#064E3B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                        {expenseForm.attachmentName}
-                                                    </div>
-                                                    {expenseForm.attachmentSizeKb && (
-                                                        <div style={{ fontSize: '0.616rem', fontWeight: '750', color: '#047857' }}>
-                                                            {expenseForm.attachmentSizeKb} KB
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            <button 
-                                                type="button" 
-                                                onClick={handleRemoveFile}
-                                                style={{ border: 'none', background: '#D1FAE5', color: '#065F46', padding: '4px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginLeft: '8px' }}
-                                                title="Remove attachment"
-                                            >
-                                                <X size={14} />
-                                            </button>
-                                        </div>
-                                    ) : (
-                                        <div 
-                                            onClick={() => document.getElementById('expense-attachment-input')?.click()}
-                                            style={{ 
-                                                border: '1.5px dashed #CBD5E1', 
-                                                borderRadius: '12px', 
-                                                padding: '0.816rem', 
-                                                textAlign: 'center', 
-                                                cursor: 'pointer', 
-                                                background: '#FFFFFF',
-                                                transition: 'all 0.2s',
-                                                display: 'flex',
-                                                flexDirection: 'column',
-                                                alignItems: 'center',
-                                                gap: '4px'
-                                            }}
-                                            onMouseOver={(e) => { e.currentTarget.style.borderColor = '#10B981'; e.currentTarget.style.background = '#F0FDF4'; }}
-                                            onMouseOut={(e) => { e.currentTarget.style.borderColor = '#CBD5E1'; e.currentTarget.style.background = '#FFFFFF'; }}
-                                        >
-                                            <Upload size={18} style={{ color: '#059669' }} />
-                                            <span style={{ fontSize: '0.725rem', fontWeight: '800', color: '#334155' }}>Click to upload invoice / receipt copy</span>
-                                            <span style={{ fontSize: '0.616rem', color: '#94A3B8', fontWeight: '600' }}>Supports PNG, JPG, WEBP, or PDF (up to 20MB)</span>
-                                        </div>
-                                    )}
                                 </div>
-
-                                {/* Split Type Protocol */}
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '0.634rem', fontWeight: '850', color: '#64748B', textTransform: 'uppercase', marginBottom: '0.453rem' }}>Splitting Protocol</label>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.453rem' }}>
-                                        <button 
-                                            type="button"
-                                            onClick={() => setExpenseForm({ ...expenseForm, splitType: 'equal' })}
-                                            style={{ 
-                                                padding: '0.544rem', borderRadius: '10px', 
-                                                border: expenseForm.splitType === 'equal' ? '2px solid #1B6B3A' : '1px solid #E2E8F0',
-                                                background: expenseForm.splitType === 'equal' ? 'white' : '#F8FAFC', 
-                                                fontWeight: '800', fontSize: '0.725rem', cursor: 'pointer', color: expenseForm.splitType === 'equal' ? '#1B6B3A' : '#475569'
-                                            }}
-                                        >
-                                            Split Equally
-                                        </button>
-                                        <button 
-                                            type="button"
-                                            onClick={() => setExpenseForm({ ...expenseForm, splitType: 'custom' })}
-                                            style={{ 
-                                                padding: '0.544rem', borderRadius: '10px', 
-                                                border: expenseForm.splitType === 'custom' ? '2px solid #1B6B3A' : '1px solid #E2E8F0',
-                                                background: expenseForm.splitType === 'custom' ? 'white' : '#F8FAFC', 
-                                                fontWeight: '800', fontSize: '0.725rem', cursor: 'pointer', color: expenseForm.splitType === 'custom' ? '#1B6B3A' : '#475569'
-                                            }}
-                                        >
-                                            Customize Shares
-                                        </button>
-                                    </div>
+                                    <label htmlFor="split-expense-date" className="book-entry-label">Date</label>
+                                    <input
+                                        id="split-expense-date"
+                                        type="date"
+                                        value={expenseForm.date}
+                                        onChange={(e) => setExpenseForm({ ...expenseForm, date: e.target.value })}
+                                        className="book-entry-input"
+                                    />
                                 </div>
-
-                                {/* Dynamic Shares Breakdown */}
-                                <div style={{ background: '#F8FAFC', borderRadius: '16px', padding: '0.906rem', border: '1px solid #E2E8F0' }}>
-                                    <h4 style={{ margin: '0 0 0.68rem 0', fontSize: '0.68rem', fontWeight: '900', color: '#475569', textTransform: 'uppercase' }}>Shares Allocations</h4>
-                                    
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.544rem' }}>
-                                        {activeSplit.participants.map((p, idx) => {
-                                            const pName = getParticipantName(p);
-                                            const pEmail = getParticipantEmail(p);
-                                            const totalAmt = parseFloat(expenseForm.amount) || 0;
-                                            const equalShare = totalAmt / activeSplit.participants.length;
-                                            return (
-                                                <div key={pEmail || pName || idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                    <span style={{ fontSize: '0.743rem', fontWeight: '750', color: '#1F2937' }}>
-                                                        {pName} {pEmail ? <span style={{ fontSize: '0.634rem', color: '#64748B', fontWeight: 'normal' }}>({pEmail})</span> : null}
-                                                    </span>
-                                                    
-                                                    {expenseForm.splitType === 'equal' ? (
-                                                        <span style={{ fontSize: '0.77rem', fontWeight: '900', color: '#1E293B' }}>
-                                                            {activeSplit.currencySymbol}{Number.isFinite(equalShare) ? equalShare.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
-                                                        </span>
-                                                    ) : (
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                                            <span style={{ fontSize: '0.77rem', fontWeight: '850', color: '#64748B' }}>{activeSplit.currencySymbol}</span>
-                                                            <input 
-                                                                required
-                                                                type="number"
-                                                                min="0"
-                                                                step="any"
-                                                                inputMode="decimal"
-                                                                placeholder="0.00"
-                                                                value={expenseForm.shares[pName] ?? (pEmail ? expenseForm.shares[pEmail] : '') ?? ''}
-                                                                onKeyDown={(e) => { if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault(); }}
-                                                                onChange={(e) => {
-                                                                    let val = e.target.value;
-                                                                    if (Number(val) < 0) return;
-                                                                    val = val.replace(/[^0-9.]/g, '');
-                                                                    if (Number(val) < 0) return;
-                                                                    const parts = val.split('.');
-                                                                    if (parts.length > 2) val = parts[0] + '.' + parts.slice(1).join('');
-                                                                    let intPart = parts[0] || '';
-                                                                    if (intPart.length > 12) intPart = intPart.slice(0, 12);
-                                                                    let decPart = parts[1] !== undefined ? '.' + parts[1].slice(0, 2) : '';
-                                                                    const cleanVal = intPart + decPart;
-                                                                    if (Number(cleanVal) < 0) return;
-                                                                    const newShares = { ...expenseForm.shares };
-                                                                    newShares[pName] = cleanVal;
-                                                                    if (pEmail) newShares[pEmail] = cleanVal;
-                                                                    setExpenseForm({ ...expenseForm, shares: newShares });
-                                                                }}
-                                                                style={{ width: '100px', padding: '0.317rem 0.453rem', borderRadius: '8px', border: '1px solid #CBD5E1', outline: 'none', fontWeight: '900', textAlign: 'right', fontSize: '0.743rem', color: '#1B6B3A' }}
-                                                            />
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-
-                                    {/* Custom Shares Sum Warning */}
-                                    {expenseForm.splitType === 'custom' && (() => {
-                                        const totalAmt = parseFloat(expenseForm.amount) || 0;
-                                        const sum = activeSplit.participants.reduce((s, p) => {
-                                            const pName = getParticipantName(p);
-                                            const pEmail = getParticipantEmail(p);
-                                            return s + (parseFloat(expenseForm.shares[pName] ?? (pEmail ? expenseForm.shares[pEmail] : 0)) || 0);
-                                        }, 0);
-                                        const difference = totalAmt - sum;
+                            </div>
+                            <div>
+                                <label htmlFor="split-expense-payer" className="book-entry-label">Who Paid?</label>
+                                <select
+                                    id="split-expense-payer"
+                                    value={expenseForm.paidBy}
+                                    onChange={(e) => setExpenseForm({ ...expenseForm, paidBy: e.target.value })}
+                                    className="book-entry-input"
+                                >
+                                    {activeSplit.participants.map((p, idx) => {
+                                        const pName = getParticipantName(p);
+                                        const pEmail = getParticipantEmail(p);
                                         return (
-                                            <div style={{ marginTop: '0.906rem', paddingTop: '0.68rem', borderTop: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: '6px', color: Math.abs(difference) < 0.1 ? '#059669' : '#DC2626' }}>
-                                                <AlertCircle size={14} />
-                                                <span style={{ fontSize: '0.68rem', fontWeight: '800' }}>
-                                                    {Math.abs(difference) < 0.1 
-                                                        ? 'All allocations match total perfectly!' 
-                                                        : `Allocated: ${activeSplit.currencySymbol}${Number.isFinite(sum) ? sum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'} (${difference > 0 ? 'Remaining' : 'Over'}: ${activeSplit.currencySymbol}${Number.isFinite(difference) ? Math.abs(difference).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'})`
-                                                    }
+                                            <option key={pEmail || pName || idx} value={pName}>
+                                                {pName} {pEmail ? `(${pEmail})` : ''}
+                                            </option>
+                                        );
+                                    })}
+                                </select>
+                            </div>
+
+                            {/* ATTACH YOUR EXPENSES */}
+                            <div>
+                                <label className="book-entry-label">
+                                    ATTACH YOUR EXPENSES
+                                </label>
+
+                                <input
+                                    id="expense-attachment-input"
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp,application/pdf"
+                                    style={{ display: 'none' }}
+                                    onChange={handleFileChange}
+                                />
+
+                                {expenseForm.attachmentFile || expenseForm.attachmentName ? (
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.68rem 0.906rem', background: '#ECFDF5', border: '1.5px solid #A7F3D0', borderRadius: '12px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                                            <FileText size={18} style={{ color: '#059669', flexShrink: 0 }} />
+                                            <div style={{ minWidth: 0 }}>
+                                                <div style={{ fontSize: '0.743rem', fontWeight: '850', color: '#064E3B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                    {expenseForm.attachmentName}
+                                                </div>
+                                                {expenseForm.attachmentSizeKb && (
+                                                    <div style={{ fontSize: '0.616rem', fontWeight: '750', color: '#047857' }}>
+                                                        {expenseForm.attachmentSizeKb} KB
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={handleRemoveFile}
+                                            style={{ border: 'none', background: '#D1FAE5', color: '#065F46', padding: '4px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginLeft: '8px' }}
+                                            title="Remove attachment"
+                                        >
+                                            <X size={14} />
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div
+                                        onClick={() => document.getElementById('expense-attachment-input')?.click()}
+                                        style={{
+                                            border: '1.5px dashed #CBD5E1',
+                                            borderRadius: '12px',
+                                            padding: '0.816rem',
+                                            textAlign: 'center',
+                                            cursor: 'pointer',
+                                            background: '#FFFFFF',
+                                            transition: 'all 0.2s',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            alignItems: 'center',
+                                            gap: '4px'
+                                        }}
+                                        onMouseOver={(e) => { e.currentTarget.style.borderColor = '#10B981'; e.currentTarget.style.background = '#F0FDF4'; }}
+                                        onMouseOut={(e) => { e.currentTarget.style.borderColor = '#CBD5E1'; e.currentTarget.style.background = '#FFFFFF'; }}
+                                    >
+                                        <Upload size={18} style={{ color: '#059669' }} />
+                                        <span style={{ fontSize: '0.725rem', fontWeight: '800', color: '#334155' }}>Click to upload invoice / receipt copy</span>
+                                        <span style={{ fontSize: '0.616rem', color: '#94A3B8', fontWeight: '600' }}>Supports PNG, JPG, WEBP, or PDF (up to 20MB)</span>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Split Type Protocol */}
+                            <div>
+                                <label className="book-entry-label">Splitting Protocol</label>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.453rem' }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setExpenseForm({ ...expenseForm, splitType: 'equal' })}
+                                        style={{
+                                            padding: '0.544rem', borderRadius: '10px',
+                                            border: expenseForm.splitType === 'equal' ? '2px solid #1B6B3A' : '1px solid #E2E8F0',
+                                            background: expenseForm.splitType === 'equal' ? 'white' : '#F8FAFC',
+                                            fontWeight: '800', fontSize: '0.725rem', cursor: 'pointer', color: expenseForm.splitType === 'equal' ? '#1B6B3A' : '#475569'
+                                        }}
+                                    >
+                                        Split Equally
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setExpenseForm({ ...expenseForm, splitType: 'custom' })}
+                                        style={{
+                                            padding: '0.544rem', borderRadius: '10px',
+                                            border: expenseForm.splitType === 'custom' ? '2px solid #1B6B3A' : '1px solid #E2E8F0',
+                                            background: expenseForm.splitType === 'custom' ? 'white' : '#F8FAFC',
+                                            fontWeight: '800', fontSize: '0.725rem', cursor: 'pointer', color: expenseForm.splitType === 'custom' ? '#1B6B3A' : '#475569'
+                                        }}
+                                    >
+                                        Customize Shares
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Dynamic Shares Breakdown */}
+                            <div style={{ background: '#F8FAFC', borderRadius: '16px', padding: '0.906rem', border: '1px solid #E2E8F0' }}>
+                                <h4 style={{ margin: '0 0 0.68rem 0', fontSize: '0.68rem', fontWeight: '900', color: '#475569', textTransform: 'uppercase' }}>Shares Allocations</h4>
+
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.544rem' }}>
+                                    {activeSplit.participants.map((p, idx) => {
+                                        const pName = getParticipantName(p);
+                                        const pEmail = getParticipantEmail(p);
+                                        const totalAmt = parseFloat(expenseForm.amount) || 0;
+                                        const equalShare = totalAmt / activeSplit.participants.length;
+                                        return (
+                                            <div key={pEmail || pName || idx} className="split-expense-share-row">
+                                                <span style={{ fontSize: '0.743rem', fontWeight: '750', color: '#1F2937' }}>
+                                                    {pName} {pEmail ? <span style={{ fontSize: '0.634rem', color: '#64748B', fontWeight: 'normal' }}>({pEmail})</span> : null}
                                                 </span>
+
+                                                {expenseForm.splitType === 'equal' ? (
+                                                    <span style={{ fontSize: '0.77rem', fontWeight: '900', color: '#1E293B' }}>
+                                                        {activeSplit.currencySymbol}{Number.isFinite(equalShare) ? equalShare.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
+                                                    </span>
+                                                ) : (
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                                        <span style={{ fontSize: '0.77rem', fontWeight: '850', color: '#64748B' }}>{activeSplit.currencySymbol}</span>
+                                                        <input
+                                                            required
+                                                            type="number"
+                                                            min="0"
+                                                            step="any"
+                                                            inputMode="decimal"
+                                                            placeholder="0.00"
+                                                            value={expenseForm.shares[pName] ?? (pEmail ? expenseForm.shares[pEmail] : '') ?? ''}
+                                                            onKeyDown={(e) => { if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault(); }}
+                                                            onChange={(e) => {
+                                                                let val = e.target.value;
+                                                                if (Number(val) < 0) return;
+                                                                val = val.replace(/[^0-9.]/g, '');
+                                                                if (Number(val) < 0) return;
+                                                                const parts = val.split('.');
+                                                                if (parts.length > 2) val = parts[0] + '.' + parts.slice(1).join('');
+                                                                let intPart = parts[0] || '';
+                                                                if (intPart.length > 12) intPart = intPart.slice(0, 12);
+                                                                let decPart = parts[1] !== undefined ? '.' + parts[1].slice(0, 2) : '';
+                                                                const cleanVal = intPart + decPart;
+                                                                if (Number(cleanVal) < 0) return;
+                                                                const newShares = { ...expenseForm.shares };
+                                                                newShares[pName] = cleanVal;
+                                                                if (pEmail) newShares[pEmail] = cleanVal;
+                                                                setExpenseForm({ ...expenseForm, shares: newShares });
+                                                            }}
+                                                            className="book-entry-input book-entry-amount split-expense-share-input"
+                                                        />
+                                                    </div>
+                                                )}
                                             </div>
                                         );
-                                    })()}
+                                    })}
                                 </div>
 
-                                <button 
-                                    type="submit"
-                                    disabled={hasInvalidCustomShares}
-                                    style={{ 
-                                        width: '100%', 
-                                        padding: '0.68rem', 
-                                        borderRadius: '12px', 
-                                        background: hasInvalidCustomShares ? '#94A3B8' : 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', 
-                                        color: 'white', 
-                                        border: 'none', 
-                                        fontWeight: '850', 
-                                        fontSize: '0.797rem', 
-                                        cursor: hasInvalidCustomShares ? 'not-allowed' : 'pointer', 
-                                        marginTop: '0.453rem',
-                                        opacity: hasInvalidCustomShares ? 0.6 : 1
-                                    }}
-                                >
-                                    {editingExpenseId ? 'Save Changes' : 'Log Expense'}
-                                </button>
-                            </form>
-                        </Motion.div>
-                    </div>
+                                {/* Custom Shares Sum Warning */}
+                                {expenseForm.splitType === 'custom' && (() => {
+                                    const totalAmt = parseFloat(expenseForm.amount) || 0;
+                                    const sum = activeSplit.participants.reduce((s, p) => {
+                                        const pName = getParticipantName(p);
+                                        const pEmail = getParticipantEmail(p);
+                                        return s + (parseFloat(expenseForm.shares[pName] ?? (pEmail ? expenseForm.shares[pEmail] : 0)) || 0);
+                                    }, 0);
+                                    const difference = totalAmt - sum;
+                                    return (
+                                        <div style={{ marginTop: '0.906rem', paddingTop: '0.68rem', borderTop: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: '6px', color: Math.abs(difference) < 0.1 ? '#059669' : '#DC2626' }}>
+                                            <AlertCircle size={14} />
+                                            <span style={{ fontSize: '0.68rem', fontWeight: '800' }}>
+                                                {Math.abs(difference) < 0.1
+                                                    ? 'All allocations match total perfectly!'
+                                                    : `Allocated: ${activeSplit.currencySymbol}${Number.isFinite(sum) ? sum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'} (${difference > 0 ? 'Remaining' : 'Over'}: ${activeSplit.currencySymbol}${Number.isFinite(difference) ? Math.abs(difference).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'})`
+                                                }
+                                            </span>
+                                        </div>
+                                    );
+                                })()}
+                            </div>
+                        </div>
+                        <div className="book-entry-actions">
+                            <button
+                                type="button"
+                                className="book-entry-cancel"
+                                onClick={closeExpenseModal}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                className="book-entry-submit"
+                                disabled={hasInvalidCustomShares}
+                            >
+                                {editingExpenseId ? 'Save Changes' : 'Log Expense'}
+                            </button>
+                        </div>
+                    </form>
                 )}
-            </AnimatePresence>
+            </BookEntryDialog>
 
             {/* ──────── MODAL: CUSTOM PAY SETTLEMENT ──────── */}
             <AnimatePresence>
@@ -4968,6 +4884,17 @@ const BusinessSplitCollect = () => {
                                             download={previewAttachment.name || 'document'}
                                             target="_blank"
                                             rel="noopener noreferrer"
+                                            onClick={(e) => {
+                                                if (isPdfFile(previewAttachment.url) || isPdfFile(previewAttachment.name)) {
+                                                    e.preventDefault();
+                                                    const filename = previewAttachment.name || 'document.pdf';
+                                                    requestPdfDownload({
+                                                        filename,
+                                                        source: previewAttachment.url,
+                                                        onNormalDownload: () => triggerUrlFileDownload(previewAttachment.url, previewAttachment.name || 'document', '_blank'),
+                                                    });
+                                                }
+                                            }}
                                             style={{ 
                                                 display: 'inline-flex', 
                                                 alignItems: 'center', 
@@ -5008,7 +4935,7 @@ const BusinessSplitCollect = () => {
 
                             {/* Modal Content */}
                             <div style={{ flex: 1, padding: '0.906rem', background: '#0F172A', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', overflow: 'auto', minHeight: '340px' }}>
-                                {isPdfFile(previewAttachment.url || previewAttachment.name) ? (
+                                {isPdfFile(previewAttachment.url) || isPdfFile(previewAttachment.name) ? (
                                     <div className="w-full h-full flex flex-col items-center justify-center">
                                         <iframe 
                                             src={previewAttachment.url}
@@ -5023,6 +4950,15 @@ const BusinessSplitCollect = () => {
                                                 target="_blank" 
                                                 rel="noopener noreferrer" 
                                                 download={previewAttachment.name || 'document.pdf'}
+                                                onClick={(e) => {
+                                                    e.preventDefault();
+                                                    const filename = previewAttachment.name || 'document.pdf';
+                                                    requestPdfDownload({
+                                                        filename,
+                                                        source: previewAttachment.url,
+                                                        onNormalDownload: () => triggerUrlFileDownload(previewAttachment.url, filename, '_blank'),
+                                                    });
+                                                }}
                                                 className="font-bold text-emerald-400 hover:underline"
                                             >
                                                 click here to download or open directly
@@ -5041,6 +4977,9 @@ const BusinessSplitCollect = () => {
                     </div>
                 )}
             </AnimatePresence>
+
+            <ShareStatementDialog statement={shareStatement} onClose={() => setShareStatement(null)} />
+            <DownloadDocumentModal {...downloadModalProps} />
 
         </div>
     );

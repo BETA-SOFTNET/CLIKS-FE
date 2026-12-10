@@ -47,8 +47,8 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-it('defines the 60 required guides and shares the Report aliases', () => {
-    expect(CHECKLIST_TOURS.flatMap(({ steps }) => steps).length + Object.keys(BIT_GUIDES).length).toBe(60);
+it('defines the 57 required guides and shares the Report aliases', () => {
+    expect(CHECKLIST_TOURS.flatMap(({ steps }) => steps).length + Object.keys(BIT_GUIDES).length).toBe(57);
     const report = CHECKLIST_TOURS.find(({ id }) => id === 'page_books');
     expect(['/books', '/books/report', '/books/reports'].every(report.matchPath)).toBe(true);
     expect(CHECKLIST_TOURS.find(({ id }) => id === 'page_social').steps.map(({ id }) => id))
@@ -68,7 +68,7 @@ it('waits for a clicked tool panel on a route without a page checklist', async (
         width: 140, height: 40, left: 0, top: 0, right: 140, bottom: 40,
     });
     const tick = (ms) => act(async () => vi.advanceTimersByTimeAsync(ms));
-    render(<MemoryRouter initialEntries={['/books/stock']}>
+    render(<MemoryRouter initialEntries={['/books/income']}>
         <OnboardingProvider checklist><Harness /></OnboardingProvider>
     </MemoryRouter>);
 

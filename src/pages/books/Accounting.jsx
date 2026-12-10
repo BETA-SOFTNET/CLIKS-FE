@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { DollarSign, IndianRupee, Trash2, Pencil, Briefcase, Plus, Search, Filter, X, ArrowUpDown, ChevronDown, SortAsc, SortDesc, TrendingUp, TrendingDown, PieChart, ShieldCheck, Bell, Home, Heart, ArrowUpRight } from 'lucide-react';
 import { useAuth } from '../../context';
-import { transactionsService, homeService, financePlusService, investmentsService, accountsService } from '../../services';
+import { transactionsService, homeService, financePlusService, investmentsService, accountsService, incomeService, expensesService } from '../../services';
+import { findMatchingBookRecord, normalizeEntryDate } from '../../lib/bookEntry';
+import { bookEntriesQuery } from '../../hooks/useBookEntries';
 import { useQueryClient, useQuery, useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 
-import MyWallet from './components/MyWallet';
 import BudgetPlanner from './components/BudgetPlanner';
 import BillsReminders from './components/BillsReminders';
 import FinancialGoals from './components/FinancialGoals';
@@ -18,6 +19,7 @@ import { plannedPaymentsService } from '../../services';
 import FinanceAnalytics from './components/FinanceAnalytics';
 import FinanceReports from './components/FinanceReports';
 import FinanceSettings from './components/FinanceSettings';
+import AccountingDescriptionCell, { AccountingDescriptionDialog, IncomeDetailsDialog } from './components/AccountingDescription';
 
 /* ─── Storage keys scoped per user ────────────────────────────── */
 const incomeKey = (uid) => `cliks_finance_income_v2_${uid}`;
@@ -62,22 +64,22 @@ const saveBtn = {
     boxShadow: '0 3px 10px rgba(27,107,58,0.22)',
 };
 
-const BLANK_INCOME = { 
-    name: '', 
-    description: '', 
-    date: '', 
-    time: '', 
-    schedule: 'Monthly', 
+const BLANK_INCOME = {
+    name: '',
+    description: '',
+    date: '',
+    time: '',
+    schedule: 'Monthly',
     amount: '',
     category: 'Other',
     walletId: ''
 };
-const BLANK_EXPENSE = { 
-    name: '', 
-    description: '', 
-    date: '', 
-    time: '', 
-    schedule: 'Monthly', 
+const BLANK_EXPENSE = {
+    name: '',
+    description: '',
+    date: '',
+    time: '',
+    schedule: 'Monthly',
     amount: '',
     category: 'Other',
     walletId: ''
@@ -157,7 +159,7 @@ const formatTimeDisplay = (timeVal, dateVal) => {
             if (!isNaN(d.getTime())) {
                 return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
             }
-        } catch {}
+        } catch { }
     }
     return '—';
 };
@@ -177,6 +179,7 @@ const Accounting = () => {
     const { data: pensionRecords = [] } = useQuery({ queryKey: ['pension-records'], queryFn: financePlusService.getPensionRecords, enabled: !!uid && uid !== 'guest' });
     const { data: notifications = [] } = useQuery({ queryKey: ['finance-notifications'], queryFn: financePlusService.getNotifications, enabled: !!uid && uid !== 'guest' });
     const { data: dbTransactions } = useQuery({ queryKey: ['transactions'], queryFn: () => transactionsService.getTransactions(), enabled: !!uid && uid !== 'guest' });
+    const { data: bookExpenseEntries = [] } = useQuery({ ...bookEntriesQuery('expense'), enabled: !!uid && uid !== 'guest' });
     const { data: plannedPayments = [], isLoading: isPlannedLoading } = useQuery({
         queryKey: ['planned-payments'],
         queryFn: async () => {
@@ -188,19 +191,24 @@ const Accounting = () => {
 
     // ── Mutations ───────────────────────────────────────────────────────────
 
-    const goalCreateMutation = useMutation({ mutationFn: (data) => financePlusService.createGoal(data), onSuccess: () => queryClient.invalidateQueries(['finance-goals']) });
-    const goalUpdateMutation = useMutation({ mutationFn: ({ id, data }) => financePlusService.updateGoal(id, data), onSuccess: () => queryClient.invalidateQueries(['finance-goals']) });
-    const goalDeleteMutation = useMutation({ mutationFn: (id) => financePlusService.deleteGoal(id), onSuccess: () => queryClient.invalidateQueries(['finance-goals']) });
+    const goalCreateMutation = useMutation({ mutationFn: (data) => financePlusService.createGoal(data), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['finance-goals'] }) });
+    const goalUpdateMutation = useMutation({ mutationFn: ({ id, data }) => financePlusService.updateGoal(id, data), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['finance-goals'] }) });
+    const goalDeleteMutation = useMutation({ mutationFn: (id) => financePlusService.deleteGoal(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['finance-goals'] }) });
 
-    const salaryMutation = useMutation({ mutationFn: (data) => financePlusService.createSalaryRecord(data), onSuccess: () => { queryClient.invalidateQueries(['salary-records']); queryClient.invalidateQueries(['finance-dashboard-enhanced']); queryClient.invalidateQueries(['transactions']); } });
-    const propertyMutation = useMutation({ mutationFn: (data) => financePlusService.createProperty(data), onSuccess: () => queryClient.invalidateQueries(['property-records']) });
-    const rentMutation = useMutation({ mutationFn: ({ id, ...data }) => financePlusService.recordRent(id, data), onSuccess: () => { queryClient.invalidateQueries(['property-records']); queryClient.invalidateQueries(['finance-dashboard-enhanced']); queryClient.invalidateQueries(['transactions']); } });
-    const pensionMutation = useMutation({ mutationFn: (data) => financePlusService.recordPension(data), onSuccess: () => { queryClient.invalidateQueries(['pension-records']); queryClient.invalidateQueries(['finance-dashboard-enhanced']); queryClient.invalidateQueries(['transactions']); } });
+    const salaryMutation = useMutation({ mutationFn: (data) => financePlusService.createSalaryRecord(data), onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['salary-records'] }); queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] }); queryClient.invalidateQueries({ queryKey: ['transactions'] }); } });
+    const propertyMutation = useMutation({ mutationFn: (data) => financePlusService.createProperty(data), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['property-records'] }) });
+    const rentMutation = useMutation({ mutationFn: ({ id, ...data }) => financePlusService.recordRent(id, data), onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['property-records'] }); queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] }); queryClient.invalidateQueries({ queryKey: ['transactions'] }); } });
+    const pensionMutation = useMutation({ mutationFn: (data) => financePlusService.recordPension(data), onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['pension-records'] }); queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] }); queryClient.invalidateQueries({ queryKey: ['transactions'] }); } });
 
-    const investmentCreateMutation = useMutation({ mutationFn: (data) => investmentsService.createInvestment(data), onSuccess: () => queryClient.invalidateQueries(['finance-dashboard-enhanced']) });
-    const investmentDeleteMutation = useMutation({ mutationFn: (id) => investmentsService.deleteInvestment(id), onSuccess: () => queryClient.invalidateQueries(['finance-dashboard-enhanced']) });
+    const refreshInvestments = () => {
+        queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
+        queryClient.invalidateQueries({ queryKey: ['investments'] });
+        queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
+    };
+    const investmentCreateMutation = useMutation({ mutationFn: (data) => investmentsService.createInvestment(data), onSuccess: refreshInvestments });
+    const investmentDeleteMutation = useMutation({ mutationFn: (id) => investmentsService.deleteInvestment(id), onSuccess: refreshInvestments });
 
-    const accountUpdateMutation = useMutation({ mutationFn: ({ id, data }) => accountsService.updateAccount(id, data), onSuccess: () => { queryClient.invalidateQueries(['finance-dashboard-enhanced']); queryClient.invalidateQueries(['transactions']); } });
+    const accountUpdateMutation = useMutation({ mutationFn: ({ id, data }) => accountsService.updateAccount(id, data), onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] }); queryClient.invalidateQueries({ queryKey: ['transactions'] }); } });
 
     const budgetKey = (uid) => `cliks_finance_budget_${uid}`;
     const [budget, setBudget] = useState(() => {
@@ -210,18 +218,22 @@ const Accounting = () => {
                 const num = parseFloat(saved);
                 if (!isNaN(num) && num >= 0) return num;
             }
-        } catch {}
-        return 20000;
+        } catch { }
+        return null;
     });
 
     const budgetMutation = useMutation({
         mutationFn: (val) => financePlusService.updateSettings({ global_budget: val }),
-        onSuccess: () => {
-            queryClient.invalidateQueries(['finance-dashboard-enhanced']);
+        onSuccess: (_, savedVal) => {
+            setBudget(savedVal);
+            try {
+                localStorage.setItem(budgetKey(uid), String(savedVal));
+            } catch { }
+            queryClient.setQueryData(['finance-dashboard-enhanced'], (old) => (
+                old && typeof old === 'object' ? { ...old, globalBudget: savedVal } : old
+            ));
+            queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
         },
-        onError: (err) => {
-            console.warn('Backend updateSettings failed, budget persisted locally:', err);
-        }
     });
 
     const [isSynced, setIsSynced] = useState(false);
@@ -244,30 +256,18 @@ const Accounting = () => {
                     setBudget(apiBudget);
                     try {
                         localStorage.setItem(budgetKey(uid), String(apiBudget));
-                    } catch {}
+                    } catch { }
                 }
             }
         }
     }, [dashboardData, uid]);
 
-    const handleUpdateBalance = async (id, newBalance) => {
-        const wallet = wallets.find(w => w.id === id);
-        if (!wallet) return;
-        accountUpdateMutation.mutate({ id, data: { ...wallet, balance: newBalance } });
-    };
-
-    const handleUpdateBudget = (value) => {
-        const numericVal = Math.max(0, parseFloat(value) || 0);
-        // Immediate UI update
-        setBudget(numericVal);
-        // User-specific persistence
-        try {
-            localStorage.setItem(budgetKey(uid), String(numericVal));
-        } catch (e) {
-            console.error('Failed to persist budget to localStorage:', e);
+    const handleUpdateBudget = async (value) => {
+        const parsed = parseFloat(value);
+        if (!Number.isFinite(parsed) || parsed < 0) {
+            throw new Error('Please enter a valid non-negative budget amount.');
         }
-        // Send to backend API
-        budgetMutation.mutate(numericVal);
+        return await budgetMutation.mutateAsync(parsed);
     };
 
     const settingsKey = (uid) => `cliks_finance_settings_${uid}`;
@@ -294,7 +294,7 @@ const Accounting = () => {
         localStorage.setItem(settingsKey(uid), JSON.stringify(newSettings));
     };
 
-    const currencySymbols = { INR: '₹', USD: '₹', EUR: '€', GBP: '₹' };
+    const currencySymbols = { INR: '₹', USD: '$', EUR: '€', GBP: '₹' };
     const currencySymbol = currencySymbols[settings.currency] || '₹';
 
     const billsKey = (uid) => `cliks_finance_bills_${uid}`;
@@ -310,17 +310,17 @@ const Accounting = () => {
     // Wallet adjustment helpers (Local Rollbacks / Optimistic UI can be added here if needed)
     const adjustWalletBalance = (walletId, amount, isIncome) => {
         // Now handled by backend automation
-        queryClient.invalidateQueries(['finance-dashboard-enhanced']);
+        queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
     };
 
     const handleUpdateWalletOnEdit = (oldWalletId, oldAmount, newWalletId, newAmount, isIncome) => {
         // Now handled by backend automation
-        queryClient.invalidateQueries(['finance-dashboard-enhanced']);
+        queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
     };
 
     const handleUpdateWalletOnDelete = (walletId, amount, isIncome) => {
         // Now handled by backend automation
-        queryClient.invalidateQueries(['finance-dashboard-enhanced']);
+        queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
     };
 
     // Form states
@@ -360,6 +360,8 @@ const Accounting = () => {
     const [addExpenseSortRef] = [useRef(null)];
 
     // Filter states
+    const [selectedDescription, setSelectedDescription] = useState(null);
+    const [selectedIncomeRecord, setSelectedIncomeRecord] = useState(null);
     const [incomeFilters, setIncomeFilters] = useState({ name: { search: '', sort: '' }, description: { search: '', sort: '' }, amount: { search: '', sort: '' }, date: { search: '', sort: '' } });
     const [expenseFilters, setExpenseFilters] = useState({ name: { search: '', sort: '' }, description: { search: '', sort: '' }, amount: { search: '', sort: '' }, date: { search: '', sort: '' } });
     const [addIncomeFilters, setAddIncomeFilters] = useState({ name: { search: '', sort: '' }, description: { search: '', sort: '' }, amount: { search: '', sort: '' }, date: { search: '', sort: '' } });
@@ -454,25 +456,25 @@ const Accounting = () => {
         }
 
         let needsUpdate = false;
-        
+
         const syncItems = async () => {
             const updatedIncome = [...incomeSources];
             for (let i = 0; i < updatedIncome.length; i++) {
                 const entry = updatedIncome[i];
                 if (!entry.transactionId && entry.name && entry.amount) {
                     try {
-                        const data = { 
-                            type: 'income', 
-                            title: entry.name, 
+                        const data = {
+                            type: 'income',
+                            title: entry.name,
                             name: entry.name,
                             description: entry.description || '',
-                            category: mapCategory(entry.name), 
-                            amount: entry.amount, 
-                            date: formatAPIDate(entry.date), 
+                            category: mapCategory(entry.name),
+                            amount: entry.amount,
+                            date: formatAPIDate(entry.date),
                             time: entry.time || '',
                             schedule: entry.schedule || 'Monthly',
                             notes: entry.schedule || 'Monthly',
-                            status: 'Completed' 
+                            status: 'Completed'
                         };
                         const res = await transactionsService.createTransaction(data);
                         entry.transactionId = res?.id || res?.data?.id;
@@ -486,18 +488,18 @@ const Accounting = () => {
                 const entry = updatedExpenses[i];
                 if (!entry.transactionId && entry.name && entry.amount) {
                     try {
-                        const data = { 
-                            type: 'expense', 
-                            title: entry.name, 
+                        const data = {
+                            type: 'expense',
+                            title: entry.name,
                             name: entry.name,
                             description: entry.description || '',
-                            category: mapCategory(entry.name), 
-                            amount: entry.amount, 
-                            date: formatAPIDate(entry.date), 
+                            category: mapCategory(entry.name),
+                            amount: entry.amount,
+                            date: formatAPIDate(entry.date),
                             time: entry.time || '',
                             schedule: entry.schedule || 'Monthly',
                             notes: entry.schedule || 'Monthly',
-                            status: 'Completed' 
+                            status: 'Completed'
                         };
                         const res = await transactionsService.createTransaction(data);
                         entry.transactionId = res?.id || res?.data?.id;
@@ -511,18 +513,18 @@ const Accounting = () => {
                 const entry = updatedAddIncome[i];
                 if (!entry.transactionId && entry.name && entry.amount) {
                     try {
-                        const data = { 
-                            type: 'income', 
-                            title: `[Add] ${entry.name}`, 
+                        const data = {
+                            type: 'income',
+                            title: `[Add] ${entry.name}`,
                             name: `[Add] ${entry.name}`,
                             description: entry.description || '',
-                            category: mapCategory(entry.name), 
-                            amount: entry.amount, 
-                            date: formatAPIDate(entry.date), 
+                            category: mapCategory(entry.name),
+                            amount: entry.amount,
+                            date: formatAPIDate(entry.date),
                             time: entry.time || '',
                             schedule: entry.schedule || 'Monthly',
                             notes: entry.schedule || 'Monthly',
-                            status: 'Completed' 
+                            status: 'Completed'
                         };
                         const res = await transactionsService.createTransaction(data);
                         entry.transactionId = res?.id || res?.data?.id;
@@ -536,18 +538,18 @@ const Accounting = () => {
                 const entry = updatedAddExpenses[i];
                 if (!entry.transactionId && entry.name && entry.amount) {
                     try {
-                        const data = { 
-                            type: 'expense', 
-                            title: `[Add] ${entry.name}`, 
+                        const data = {
+                            type: 'expense',
+                            title: `[Add] ${entry.name}`,
                             name: `[Add] ${entry.name}`,
                             description: entry.description || '',
-                            category: mapCategory(entry.name), 
-                            amount: entry.amount, 
-                            date: formatAPIDate(entry.date), 
+                            category: mapCategory(entry.name),
+                            amount: entry.amount,
+                            date: formatAPIDate(entry.date),
                             time: entry.time || '',
                             schedule: entry.schedule || 'Monthly',
                             notes: entry.schedule || 'Monthly',
-                            status: 'Completed' 
+                            status: 'Completed'
                         };
                         const res = await transactionsService.createTransaction(data);
                         entry.transactionId = res?.id || res?.data?.id;
@@ -640,62 +642,46 @@ const Accounting = () => {
         const today = new Date();
         const currentYear = today.getFullYear();
         const currentMonthIdx = today.getMonth(); // 0-11
-        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const currentMonthName = months[currentMonthIdx];
+        const currentMonthPrefix = `${currentYear}-${String(currentMonthIdx + 1).padStart(2, '0')}`;
 
         const allExpenses = [...expenses, ...additionalExpenses];
-        return allExpenses.reduce((sum, e) => {
-            if (!e.date) {
-                // If expense has no date, treat as monthly recurring current expense
-                return sum + (parseFloat(e.amount) || 0);
-            }
-            const dateStr = String(e.date).trim();
-            let match = false;
+        const isCurrentMonthDate = (rawDate) => {
+            if (!rawDate) return true;
+            const normalized = normalizeEntryDate(rawDate);
+            if (normalized && normalized.startsWith(currentMonthPrefix)) return true;
+            const dateStr = String(rawDate).trim();
             if (dateStr.includes('-')) {
-                // e.g. YYYY-MM-DD or DD-MM-YYYY
                 const parts = dateStr.split('-');
                 if (parts[0].length === 4) {
-                    const yr = parseInt(parts[0], 10);
-                    const mo = parseInt(parts[1], 10);
-                    match = (yr === currentYear && mo === (currentMonthIdx + 1));
-                } else if (parts[2] && parts[2].length === 4) {
-                    const yr = parseInt(parts[2], 10);
-                    const mo = parseInt(parts[1], 10);
-                    match = (yr === currentYear && mo === (currentMonthIdx + 1));
+                    return parseInt(parts[0], 10) === currentYear && parseInt(parts[1], 10) === (currentMonthIdx + 1);
+                }
+                if (parts[2] && parts[2].length === 4) {
+                    return parseInt(parts[2], 10) === currentYear && parseInt(parts[1], 10) === (currentMonthIdx + 1);
                 }
             } else if (dateStr.includes('/')) {
-                // e.g. DD/MM/YYYY or YYYY/MM/DD
                 const parts = dateStr.split('/');
                 if (parts[0].length === 4) {
-                    const yr = parseInt(parts[0], 10);
-                    const mo = parseInt(parts[1], 10);
-                    match = (yr === currentYear && mo === (currentMonthIdx + 1));
-                } else if (parts[2] && parts[2].length === 4) {
-                    const yr = parseInt(parts[2], 10);
-                    const mo = parseInt(parts[1], 10);
-                    match = (yr === currentYear && mo === (currentMonthIdx + 1));
+                    return parseInt(parts[0], 10) === currentYear && parseInt(parts[1], 10) === (currentMonthIdx + 1);
                 }
-            } else {
-                const parts = dateStr.split(' ');
-                if (parts.length === 3) {
-                    // e.g. "15 Nov 2026" or "15 Nov, 2026"
-                    const monthPart = parts[1].replace(',', '').substring(0, 3);
-                    const yearPart = parts[2].replace(',', '');
-                    match = (monthPart.toLowerCase() === currentMonthName.toLowerCase() && yearPart === String(currentYear));
+                if (parts[2] && parts[2].length === 4) {
+                    return parseInt(parts[2], 10) === currentYear && parseInt(parts[1], 10) === (currentMonthIdx + 1);
                 }
             }
+            const parsedDate = new Date(dateStr);
+            return !isNaN(parsedDate.getTime()) && parsedDate.getFullYear() === currentYear && parsedDate.getMonth() === currentMonthIdx;
+        };
 
-            // Fallback: try parsing with native Date if not matched
-            if (!match) {
-                const parsedDate = new Date(dateStr);
-                if (!isNaN(parsedDate.getTime())) {
-                    match = (parsedDate.getFullYear() === currentYear && parsedDate.getMonth() === currentMonthIdx);
-                }
-            }
+        const txMonthlyTotal = allExpenses.reduce((sum, e) => (
+            isCurrentMonthDate(e.date) ? sum + (parseFloat(e.amount) || 0) : sum
+        ), 0);
 
-            return match ? sum + (parseFloat(e.amount) || 0) : sum;
-        }, 0);
-    }, [expenses, additionalExpenses]);
+        if (txMonthlyTotal > 0 || !Array.isArray(bookExpenseEntries) || bookExpenseEntries.length === 0) {
+            return txMonthlyTotal;
+        }
+        return bookExpenseEntries.reduce((sum, e) => (
+            isCurrentMonthDate(e.date) ? sum + (parseFloat(e.amount) || 0) : sum
+        ), 0);
+    }, [expenses, additionalExpenses, bookExpenseEntries]);
 
     const budgetRemaining = budget - currentMonthExpenses;
 
@@ -714,12 +700,13 @@ const Accounting = () => {
         if (e && e.preventDefault) e.preventDefault();
         if (!newIncome.name.trim() || !newIncome.amount) return;
         let entry;
+        const isEdit = Boolean(editingIncomeId);
+        const oldEntry = isEdit ? incomeSources.find(i => i.id === editingIncomeId) : null;
         const now = new Date();
         const defaultDate = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
         const defaultTime = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
         if (editingIncomeId) {
-            const oldEntry = incomeSources.find(i => i.id === editingIncomeId);
             entry = {
                 ...oldEntry,
                 ...newIncome,
@@ -742,50 +729,99 @@ const Accounting = () => {
         setNewIncome(BLANK_INCOME);
 
         try {
-            const data = { 
-                type: 'income', 
-                title: entry.name, 
+            const isoDate = formatAPIDate(entry.date);
+            const category = entry.category || mapCategory(entry.name);
+            const data = {
+                type: 'income',
+                title: entry.name,
                 name: entry.name,
                 description: entry.description || '',
-                category: entry.category || mapCategory(entry.name), 
-                amount: entry.amount, 
-                date: formatAPIDate(entry.date), 
+                category,
+                amount: entry.amount,
+                date: isoDate,
                 time: entry.time || '',
                 schedule: entry.schedule || 'Monthly',
-                notes: entry.walletId || entry.schedule || 'Monthly', 
+                notes: entry.walletId || entry.schedule || 'Monthly',
                 status: 'Completed'
             };
-            if (entry.transactionId) {
-                await transactionsService.updateTransaction(entry.transactionId, data);
+            const incomePayload = {
+                source: entry.name,
+                title: entry.name,
+                name: entry.name,
+                description: entry.description || entry.name,
+                amount: entry.amount,
+                category,
+                date: isoDate,
+                payment_mode: 'Bank Transfer',
+                payment_method: 'Bank Transfer',
+                notes: entry.description || entry.schedule || '',
+                recurring: true
+            };
+            let txId = entry.transactionId;
+            if (txId) {
+                await transactionsService.updateTransaction(txId, data);
             } else {
                 const res = await transactionsService.createTransaction(data);
-                const txId = res?.id || res?.data?.id;
-                entry.transactionId = txId;
-                setIncomeSources(prev => prev.map(i => i.id === entry.id ? { ...i, transactionId: txId } : i));
+                txId = res?.id || res?.data?.id || null;
             }
+            let incId = entry.incomeId;
+            if (!incId && isEdit) {
+                const existing = await incomeService.getIncome();
+                const matched = findMatchingBookRecord(existing, { type: 'income', title: oldEntry?.name || entry.name, amount: oldEntry?.amount ?? entry.amount, date: oldEntry?.date ? formatAPIDate(oldEntry.date) : isoDate });
+                incId = matched?.id ?? null;
+            }
+            if (incId) {
+                await incomeService.updateIncome(incId, incomePayload);
+            } else {
+                const incRes = await incomeService.createIncome(incomePayload);
+                incId = incRes?.id || incRes?.data?.id || null;
+            }
+            setIncomeSources(prev => prev.map(i => i.id === entry.id ? { ...i, transactionId: txId ?? i.transactionId, incomeId: incId ?? i.incomeId } : i));
             queryClient.invalidateQueries({ queryKey: ['transactions'] });
             queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
             queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             queryClient.invalidateQueries({ queryKey: ['income'] });
             queryClient.invalidateQueries({ queryKey: ['expenses'] });
-            queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            queryClient.invalidateQueries({ queryKey: ['budgets'] });
             if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'income', amount: entry.amount } }));
             }
-        } catch (err) { console.error(err); }
+        } catch (err) {
+            console.error(err);
+            window.alert(err?.message || 'Failed to save income source.');
+        }
     };
 
     const handleDeleteIncomeSource = async (id) => {
         const entry = incomeSources.find(i => i.id === id);
         if (entry) {
             handleUpdateWalletOnDelete(entry.walletId, entry.amount, true);
-            if (entry.transactionId) {
-                try {
+            try {
+                if (entry.transactionId) {
                     await transactionsService.deleteTransaction(entry.transactionId);
-                    queryClient.invalidateQueries({ queryKey: ['transactions'] });
-                    queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
-                } catch (err) { console.error(err); }
+                }
+                let incId = entry.incomeId;
+                if (!incId) {
+                    const existing = await incomeService.getIncome();
+                    const matched = findMatchingBookRecord(existing, { type: 'income', title: entry.name, amount: entry.amount, date: formatAPIDate(entry.date) });
+                    incId = matched?.id ?? null;
+                }
+                if (incId) {
+                    await incomeService.deleteIncome(incId);
+                }
+                queryClient.invalidateQueries({ queryKey: ['transactions'] });
+                queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
+                queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
+                queryClient.invalidateQueries({ queryKey: ['income'] });
+                queryClient.invalidateQueries({ queryKey: ['accounts'] });
+                queryClient.invalidateQueries({ queryKey: ['budgets'] });
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'income', action: 'delete' } }));
+                }
+            } catch (err) {
+                console.error(err);
+                window.alert(err?.message || 'Failed to delete income source.');
             }
         }
         setIncomeSources(prev => prev.filter(i => i.id !== id));
@@ -804,26 +840,27 @@ const Accounting = () => {
         ev.preventDefault();
         if (!expense.name.trim() || !expense.amount) return;
         let entry;
+        const isEdit = Boolean(editingId);
+        const oldEntry = isEdit ? expenses.find(e => e.id === editingId) : null;
         const now = new Date();
         const defaultDate = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
         const defaultTime = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
         if (editingId) {
-            const oldEntry = expenses.find(e => e.id === editingId);
-            entry = { 
-                ...oldEntry, 
-                ...expense, 
+            entry = {
+                ...oldEntry,
+                ...expense,
                 amount: parseFloat(expense.amount) || 0
             };
             handleUpdateWalletOnEdit(oldEntry.walletId, oldEntry.amount, entry.walletId, entry.amount, false);
             setExpenses(prev => prev.map(e => e.id === editingId ? entry : e));
             setEditingId(null);
         } else {
-            entry = { 
-                ...expense, 
-                id: Date.now(), 
-                date: expense.date || defaultDate, 
-                time: expense.time || defaultTime, 
+            entry = {
+                ...expense,
+                id: Date.now(),
+                date: expense.date || defaultDate,
+                time: expense.time || defaultTime,
                 amount: parseFloat(expense.amount) || 0
             };
             adjustWalletBalance(entry.walletId, entry.amount, false);
@@ -832,50 +869,97 @@ const Accounting = () => {
         setExpense(BLANK_EXPENSE);
 
         try {
-            const data = { 
-                type: 'expense', 
-                title: entry.name, 
+            const isoDate = formatAPIDate(entry.date);
+            const category = entry.category || mapCategory(entry.name);
+            const data = {
+                type: 'expense',
+                title: entry.name,
                 name: entry.name,
                 description: entry.description || '',
-                category: entry.category || mapCategory(entry.name), 
-                amount: entry.amount, 
-                date: formatAPIDate(entry.date), 
+                category,
+                amount: entry.amount,
+                date: isoDate,
                 time: entry.time || '',
                 schedule: entry.schedule || 'Monthly',
-                notes: entry.walletId || entry.schedule || 'Monthly', 
+                notes: entry.walletId || entry.schedule || 'Monthly',
                 status: 'Completed'
             };
-            if (entry.transactionId) {
-                await transactionsService.updateTransaction(entry.transactionId, data);
+            const expensePayload = {
+                description: entry.name,
+                name: entry.name,
+                title: entry.name,
+                amount: entry.amount,
+                category,
+                date: isoDate,
+                payment_mode: 'Bank Transfer',
+                payment_method: 'Bank Transfer',
+                notes: entry.description || entry.schedule || ''
+            };
+            let txId = entry.transactionId;
+            if (txId) {
+                await transactionsService.updateTransaction(txId, data);
             } else {
                 const res = await transactionsService.createTransaction(data);
-                const txId = res?.id || res?.data?.id;
-                entry.transactionId = txId;
-                setExpenses(prev => prev.map(e => e.id === entry.id ? { ...e, transactionId: txId } : e));
+                txId = res?.id || res?.data?.id || null;
             }
+            let expId = entry.expenseId;
+            if (!expId && isEdit) {
+                const existing = await expensesService.getExpenses();
+                const matched = findMatchingBookRecord(existing, { type: 'expense', title: oldEntry?.name || entry.name, amount: oldEntry?.amount ?? entry.amount, date: oldEntry?.date ? formatAPIDate(oldEntry.date) : isoDate });
+                expId = matched?.id ?? null;
+            }
+            if (expId) {
+                await expensesService.updateExpense(expId, expensePayload);
+            } else {
+                const expRes = await expensesService.createExpense(expensePayload);
+                expId = expRes?.id || expRes?.data?.id || null;
+            }
+            setExpenses(prev => prev.map(e => e.id === entry.id ? { ...e, transactionId: txId ?? e.transactionId, expenseId: expId ?? e.expenseId } : e));
             queryClient.invalidateQueries({ queryKey: ['transactions'] });
             queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
             queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             queryClient.invalidateQueries({ queryKey: ['income'] });
             queryClient.invalidateQueries({ queryKey: ['expenses'] });
-            queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            queryClient.invalidateQueries({ queryKey: ['budgets'] });
             if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'expense', amount: entry.amount } }));
             }
-        } catch (err) { console.error(err); }
+        } catch (err) {
+            console.error(err);
+            window.alert(err?.message || 'Failed to save expense.');
+        }
     };
 
     const handleDeleteExpense = async (id) => {
         const entry = expenses.find(e => e.id === id);
         if (entry) {
             handleUpdateWalletOnDelete(entry.walletId, entry.amount, false);
-            if (entry.transactionId) {
-                try {
+            try {
+                if (entry.transactionId) {
                     await transactionsService.deleteTransaction(entry.transactionId);
-                    queryClient.invalidateQueries({ queryKey: ['transactions'] });
-                    queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
-                } catch (err) { console.error(err); }
+                }
+                let expId = entry.expenseId;
+                if (!expId) {
+                    const existing = await expensesService.getExpenses();
+                    const matched = findMatchingBookRecord(existing, { type: 'expense', title: entry.name, amount: entry.amount, date: formatAPIDate(entry.date) });
+                    expId = matched?.id ?? null;
+                }
+                if (expId) {
+                    await expensesService.deleteExpense(expId);
+                }
+                queryClient.invalidateQueries({ queryKey: ['transactions'] });
+                queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
+                queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
+                queryClient.invalidateQueries({ queryKey: ['expenses'] });
+                queryClient.invalidateQueries({ queryKey: ['accounts'] });
+                queryClient.invalidateQueries({ queryKey: ['budgets'] });
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'expense', action: 'delete' } }));
+                }
+            } catch (err) {
+                console.error(err);
+                window.alert(err?.message || 'Failed to delete expense.');
             }
         }
         setExpenses(prev => prev.filter(e => e.id !== id));
@@ -894,12 +978,13 @@ const Accounting = () => {
         if (e && e.preventDefault) e.preventDefault();
         if (!newAdditionalIncome.name.trim() || !newAdditionalIncome.amount) return;
         let entry;
+        const isEdit = Boolean(editingAdditionalIncomeId);
+        const oldEntry = isEdit ? additionalIncomeSources.find(i => i.id === editingAdditionalIncomeId) : null;
         const now = new Date();
         const defaultDate = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
         const defaultTime = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
         if (editingAdditionalIncomeId) {
-            const oldEntry = additionalIncomeSources.find(i => i.id === editingAdditionalIncomeId);
             entry = {
                 ...oldEntry,
                 ...newAdditionalIncome,
@@ -922,50 +1007,99 @@ const Accounting = () => {
         setNewAdditionalIncome(BLANK_INCOME);
 
         try {
-            const data = { 
-                type: 'income', 
-                title: `[Add] ${entry.name}`, 
-                name: `[Add] ${entry.name}`, 
+            const isoDate = formatAPIDate(entry.date);
+            const category = entry.category || mapCategory(entry.name);
+            const data = {
+                type: 'income',
+                title: `[Add] ${entry.name}`,
+                name: `[Add] ${entry.name}`,
                 description: entry.description || '',
-                category: entry.category || mapCategory(entry.name), 
-                amount: entry.amount, 
-                date: formatAPIDate(entry.date), 
+                category,
+                amount: entry.amount,
+                date: isoDate,
                 time: entry.time || '',
                 schedule: entry.schedule || 'Monthly',
-                notes: entry.walletId || entry.schedule || 'Monthly', 
+                notes: entry.walletId || entry.schedule || 'Monthly',
                 status: 'Completed'
             };
-            if (entry.transactionId) {
-                await transactionsService.updateTransaction(entry.transactionId, data);
+            const incomePayload = {
+                source: entry.name,
+                title: entry.name,
+                name: entry.name,
+                description: entry.description || entry.name,
+                amount: entry.amount,
+                category,
+                date: isoDate,
+                payment_mode: 'Bank Transfer',
+                payment_method: 'Bank Transfer',
+                notes: entry.description || entry.schedule || '',
+                recurring: false
+            };
+            let txId = entry.transactionId;
+            if (txId) {
+                await transactionsService.updateTransaction(txId, data);
             } else {
                 const res = await transactionsService.createTransaction(data);
-                const txId = res?.id || res?.data?.id;
-                entry.transactionId = txId;
-                setAdditionalIncomeSources(prev => prev.map(i => i.id === entry.id ? { ...i, transactionId: txId } : i));
+                txId = res?.id || res?.data?.id || null;
             }
+            let incId = entry.incomeId;
+            if (!incId && isEdit) {
+                const existing = await incomeService.getIncome();
+                const matched = findMatchingBookRecord(existing, { type: 'income', title: oldEntry?.name || entry.name, amount: oldEntry?.amount ?? entry.amount, date: oldEntry?.date ? formatAPIDate(oldEntry.date) : isoDate });
+                incId = matched?.id ?? null;
+            }
+            if (incId) {
+                await incomeService.updateIncome(incId, incomePayload);
+            } else {
+                const incRes = await incomeService.createIncome(incomePayload);
+                incId = incRes?.id || incRes?.data?.id || null;
+            }
+            setAdditionalIncomeSources(prev => prev.map(i => i.id === entry.id ? { ...i, transactionId: txId ?? i.transactionId, incomeId: incId ?? i.incomeId } : i));
             queryClient.invalidateQueries({ queryKey: ['transactions'] });
             queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
             queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             queryClient.invalidateQueries({ queryKey: ['income'] });
             queryClient.invalidateQueries({ queryKey: ['expenses'] });
-            queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            queryClient.invalidateQueries({ queryKey: ['budgets'] });
             if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'income', amount: entry.amount } }));
             }
-        } catch (err) { console.error(err); }
+        } catch (err) {
+            console.error(err);
+            window.alert(err?.message || 'Failed to save additional income.');
+        }
     };
 
     const handleDeleteAddIncomeSource = async (id) => {
         const entry = additionalIncomeSources.find(i => i.id === id);
         if (entry) {
             handleUpdateWalletOnDelete(entry.walletId, entry.amount, true);
-            if (entry.transactionId) {
-                try {
+            try {
+                if (entry.transactionId) {
                     await transactionsService.deleteTransaction(entry.transactionId);
-                    queryClient.invalidateQueries({ queryKey: ['transactions'] });
-                    queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
-                } catch (err) { console.error(err); }
+                }
+                let incId = entry.incomeId;
+                if (!incId) {
+                    const existing = await incomeService.getIncome();
+                    const matched = findMatchingBookRecord(existing, { type: 'income', title: entry.name, amount: entry.amount, date: formatAPIDate(entry.date) });
+                    incId = matched?.id ?? null;
+                }
+                if (incId) {
+                    await incomeService.deleteIncome(incId);
+                }
+                queryClient.invalidateQueries({ queryKey: ['transactions'] });
+                queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
+                queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
+                queryClient.invalidateQueries({ queryKey: ['income'] });
+                queryClient.invalidateQueries({ queryKey: ['accounts'] });
+                queryClient.invalidateQueries({ queryKey: ['budgets'] });
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'income', action: 'delete' } }));
+                }
+            } catch (err) {
+                console.error(err);
+                window.alert(err?.message || 'Failed to delete additional income.');
             }
         }
         setAdditionalIncomeSources(prev => prev.filter(i => i.id !== id));
@@ -984,26 +1118,27 @@ const Accounting = () => {
         ev.preventDefault();
         if (!additionalExpense.name.trim() || !additionalExpense.amount) return;
         let entry;
+        const isEdit = Boolean(editingAdditionalId);
+        const oldEntry = isEdit ? additionalExpenses.find(e => e.id === editingAdditionalId) : null;
         const now = new Date();
         const defaultDate = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
         const defaultTime = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
         if (editingAdditionalId) {
-            const oldEntry = additionalExpenses.find(e => e.id === editingAdditionalId);
-            entry = { 
-                ...oldEntry, 
-                ...additionalExpense, 
+            entry = {
+                ...oldEntry,
+                ...additionalExpense,
                 amount: parseFloat(additionalExpense.amount) || 0
             };
             handleUpdateWalletOnEdit(oldEntry.walletId, oldEntry.amount, entry.walletId, entry.amount, false);
             setAdditionalExpenses(prev => prev.map(e => e.id === editingAdditionalId ? entry : e));
             setEditingAdditionalId(null);
         } else {
-            entry = { 
-                ...additionalExpense, 
-                id: Date.now(), 
-                date: additionalExpense.date || defaultDate, 
-                time: additionalExpense.time || defaultTime, 
+            entry = {
+                ...additionalExpense,
+                id: Date.now(),
+                date: additionalExpense.date || defaultDate,
+                time: additionalExpense.time || defaultTime,
                 amount: parseFloat(additionalExpense.amount) || 0
             };
             adjustWalletBalance(entry.walletId, entry.amount, false);
@@ -1012,50 +1147,97 @@ const Accounting = () => {
         setAdditionalExpense(BLANK_EXPENSE);
 
         try {
-            const data = { 
-                type: 'expense', 
-                title: `[Add] ${entry.name}`, 
-                name: `[Add] ${entry.name}`, 
+            const isoDate = formatAPIDate(entry.date);
+            const category = entry.category || mapCategory(entry.name);
+            const data = {
+                type: 'expense',
+                title: `[Add] ${entry.name}`,
+                name: `[Add] ${entry.name}`,
                 description: entry.description || '',
-                category: entry.category || mapCategory(entry.name), 
-                amount: entry.amount, 
-                date: formatAPIDate(entry.date), 
+                category,
+                amount: entry.amount,
+                date: isoDate,
                 time: entry.time || '',
                 schedule: entry.schedule || 'Monthly',
-                notes: entry.walletId || entry.schedule || 'Monthly', 
+                notes: entry.walletId || entry.schedule || 'Monthly',
                 status: 'Completed'
             };
-            if (entry.transactionId) {
-                await transactionsService.updateTransaction(entry.transactionId, data);
+            const expensePayload = {
+                description: entry.name,
+                name: entry.name,
+                title: entry.name,
+                amount: entry.amount,
+                category,
+                date: isoDate,
+                payment_mode: 'Bank Transfer',
+                payment_method: 'Bank Transfer',
+                notes: entry.description || entry.schedule || ''
+            };
+            let txId = entry.transactionId;
+            if (txId) {
+                await transactionsService.updateTransaction(txId, data);
             } else {
                 const res = await transactionsService.createTransaction(data);
-                const txId = res?.id || res?.data?.id;
-                entry.transactionId = txId;
-                setAdditionalExpenses(prev => prev.map(e => e.id === entry.id ? { ...e, transactionId: txId } : e));
+                txId = res?.id || res?.data?.id || null;
             }
+            let expId = entry.expenseId;
+            if (!expId && isEdit) {
+                const existing = await expensesService.getExpenses();
+                const matched = findMatchingBookRecord(existing, { type: 'expense', title: oldEntry?.name || entry.name, amount: oldEntry?.amount ?? entry.amount, date: oldEntry?.date ? formatAPIDate(oldEntry.date) : isoDate });
+                expId = matched?.id ?? null;
+            }
+            if (expId) {
+                await expensesService.updateExpense(expId, expensePayload);
+            } else {
+                const expRes = await expensesService.createExpense(expensePayload);
+                expId = expRes?.id || expRes?.data?.id || null;
+            }
+            setAdditionalExpenses(prev => prev.map(e => e.id === entry.id ? { ...e, transactionId: txId ?? e.transactionId, expenseId: expId ?? e.expenseId } : e));
             queryClient.invalidateQueries({ queryKey: ['transactions'] });
             queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
             queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             queryClient.invalidateQueries({ queryKey: ['income'] });
             queryClient.invalidateQueries({ queryKey: ['expenses'] });
-            queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            queryClient.invalidateQueries({ queryKey: ['budgets'] });
             if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'expense', amount: entry.amount } }));
             }
-        } catch (err) { console.error(err); }
+        } catch (err) {
+            console.error(err);
+            window.alert(err?.message || 'Failed to save additional expense.');
+        }
     };
 
     const handleDeleteAddExpense = async (id) => {
         const entry = additionalExpenses.find(e => e.id === id);
         if (entry) {
             handleUpdateWalletOnDelete(entry.walletId, entry.amount, false);
-            if (entry.transactionId) {
-                try {
+            try {
+                if (entry.transactionId) {
                     await transactionsService.deleteTransaction(entry.transactionId);
-                    queryClient.invalidateQueries({ queryKey: ['transactions'] });
-                    queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
-                } catch (err) { console.error(err); }
+                }
+                let expId = entry.expenseId;
+                if (!expId) {
+                    const existing = await expensesService.getExpenses();
+                    const matched = findMatchingBookRecord(existing, { type: 'expense', title: entry.name, amount: entry.amount, date: formatAPIDate(entry.date) });
+                    expId = matched?.id ?? null;
+                }
+                if (expId) {
+                    await expensesService.deleteExpense(expId);
+                }
+                queryClient.invalidateQueries({ queryKey: ['transactions'] });
+                queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
+                queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
+                queryClient.invalidateQueries({ queryKey: ['expenses'] });
+                queryClient.invalidateQueries({ queryKey: ['accounts'] });
+                queryClient.invalidateQueries({ queryKey: ['budgets'] });
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'expense', action: 'delete' } }));
+                }
+            } catch (err) {
+                console.error(err);
+                window.alert(err?.message || 'Failed to delete additional expense.');
             }
         }
         setAdditionalExpenses(prev => prev.filter(e => e.id !== id));
@@ -1073,18 +1255,18 @@ const Accounting = () => {
     const handleSaveAddDetails = async () => {
         try {
             await Promise.all(additionalIncomeSources.map(async (s) => {
-                const data = { 
-                    type: 'Income', 
-                    title: `[Add] ${s.name}`, 
-                    name: `[Add] ${s.name}`, 
+                const data = {
+                    type: 'Income',
+                    title: `[Add] ${s.name}`,
+                    name: `[Add] ${s.name}`,
                     description: s.description || '',
-                    category: mapCategory(s.name), 
-                    amount: s.amount, 
-                    date: formatAPIDate(s.date), 
+                    category: mapCategory(s.name),
+                    amount: s.amount,
+                    date: formatAPIDate(s.date),
                     time: s.time || '',
                     schedule: s.schedule || 'Monthly',
                     notes: s.schedule || 'Monthly',
-                    status: 'Completed' 
+                    status: 'Completed'
                 };
                 if (s.transactionId) await transactionsService.updateTransaction(s.transactionId, data);
                 else {
@@ -1098,10 +1280,11 @@ const Accounting = () => {
             queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             queryClient.invalidateQueries({ queryKey: ['income'] });
             queryClient.invalidateQueries({ queryKey: ['expenses'] });
-            queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            queryClient.invalidateQueries({ queryKey: ['budgets'] });
+            const totalAdditionalAmount = additionalIncomeSources.reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0);
             if (typeof window !== 'undefined') {
-                window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'income', amount: entry.amount } }));
+                window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: 'income', amount: totalAdditionalAmount } }));
             }
         } catch (err) { alert(err.message); }
     };
@@ -1151,7 +1334,7 @@ const Accounting = () => {
                     border: 1px solid #E2E8F0;
                     border-radius: 16px;
                     background: #fff;
-                    padding: 1.359rem;
+                    padding: 1rem 1.359rem 1.359rem;
                     box-shadow: 0 4px 12px rgba(0,0,0,0.05);
                     position: relative;
                     display: flex;
@@ -1164,7 +1347,7 @@ const Accounting = () => {
                     grid-template-columns: minmax(0, 1fr) auto auto;
                     align-items: center;
                     gap: 0.68rem;
-                    margin-bottom: 1.359rem;
+                    margin-bottom: 0.85rem;
                     background: #F8FAFC;
                     padding: 0.75rem 1rem;
                     border-radius: 16px;
@@ -1242,6 +1425,30 @@ const Accounting = () => {
                     scrollbar-width: thin;
                     -ms-overflow-style: auto;
                     flex: 1;
+                    min-height: 0;
+                    display: flex;
+                    flex-direction: column;
+                }
+                .finance-table-wrapper > table {
+                    flex-shrink: 0;
+                }
+                .finance-table-empty {
+                    flex: 1;
+                    min-height: 0;
+                    width: 100%;
+                    box-sizing: border-box;
+                    position: sticky;
+                    left: 0;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    text-align: center;
+                    padding: 1.359rem;
+                    font-size: 0.68rem;
+                    color: #94A3B8;
+                }
+                [data-theme='dark'] .finance-table-empty {
+                    color: var(--dm-text-muted);
                 }
                 .finance-table-wrapper th {
                     position: sticky;
@@ -1273,7 +1480,7 @@ const Accounting = () => {
             `}</style>
 
             <div style={{ marginBottom: '1.586rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div>
+                <div data-tour="accounting-finance-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.363rem' }}>
                         <div style={{ width: 40, height: 40, borderRadius: '12px', background: 'var(--primary-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}><IndianRupee size={20} /></div>
                         <h1 style={{ fontSize: '1.223rem', fontWeight: 900, color: '#0F172A', margin: 0 }}>Finance</h1>
@@ -1289,86 +1496,78 @@ const Accounting = () => {
             </div>
 
             <>
-                    {/* Primary Dashboard Summary */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.359rem', marginBottom: '1.359rem' }}>
-                        {[
-                            { label: 'Total Income', value: monthlyIncome, color: '#059669', bg: '#ECFDF5' },
-                            { label: 'Total Expenses', value: fixedExpenses + dailyExpenses, color: '#D97706', bg: '#FFFBEB' },
-                            { label: 'Monthly Savings', value: remaining, color: remaining >= 0 ? '#7C3AED' : '#EF4444', bg: remaining >= 0 ? '#F5F3FF' : '#FEF2F2' },
-                            { label: 'Net Worth', value: dashboardData?.netWorth || 0, color: '#0F172A', bg: '#F8FAFC', isNetWorth: true },
-                        ].map(item => (
-                            <div key={item.label} style={{ background: item.bg, borderRadius: '14px', padding: '0.997rem 1.133rem', border: `1px solid ${item.color}22` }}>
-                                <div style={{ fontSize: '0.652rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.272rem' }}>{item.label}</div>
-                                <div style={{ fontSize: '1.269rem', fontWeight: 900, color: item.color }}>
-                                    {currencySymbol}{item.value.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-
-                    {/* Secondary Summary Cards */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.359rem', marginBottom: '1.812rem' }}>
-                        <div style={{ background: '#EEF2FF', borderRadius: '18px', padding: '1.133rem', border: '1px solid #4F46E522' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.906rem' }}>
-                                <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#4F46E5' }}>INVESTMENT PORTFOLIO</span>
-                                <ArrowUpRight size={16} color="#4F46E5" />
-                            </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-                                <div>
-                                    <div style={{ fontSize: '1.269rem', fontWeight: 900, color: '#1E293B' }}>{currencySymbol}{(dashboardData?.investmentStats?.total || 0).toLocaleString('en-IN')}</div>
-                                    <div style={{ fontSize: '0.725rem', fontWeight: 700, color: '#059669' }}>+{dashboardData?.investmentStats?.returnPct?.toFixed(1)}% All-time</div>
-                                </div>
-                                <div style={{ textAlign: 'right' }}>
-                                    <span style={{ fontSize: '0.634rem', color: '#64748B', fontWeight: 600 }}>Monthly P/L</span>
-                                    <div style={{ fontSize: '0.816rem', fontWeight: 800, color: '#059669' }}>+{currencySymbol}{(dashboardData?.investmentStats?.profit / 12 || 0).toLocaleString('en-IN')}</div>
-                                </div>
+                {/* Primary Dashboard Summary */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.359rem', marginBottom: '1.359rem' }}>
+                    {[
+                        { label: 'Total Income', value: monthlyIncome, color: '#059669', bg: '#ECFDF5' },
+                        { label: 'Total Expenses', value: fixedExpenses + dailyExpenses, color: '#D97706', bg: '#FFFBEB' },
+                        { label: 'Monthly Savings', value: remaining, color: remaining >= 0 ? '#7C3AED' : '#EF4444', bg: remaining >= 0 ? '#F5F3FF' : '#FEF2F2' },
+                        { label: 'Net Worth', value: dashboardData?.netWorth || 0, color: '#0F172A', bg: '#F8FAFC', isNetWorth: true },
+                    ].map(item => (
+                        <div key={item.label} style={{ background: item.bg, borderRadius: '14px', padding: '0.997rem 1.133rem', border: `1px solid ${item.color}22` }}>
+                            <div style={{ fontSize: '0.652rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.272rem' }}>{item.label}</div>
+                            <div style={{ fontSize: '1.269rem', fontWeight: 900, color: item.color }}>
+                                {currencySymbol}{item.value.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                             </div>
                         </div>
-
-                        <div style={{ background: '#FEF2F2', borderRadius: '18px', padding: '1.133rem', border: '1px solid #EF444422' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.906rem' }}>
-                                <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#B91C1C' }}>ESTIMATED TAX DUE</span>
-                                <ShieldCheck size={16} color="#B91C1C" />
-                            </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-                                <div>
-                                    <div style={{ fontSize: '1.269rem', fontWeight: 900, color: '#1E293B' }}>{currencySymbol}{(dashboardData?.taxSummary?.remaining || 0).toLocaleString('en-IN')}</div>
-                                    <span style={{ fontSize: '0.68rem', color: '#EF4444', fontWeight: 700 }}>
-                                        {(() => {
-                                            const rawDue = dashboardData?.taxSummary?.dueDate || dashboardData?.taxSummary?.due_date || dashboardData?.taxSummary?.due;
-                                            if (rawDue) {
-                                                const d = new Date(rawDue);
-                                                if (!isNaN(d.getTime())) {
-                                                    const day = d.getDate();
-                                                    const month = d.toLocaleString('en-IN', { month: 'long' });
-                                                    return `Due by ${month} ${day}${getOrdinal(day)}`;
-                                                }
-                                                return `Due by ${rawDue}`;
-                                            }
-                                            return 'Due by End of Financial Year';
-                                        })()}
-                                    </span>
-                                </div>
-                                <div style={{ textAlign: 'right' }}>
-                                    <span style={{ fontSize: '0.634rem', color: '#64748B', fontWeight: 600 }}>TDS Paid</span>
-                                    <div style={{ fontSize: '0.816rem', fontWeight: 800, color: '#059669' }}>{currencySymbol}{(dashboardData?.taxSummary?.paid || 0).toLocaleString('en-IN')}</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-
-
-            {/* NEW SECTIONS: WALLET AND BUDGET */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', alignItems: 'stretch', gap: '1.359rem', marginBottom: '1.812rem' }}>
-                <div data-tour="accounting-my-wallet" style={{ display: 'grid', minWidth: 0 }}>
-                    <MyWallet
-                        wallets={wallets}
-                        onUpdateBalance={handleUpdateBalance}
-                        currencySymbol={currencySymbol}
-                    />
+                    ))}
                 </div>
-                <div data-tour="accounting-budget-planner" style={{ display: 'grid', minWidth: 0 }}>
+
+                {/* Secondary Summary Cards */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.359rem', marginBottom: '1.812rem' }}>
+                    <div style={{ background: '#EEF2FF', borderRadius: '18px', padding: '1.133rem', border: '1px solid #4F46E522' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.906rem' }}>
+                            <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#4F46E5' }}>INVESTMENT PORTFOLIO</span>
+                            <ArrowUpRight size={16} color="#4F46E5" />
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                            <div>
+                                <div style={{ fontSize: '1.269rem', fontWeight: 900, color: '#1E293B' }}>{currencySymbol}{(dashboardData?.investmentStats?.total || 0).toLocaleString('en-IN')}</div>
+                                <div style={{ fontSize: '0.725rem', fontWeight: 700, color: '#059669' }}>+{dashboardData?.investmentStats?.returnPct?.toFixed(1)}% All-time</div>
+                            </div>
+                            <div style={{ textAlign: 'right' }}>
+                                <span style={{ fontSize: '0.634rem', color: '#64748B', fontWeight: 600 }}>Monthly P/L</span>
+                                <div style={{ fontSize: '0.816rem', fontWeight: 800, color: '#059669' }}>+{currencySymbol}{(dashboardData?.investmentStats?.profit / 12 || 0).toLocaleString('en-IN')}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style={{ background: '#FEF2F2', borderRadius: '18px', padding: '1.133rem', border: '1px solid #EF444422' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.906rem' }}>
+                            <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#B91C1C' }}>ESTIMATED TAX DUE</span>
+                            <ShieldCheck size={16} color="#B91C1C" />
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                            <div>
+                                <div style={{ fontSize: '1.269rem', fontWeight: 900, color: '#1E293B' }}>{currencySymbol}{(dashboardData?.taxSummary?.remaining || 0).toLocaleString('en-IN')}</div>
+                                <span style={{ fontSize: '0.68rem', color: '#EF4444', fontWeight: 700 }}>
+                                    {(() => {
+                                        const rawDue = dashboardData?.taxSummary?.dueDate || dashboardData?.taxSummary?.due_date || dashboardData?.taxSummary?.due;
+                                        if (rawDue) {
+                                            const d = new Date(rawDue);
+                                            if (!isNaN(d.getTime())) {
+                                                const day = d.getDate();
+                                                const month = d.toLocaleString('en-IN', { month: 'long' });
+                                                return `Due by ${month} ${day}${getOrdinal(day)}`;
+                                            }
+                                            return `Due by ${rawDue}`;
+                                        }
+                                        return 'Due by End of Financial Year';
+                                    })()}
+                                </span>
+                            </div>
+                            <div style={{ textAlign: 'right' }}>
+                                <span style={{ fontSize: '0.634rem', color: '#64748B', fontWeight: 600 }}>TDS Paid</span>
+                                <div style={{ fontSize: '0.816rem', fontWeight: 800, color: '#059669' }}>{currencySymbol}{(dashboardData?.taxSummary?.paid || 0).toLocaleString('en-IN')}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+
+                {/* BUDGET PLANNER SECTION */}
+                <div data-tour="accounting-budget-planner" style={{ display: 'grid', minWidth: 0, marginBottom: '1.812rem' }}>
                     <BudgetPlanner
                         budget={budget}
                         onUpdateBudget={handleUpdateBudget}
@@ -1376,473 +1575,470 @@ const Accounting = () => {
                         currencySymbol={currencySymbol}
                     />
                 </div>
-            </div>
 
-            {/* FINANCIAL GOALS SECTION */}
-            <div data-tour="accounting-financial-goals" style={{ marginBottom: '2.719rem' }}>
-                <FinancialGoals
-                    goals={executiveGoals}
-                    onCreate={data => goalCreateMutation.mutate(data)}
-                    onUpdate={(id, data) => goalUpdateMutation.mutate({ id, data })}
-                    onDelete={id => goalDeleteMutation.mutate(id)}
-                    currencySymbol={currencySymbol}
-                />
-            </div>
-
-            {/* INVESTMENT PORTFOLIO SECTION */}
-            <div data-tour="accounting-investment-portfolio" style={{ marginBottom: '3.625rem' }}>
-                <InvestmentPortfolio
-                    investments={dashboardData?.investmentStats?.list || []}
-                    onAddInvestment={data => investmentCreateMutation.mutate(data)}
-                    onDeleteInvestment={id => investmentDeleteMutation.mutate(id)}
-                    currencySymbol={currencySymbol}
-                />
-            </div>
-
-
-            {/* SECTION: ADDITIONAL SOURCE */}
-            <div style={{ marginBottom: '2.266rem', display: 'flex', alignItems: 'center', gap: '1.133rem' }}>
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div data-tour="accounting-additional-source" style={{ display: 'flex', alignItems: 'center', gap: '1.133rem', width: 'fit-content' }}>
-                        <div style={{ width: 54, height: 54, borderRadius: '16px', background: 'var(--primary-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)' }}><Briefcase size={28} /></div>
-                        <h2 style={{ fontSize: '1.359rem', fontWeight: 850, color: 'var(--text-main, #064E3B)', margin: 0 }}>Total Additional Source</h2>
-                    </div>
-                    <p style={{ color: '#475569', fontSize: '0.861rem', fontWeight: 500, margin: '0.181rem 0 0 0' }}>Manage your additional income sources and additional expenses here.</p>
+                {/* FINANCIAL GOALS SECTION */}
+                <div data-tour="accounting-financial-goals" style={{ marginBottom: '2.719rem' }}>
+                    <FinancialGoals
+                        goals={executiveGoals}
+                        onCreate={data => goalCreateMutation.mutate(data)}
+                        onUpdate={(id, data) => goalUpdateMutation.mutate({ id, data })}
+                        onDelete={id => goalDeleteMutation.mutate(id)}
+                        currencySymbol={currencySymbol}
+                    />
                 </div>
-            </div>
 
-            <div className="finance-premium-container" style={{ marginBottom: '3.625rem' }}>
-                {/* Income panel */}
-                <div className="finance-panel-left">
-                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.359rem' }}>
-                        <h2 style={{ fontSize: '1.087rem', fontWeight: 950, color: '#1E40AF', margin: 0, textTransform: 'uppercase' }}>Additional Source</h2>
+                {/* INVESTMENT PORTFOLIO SECTION */}
+                <div data-tour="accounting-investment-portfolio" style={{ marginBottom: '3.625rem' }}>
+                    <InvestmentPortfolio
+                        investments={dashboardData?.investmentStats?.list || []}
+                        onAddInvestment={data => investmentCreateMutation.mutate(data)}
+                        onDeleteInvestment={id => investmentDeleteMutation.mutate(id)}
+                        currencySymbol={currencySymbol}
+                    />
+                </div>
+
+
+                {/* SECTION: ADDITIONAL SOURCE */}
+                <div style={{ marginBottom: '2.266rem', display: 'flex', alignItems: 'center', gap: '1.133rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <div data-tour="accounting-additional-source" style={{ display: 'flex', alignItems: 'center', gap: '1.133rem', width: 'fit-content' }}>
+                            <div style={{ width: 54, height: 54, borderRadius: '16px', background: 'var(--primary-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)' }}><Briefcase size={28} /></div>
+                            <h2 style={{ fontSize: '1.359rem', fontWeight: 850, color: 'var(--text-main, #064E3B)', margin: 0 }}>Total Additional Source</h2>
+                        </div>
+                        <p style={{ color: '#475569', fontSize: '0.861rem', fontWeight: 500, margin: '0.181rem 0 0 0' }}>Manage your additional income sources and additional expenses here.</p>
                     </div>
-                    <div className="source-box-control-row">
-                        <div style={{ textAlign: 'left', minWidth: 0 }}>
-                            <h3 className="source-box-heading">ADDITIONAL INCOME</h3>
+                </div>
+
+                <div className="finance-premium-container" style={{ marginBottom: '3.625rem' }}>
+                    {/* Income panel */}
+                    <div className="finance-panel-left">
+                        <div className="source-box-control-row">
+                            <div style={{ textAlign: 'left', minWidth: 0 }}>
+                                <h3 className="source-box-heading">ADDITIONAL INCOME</h3>
+                            </div>
+
+                            <div className="source-box-search">
+                                <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
+                                <input
+                                    type="text"
+                                    value={addIncomeSearch}
+                                    onChange={(e) => setAddIncomeSearch(e.target.value)}
+                                    placeholder="Search income..."
+                                    style={{
+                                        width: '100%',
+                                        padding: '0.544rem 0.906rem 0.544rem 2.266rem',
+                                        borderRadius: '999px',
+                                        border: '1px solid #E2E8F0',
+                                        fontSize: '0.77rem',
+                                        outline: 'none',
+                                        background: '#fff',
+                                        boxSizing: 'border-box'
+                                    }}
+                                />
+                            </div>
+
+                            <div style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end' }}>
+                                <button
+                                    className="source-box-add-btn"
+                                    title="Add Additional Income"
+                                    onClick={() => {
+                                        setShowAddIncomeForm(true);
+                                        setEditingAdditionalIncomeId(null);
+                                        setNewAdditionalIncome(BLANK_INCOME);
+                                    }}
+                                >
+                                    <Plus size={16} strokeWidth={3} />
+                                </button>
+                            </div>
                         </div>
 
-                        <div className="source-box-search">
-                            <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
-                            <input
-                                type="text"
-                                value={addIncomeSearch}
-                                onChange={(e) => setAddIncomeSearch(e.target.value)}
-                                placeholder="Search income..."
-                                style={{
-                                    width: '100%',
-                                    padding: '0.544rem 0.906rem 0.544rem 2.266rem',
-                                    borderRadius: '999px',
-                                    border: '1px solid #E2E8F0',
-                                    fontSize: '0.77rem',
-                                    outline: 'none',
-                                    background: '#fff',
-                                    boxSizing: 'border-box'
-                                }}
-                            />
-                        </div>
-
-                        <div style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end' }}>
-                            <button
-                                className="source-box-add-btn"
-                                title="Add Additional Income"
-                                onClick={() => {
-                                    setShowAddIncomeForm(true);
-                                    setEditingAdditionalIncomeId(null);
-                                    setNewAdditionalIncome(BLANK_INCOME);
-                                }}
-                            >
-                                <Plus size={16} strokeWidth={3} />
-                            </button>
-                        </div>
-                    </div>
-
-                    {showAddIncomeForm && (
-                        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(8px)' }}>
-                            <div style={{ width: '95%', maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: '24px', padding: '1.812rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
-                                <button onClick={() => { setShowAddIncomeForm(false); setEditingAdditionalIncomeId(null); setNewAdditionalIncome(BLANK_INCOME); }} style={{ position: 'absolute', top: '1.359rem', right: '1.359rem', background: '#F1F5F9', border: 'none', borderRadius: '50%', padding: '0.453rem', cursor: 'pointer', color: '#64748B' }}><X size={20} /></button>
-                                <h2 style={{ fontSize: '1.359rem', fontWeight: 900, color: '#1E293B', marginBottom: '0.453rem' }}>{editingAdditionalIncomeId ? 'Edit Additional Income' : 'Add Additional Income'}</h2>
-                                <p style={{ color: '#64748B', fontSize: '0.793rem', marginBottom: '1.812rem', fontWeight: 500 }}>Enter the details of your additional income source below.</p>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}>
-                                    <div>
-                                        <label style={lbl}>Income Name</label>
-                                        <input type="text" style={inp} placeholder="e.g. Freelance project" value={newAdditionalIncome.name} onChange={e => setNewAdditionalIncome(p => ({ ...p, name: e.target.value }))} />
-                                    </div>
-                                    <div>
-                                        <label style={lbl}>Description</label>
-                                        <input type="text" style={inp} placeholder="Optional details..." value={newAdditionalIncome.description} onChange={e => setNewAdditionalIncome(p => ({ ...p, description: e.target.value }))} />
-                                    </div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.906rem' }}>
+                        {showAddIncomeForm && (
+                            <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(8px)' }}>
+                                <div style={{ width: '95%', maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: '24px', padding: '1.812rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
+                                    <button onClick={() => { setShowAddIncomeForm(false); setEditingAdditionalIncomeId(null); setNewAdditionalIncome(BLANK_INCOME); }} style={{ position: 'absolute', top: '1.359rem', right: '1.359rem', background: '#F1F5F9', border: 'none', borderRadius: '50%', padding: '0.453rem', cursor: 'pointer', color: '#64748B' }}><X size={20} /></button>
+                                    <h2 style={{ fontSize: '1.359rem', fontWeight: 900, color: '#1E293B', marginBottom: '0.453rem' }}>{editingAdditionalIncomeId ? 'Edit Additional Income' : 'Add Additional Income'}</h2>
+                                    <p style={{ color: '#64748B', fontSize: '0.793rem', marginBottom: '1.812rem', fontWeight: 500 }}>Enter the details of your additional income source below.</p>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}>
                                         <div>
-                                            <label style={lbl}>Date</label>
-                                            <input type="date" style={inp} value={newAdditionalIncome.date} onChange={e => setNewAdditionalIncome(p => ({ ...p, date: e.target.value }))} />
+                                            <label style={lbl}>Income Name</label>
+                                            <input type="text" style={inp} placeholder="e.g. Freelance project" value={newAdditionalIncome.name} onChange={e => setNewAdditionalIncome(p => ({ ...p, name: e.target.value }))} />
                                         </div>
                                         <div>
-                                            <label style={lbl}>Time</label>
-                                            <input type="time" style={inp} value={newAdditionalIncome.time} onChange={e => setNewAdditionalIncome(p => ({ ...p, time: e.target.value }))} />
+                                            <label style={lbl}>Description</label>
+                                            <input type="text" style={inp} placeholder="Optional details..." value={newAdditionalIncome.description} onChange={e => setNewAdditionalIncome(p => ({ ...p, description: e.target.value }))} />
                                         </div>
-                                    </div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.906rem' }}>
+                                            <div>
+                                                <label style={lbl}>Date</label>
+                                                <input type="date" style={inp} value={newAdditionalIncome.date} onChange={e => setNewAdditionalIncome(p => ({ ...p, date: e.target.value }))} />
+                                            </div>
+                                            <div>
+                                                <label style={lbl}>Time</label>
+                                                <input type="time" style={inp} value={newAdditionalIncome.time} onChange={e => setNewAdditionalIncome(p => ({ ...p, time: e.target.value }))} />
+                                            </div>
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
+                                            <div>
+                                                <label style={lbl}>Category</label>
+                                                <select style={inp} value={newAdditionalIncome.category || 'Other'} onChange={e => setNewAdditionalIncome(p => ({ ...p, category: e.target.value }))}>
+                                                    {['Freelance', 'Interest', 'Stocks', 'Mutual Funds', 'Cashback', 'Bonus', 'Referral Earnings', 'Other'].map(cat => (
+                                                        <option key={cat} value={cat}>{cat}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label style={lbl}>Associated Wallet</label>
+                                                <select style={inp} value={newAdditionalIncome.walletId || ''} onChange={e => setNewAdditionalIncome(p => ({ ...p, walletId: e.target.value }))}>
+                                                    <option value="">No Wallet</option>
+                                                    {wallets.map(w => (
+                                                        <option key={w.id} value={w.id}>{w.name} ({currencySymbol}{w.balance.toLocaleString('en-IN')})</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        </div>
                                         <div>
-                                            <label style={lbl}>Category</label>
-                                            <select style={inp} value={newAdditionalIncome.category || 'Other'} onChange={e => setNewAdditionalIncome(p => ({ ...p, category: e.target.value }))}>
-                                                {['Freelance', 'Interest', 'Stocks', 'Mutual Funds', 'Cashback', 'Bonus', 'Referral Earnings', 'Other'].map(cat => (
-                                                    <option key={cat} value={cat}>{cat}</option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label style={lbl}>Associated Wallet</label>
-                                            <select style={inp} value={newAdditionalIncome.walletId || ''} onChange={e => setNewAdditionalIncome(p => ({ ...p, walletId: e.target.value }))}>
-                                                <option value="">No Wallet</option>
-                                                {wallets.map(w => (
-                                                    <option key={w.id} value={w.id}>{w.name} ({currencySymbol}{w.balance.toLocaleString('en-IN')})</option>
-                                                ))}
-                                            </select>
+                                            <label style={lbl}>Amount ({currencySymbol})</label>
+                                            <input type="number" style={inp} placeholder="0.00" value={newAdditionalIncome.amount} onChange={e => setNewAdditionalIncome(p => ({ ...p, amount: e.target.value }))} />
                                         </div>
                                     </div>
-                                    <div>
-                                        <label style={lbl}>Amount ({currencySymbol})</label>
-                                        <input type="number" style={inp} placeholder="0.00" value={newAdditionalIncome.amount} onChange={e => setNewAdditionalIncome(p => ({ ...p, amount: e.target.value }))} />
-                                    </div>
-                                </div>
 
                                     <button onClick={(e) => { handleAddAddIncomeSource(e); setShowAddIncomeForm(false); }} style={{ ...saveBtn, width: '100%', justifyContent: 'center', marginTop: '0.906rem', padding: '0.906rem' }}>
                                         {editingAdditionalIncomeId ? 'Update Income' : 'Save Income'}
                                     </button>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="finance-table-wrapper">
+                            <table style={{ width: '100%', fontSize: '0.68rem', borderCollapse: 'collapse' }}>
+                                <thead style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                                    <tr>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                NAME <ColumnFilterDropdown type="addIncome" column="name" label="Name" filterState={addIncomeFilters} setFilterState={setAddIncomeFilters} />
+                                            </div>
+                                        </th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                DESCRIPTION <ColumnFilterDropdown type="addIncome" column="description" label="Description" filterState={addIncomeFilters} setFilterState={setAddIncomeFilters} />
+                                            </div>
+                                        </th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>DATE</th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>TIME</th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>AMOUNT</th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>ACTION</th>
+                                    </tr>
+                                </thead>
+                                {filteredAdditionalIncome.length > 0 && (
+                                    <tbody>
+                                        {filteredAdditionalIncome.map(i => (
+                                            <tr
+                                                key={i.id}
+                                                className="accounting-income-row"
+                                                style={{ borderBottom: '1px solid #F1F5F9' }}
+                                                onClick={() => setSelectedIncomeRecord({ section: 'additional', record: i })}
+                                            >
+                                                <td style={{ padding: '0.544rem 0.68rem', fontWeight: 700, color: '#10B981', textAlign: 'center' }}>{i.name}</td>
+                                                <AccountingDescriptionCell name={i.name} description={i.description} />
+                                                <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>{formatDateDisplay(i.date)}</td>
+                                                <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>{formatTimeDisplay(i.time, i.date)}</td>
+                                                <td style={{ padding: '0.544rem 0.68rem', fontWeight: 800, textAlign: 'center' }}>{currencySymbol}{parseFloat(i.amount).toLocaleString('en-IN')}</td>
+                                                <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>
+                                                    <div style={{ display: 'flex', gap: '0.363rem', justifyContent: 'center' }}>
+                                                        <button onClick={(e) => { e.stopPropagation(); handleEditAddIncomeSource(i); }} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#2563EB' }}>
+                                                            <Pencil size={14} />
+                                                        </button>
+                                                        <button onClick={(e) => { e.stopPropagation(); handleDeleteAddIncomeSource(i.id); }} style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#EF4444' }}>
+                                                            <Trash2 size={14} />
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                )}
+                            </table>
+                            {filteredAdditionalIncome.length === 0 && (
+                                <div className="finance-table-empty">No income sources added yet</div>
+                            )}
+                        </div>
+                    </div>
+                    {/* Expense panel */}
+                    <div className="finance-panel-right">
+                        <div className="source-box-control-row">
+                            <div style={{ textAlign: 'left', minWidth: 0 }}>
+                                <h3 className="source-box-heading">ADDITIONAL EXPENSE</h3>
+                            </div>
+
+                            <div className="source-box-search">
+                                <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
+                                <input
+                                    type="text"
+                                    value={addExpenseSearch}
+                                    onChange={(e) => setAddExpenseSearch(e.target.value)}
+                                    placeholder="Search additional expenses..."
+                                    style={{
+                                        width: '100%',
+                                        padding: '0.544rem 0.906rem 0.544rem 2.266rem',
+                                        borderRadius: '999px',
+                                        border: '1px solid #E2E8F0',
+                                        fontSize: '0.77rem',
+                                        outline: 'none',
+                                        background: '#fff',
+                                        boxSizing: 'border-box'
+                                    }}
+                                />
+                            </div>
+
+                            <div style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end' }}>
+                                <button
+                                    className="source-box-add-btn"
+                                    title="Add Additional Expense"
+                                    onClick={() => {
+                                        setShowAddExpenseForm(true);
+                                        setEditingAdditionalId(null);
+                                        setAdditionalExpense(BLANK_EXPENSE);
+                                    }}
+                                >
+                                    <Plus size={16} strokeWidth={3} />
+                                </button>
                             </div>
                         </div>
-                    )}
 
-                    <div className="finance-table-wrapper">
-                        <table style={{ width: '100%', fontSize: '0.68rem', borderCollapse: 'collapse' }}>
-                            <thead style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                                <tr>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                                            NAME <ColumnFilterDropdown type="addIncome" column="name" label="Name" filterState={addIncomeFilters} setFilterState={setAddIncomeFilters} />
-                                        </div>
-                                    </th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                                            DESCRIPTION <ColumnFilterDropdown type="addIncome" column="description" label="Description" filterState={addIncomeFilters} setFilterState={setAddIncomeFilters} />
-                                        </div>
-                                    </th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>DATE</th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>TIME</th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>AMOUNT</th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>ACTION</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filteredAdditionalIncome.length === 0 ? (
-                                    <tr><td colSpan="6" style={{ padding: '1.359rem', textAlign: 'center', color: '#94A3B8' }}>No income sources added yet</td></tr>
-                                ) : (
-                                    filteredAdditionalIncome.map(i => (
-                                        <tr key={i.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                                            <td style={{ padding: '0.544rem 0.68rem', fontWeight: 700, color: '#10B981', textAlign: 'center' }}>{i.name}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{i.description || '—'}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>{formatDateDisplay(i.date)}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>{formatTimeDisplay(i.time, i.date)}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', fontWeight: 800, textAlign: 'center' }}>{currencySymbol}{parseFloat(i.amount).toLocaleString('en-IN')}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>
-                                                <div style={{ display: 'flex', gap: '0.363rem', justifyContent: 'center' }}>
-                                                    <button onClick={() => handleEditAddIncomeSource(i)} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#2563EB' }}>
-                                                        <Pencil size={14} />
-                                                    </button>
-                                                    <button onClick={() => handleDeleteAddIncomeSource(i.id)} style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#EF4444' }}>
-                                                        <Trash2 size={14} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                {/* Expense panel */}
-                <div className="finance-panel-right">
-                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.359rem' }}>
-                        <h2 style={{ fontSize: '1.087rem', fontWeight: 950, color: '#1E40AF', margin: 0, textTransform: 'uppercase' }}>Additional Source</h2>
-                    </div>
-                    <div className="source-box-control-row">
-                        <div style={{ textAlign: 'left', minWidth: 0 }}>
-                            <h3 className="source-box-heading">ADDITIONAL EXPENSE</h3>
-                        </div>
-
-                        <div className="source-box-search">
-                            <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
-                            <input
-                                type="text"
-                                value={addExpenseSearch}
-                                onChange={(e) => setAddExpenseSearch(e.target.value)}
-                                placeholder="Search additional expenses..."
-                                style={{
-                                    width: '100%',
-                                    padding: '0.544rem 0.906rem 0.544rem 2.266rem',
-                                    borderRadius: '999px',
-                                    border: '1px solid #E2E8F0',
-                                    fontSize: '0.77rem',
-                                    outline: 'none',
-                                    background: '#fff',
-                                    boxSizing: 'border-box'
-                                }}
-                            />
-                        </div>
-
-                        <div style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end' }}>
-                            <button
-                                className="source-box-add-btn"
-                                title="Add Additional Expense"
-                                onClick={() => {
-                                    setShowAddExpenseForm(true);
-                                    setEditingAdditionalId(null);
-                                    setAdditionalExpense(BLANK_EXPENSE);
-                                }}
-                            >
-                                <Plus size={16} strokeWidth={3} />
-                            </button>
-                        </div>
-                    </div>
-
-                    {showAddExpenseForm && (
-                        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(8px)' }}>
-                            <div style={{ width: '95%', maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: '24px', padding: '1.812rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
-                                <button onClick={() => { setShowAddExpenseForm(false); setEditingAdditionalId(null); setAdditionalExpense(BLANK_EXPENSE); }} style={{ position: 'absolute', top: '1.359rem', right: '1.359rem', background: '#F1F5F9', border: 'none', borderRadius: '50%', padding: '0.453rem', cursor: 'pointer', color: '#64748B' }}><X size={20} /></button>
-                                <h2 style={{ fontSize: '1.359rem', fontWeight: 900, color: '#1E293B', marginBottom: '0.453rem' }}>{editingAdditionalId ? 'Edit Additional Expense' : 'Add Additional Expense'}</h2>
-                                <p style={{ color: '#64748B', fontSize: '0.793rem', marginBottom: '1.812rem', fontWeight: 500 }}>Enter the details of your additional expense below.</p>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}>
-                                    <div>
-                                        <label style={lbl}>Expense Name</label>
-                                        <input type="text" style={inp} placeholder="e.g. Office supplies" value={additionalExpense.name} onChange={e => setAdditionalExpense(p => ({ ...p, name: e.target.value }))} />
-                                    </div>
-                                    <div>
-                                        <label style={lbl}>Description</label>
-                                        <input type="text" style={inp} placeholder="Optional details..." value={additionalExpense.description} onChange={e => setAdditionalExpense(p => ({ ...p, description: e.target.value }))} />
-                                    </div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.906rem' }}>
+                        {showAddExpenseForm && (
+                            <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(8px)' }}>
+                                <div style={{ width: '95%', maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: '24px', padding: '1.812rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
+                                    <button onClick={() => { setShowAddExpenseForm(false); setEditingAdditionalId(null); setAdditionalExpense(BLANK_EXPENSE); }} style={{ position: 'absolute', top: '1.359rem', right: '1.359rem', background: '#F1F5F9', border: 'none', borderRadius: '50%', padding: '0.453rem', cursor: 'pointer', color: '#64748B' }}><X size={20} /></button>
+                                    <h2 style={{ fontSize: '1.359rem', fontWeight: 900, color: '#1E293B', marginBottom: '0.453rem' }}>{editingAdditionalId ? 'Edit Additional Expense' : 'Add Additional Expense'}</h2>
+                                    <p style={{ color: '#64748B', fontSize: '0.793rem', marginBottom: '1.812rem', fontWeight: 500 }}>Enter the details of your additional expense below.</p>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}>
                                         <div>
-                                            <label style={lbl}>Date</label>
-                                            <input type="date" style={inp} value={additionalExpense.date} onChange={e => setAdditionalExpense(p => ({ ...p, date: e.target.value }))} />
+                                            <label style={lbl}>Expense Name</label>
+                                            <input type="text" style={inp} placeholder="e.g. Office supplies" value={additionalExpense.name} onChange={e => setAdditionalExpense(p => ({ ...p, name: e.target.value }))} />
                                         </div>
                                         <div>
-                                            <label style={lbl}>Time</label>
-                                            <input type="time" style={inp} value={additionalExpense.time} onChange={e => setAdditionalExpense(p => ({ ...p, time: e.target.value }))} />
+                                            <label style={lbl}>Description</label>
+                                            <input type="text" style={inp} placeholder="Optional details..." value={additionalExpense.description} onChange={e => setAdditionalExpense(p => ({ ...p, description: e.target.value }))} />
                                         </div>
-                                    </div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.906rem' }}>
+                                            <div>
+                                                <label style={lbl}>Date</label>
+                                                <input type="date" style={inp} value={additionalExpense.date} onChange={e => setAdditionalExpense(p => ({ ...p, date: e.target.value }))} />
+                                            </div>
+                                            <div>
+                                                <label style={lbl}>Time</label>
+                                                <input type="time" style={inp} value={additionalExpense.time} onChange={e => setAdditionalExpense(p => ({ ...p, time: e.target.value }))} />
+                                            </div>
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
+                                            <div>
+                                                <label style={lbl}>Category</label>
+                                                <select style={inp} value={additionalExpense.category || 'Other'} onChange={e => setAdditionalExpense(p => ({ ...p, category: e.target.value }))}>
+                                                    {['Emergency', 'Medical', 'Office Supplies', 'Maintenance', 'Unexpected Expenses', 'Other'].map(cat => (
+                                                        <option key={cat} value={cat}>{cat}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label style={lbl}>Associated Wallet</label>
+                                                <select style={inp} value={additionalExpense.walletId || ''} onChange={e => setAdditionalExpense(p => ({ ...p, walletId: e.target.value }))}>
+                                                    <option value="">No Wallet</option>
+                                                    {wallets.map(w => (
+                                                        <option key={w.id} value={w.id}>{w.name} ({currencySymbol}{w.balance.toLocaleString('en-IN')})</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        </div>
                                         <div>
-                                            <label style={lbl}>Category</label>
-                                            <select style={inp} value={additionalExpense.category || 'Other'} onChange={e => setAdditionalExpense(p => ({ ...p, category: e.target.value }))}>
-                                                {['Emergency', 'Medical', 'Office Supplies', 'Maintenance', 'Unexpected Expenses', 'Other'].map(cat => (
-                                                    <option key={cat} value={cat}>{cat}</option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label style={lbl}>Associated Wallet</label>
-                                            <select style={inp} value={additionalExpense.walletId || ''} onChange={e => setAdditionalExpense(p => ({ ...p, walletId: e.target.value }))}>
-                                                <option value="">No Wallet</option>
-                                                {wallets.map(w => (
-                                                    <option key={w.id} value={w.id}>{w.name} ({currencySymbol}{w.balance.toLocaleString('en-IN')})</option>
-                                                ))}
-                                            </select>
+                                            <label style={lbl}>Amount ({currencySymbol})</label>
+                                            <input type="number" style={inp} placeholder="0.00" value={additionalExpense.amount} onChange={e => setAdditionalExpense(p => ({ ...p, amount: e.target.value }))} />
                                         </div>
                                     </div>
-                                    <div>
-                                        <label style={lbl}>Amount ({currencySymbol})</label>
-                                        <input type="number" style={inp} placeholder="0.00" value={additionalExpense.amount} onChange={e => setAdditionalExpense(p => ({ ...p, amount: e.target.value }))} />
-                                    </div>
-                                </div>
 
                                     <button onClick={(e) => { handleSaveAddExpense(e); setShowAddExpenseForm(false); }} style={{ ...saveBtn, width: '100%', justifyContent: 'center', marginTop: '0.906rem', padding: '0.906rem' }}>
                                         {editingAdditionalId ? 'Update Expense' : 'Save Expense'}
                                     </button>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="finance-table-wrapper">
+                            <table style={{ width: '100%', fontSize: '0.68rem', borderCollapse: 'collapse' }}>
+                                <thead style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                                    <tr>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                NAME <ColumnFilterDropdown type="addExpense" column="name" label="Name" filterState={addExpenseFilters} setFilterState={setAddExpenseFilters} />
+                                            </div>
+                                        </th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                DESCRIPTION <ColumnFilterDropdown type="addExpense" column="description" label="Description" filterState={addExpenseFilters} setFilterState={setAddExpenseFilters} />
+                                            </div>
+                                        </th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>DATE</th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>TIME</th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>AMOUNT</th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>ACTION</th>
+                                    </tr>
+                                </thead>
+                                {filteredAdditionalExpenses.length > 0 && (
+                                    <tbody>
+                                        {filteredAdditionalExpenses.map(e => (
+                                            <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                                <td style={{ padding: '0.544rem 0.68rem', fontWeight: 700, color: '#EF4444', textAlign: 'center' }}>{e.name}</td>
+                                                <AccountingDescriptionCell name={e.name} description={e.description} onOpen={setSelectedDescription} />
+                                                <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>{formatDateDisplay(e.date)}</td>
+                                                <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>{formatTimeDisplay(e.time, e.date)}</td>
+                                                <td style={{ padding: '0.544rem 0.68rem', fontWeight: 800, textAlign: 'center' }}>{currencySymbol}{parseFloat(e.amount).toLocaleString('en-IN')}</td>
+                                                <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>
+                                                    <div style={{ display: 'flex', gap: '0.363rem', justifyContent: 'center' }}>
+                                                        <button onClick={() => handleEditAddExpense(e)} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#2563EB' }}>
+                                                            <Pencil size={14} />
+                                                        </button>
+                                                        <button onClick={() => handleDeleteAddExpense(e.id)} style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#EF4444' }}>
+                                                            <Trash2 size={14} />
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                )}
+                            </table>
+                            {filteredAdditionalExpenses.length === 0 && (
+                                <div className="finance-table-empty">No additional expenses added yet.</div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                {/* BILLS & REMINDERS SECTION */}
+                <div data-tour="accounting-bills-reminders" style={{ marginBottom: '2.266rem' }}>
+                    <BillsReminders
+                        bills={bills}
+                        onUpdateBills={handleUpdateBills}
+                        currencySymbol={currencySymbol}
+                        plannedPayments={plannedPayments}
+                    />
+                </div>
+
+                {/* SECTION: FIXED SOURCE */}
+                <div style={{ marginBottom: '2.266rem', display: 'flex', alignItems: 'center', gap: '1.133rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <div data-tour="accounting-fixed-source" style={{ display: 'flex', alignItems: 'center', gap: '1.133rem', width: 'fit-content' }}>
+                            <div style={{ width: 54, height: 54, borderRadius: '16px', background: 'var(--primary-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)' }}><Briefcase size={28} /></div>
+                            <h2 style={{ fontSize: '1.359rem', fontWeight: 850, color: 'var(--text-main, #064E3B)', margin: 0 }}>Fixed Source</h2>
+                        </div>
+                        <p style={{ color: '#475569', fontSize: '0.861rem', fontWeight: 500, margin: '0.181rem 0 0 0' }}>Manage your income sources and daily expenses here.</p>
+                    </div>
+                </div>
+
+                <div className="finance-premium-container">
+                    {/* Income panel */}
+                    <div className="finance-panel-left">
+                        <div className="source-box-control-row">
+                            <div style={{ textAlign: 'left', minWidth: 0 }}>
+                                <h3 className="source-box-heading">FIXED INCOME</h3>
+                            </div>
+
+                            <div className="source-box-search">
+                                <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
+                                <input
+                                    type="text"
+                                    value={incomeSearch}
+                                    onChange={(e) => setIncomeSearch(e.target.value)}
+                                    placeholder="Search income..."
+                                    style={{
+                                        width: '100%',
+                                        padding: '0.544rem 0.906rem 0.544rem 2.266rem',
+                                        borderRadius: '999px',
+                                        border: '1px solid #E2E8F0',
+                                        fontSize: '0.77rem',
+                                        outline: 'none',
+                                        background: '#fff',
+                                        boxSizing: 'border-box'
+                                    }}
+                                />
+                            </div>
+
+                            <div style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end' }}>
+                                <button
+                                    className="source-box-add-btn"
+                                    title="Add Fixed Income"
+                                    onClick={() => {
+                                        setShowIncomeForm(true);
+                                        setEditingIncomeId(null);
+                                        setNewIncome(BLANK_INCOME);
+                                    }}
+                                >
+                                    <Plus size={16} strokeWidth={3} />
+                                </button>
                             </div>
                         </div>
-                    )}
 
-                    <div className="finance-table-wrapper">
-                        <table style={{ width: '100%', fontSize: '0.68rem', borderCollapse: 'collapse' }}>
-                            <thead style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                                <tr>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                                            NAME <ColumnFilterDropdown type="addExpense" column="name" label="Name" filterState={addExpenseFilters} setFilterState={setAddExpenseFilters} />
-                                        </div>
-                                    </th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                                            DESCRIPTION <ColumnFilterDropdown type="addExpense" column="description" label="Description" filterState={addExpenseFilters} setFilterState={setAddExpenseFilters} />
-                                        </div>
-                                    </th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>DATE</th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>TIME</th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>AMOUNT</th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>ACTION</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filteredAdditionalExpenses.length === 0 ? (
-                                    <tr><td colSpan="6" style={{ padding: '1.359rem', textAlign: 'center', color: '#94A3B8' }}>No additional expenses added yet.</td></tr>
-                                ) : (
-                                    filteredAdditionalExpenses.map(e => (
-                                        <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                                            <td style={{ padding: '0.544rem 0.68rem', fontWeight: 700, color: '#EF4444', textAlign: 'center' }}>{e.name}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{e.description || '—'}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>{formatDateDisplay(e.date)}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>{formatTimeDisplay(e.time, e.date)}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', fontWeight: 800, textAlign: 'center' }}>{currencySymbol}{parseFloat(e.amount).toLocaleString('en-IN')}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>
-                                                <div style={{ display: 'flex', gap: '0.363rem', justifyContent: 'center' }}>
-                                                    <button onClick={() => handleEditAddExpense(e)} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#2563EB' }}>
-                                                        <Pencil size={14} />
-                                                    </button>
-                                                    <button onClick={() => handleDeleteAddExpense(e.id)} style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#EF4444' }}>
-                                                        <Trash2 size={14} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+                        {showIncomeForm && (
+                            <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(8px)' }}>
+                                <div style={{ width: '95%', maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: '24px', padding: '1.812rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
+                                    <button onClick={() => { setShowIncomeForm(false); setEditingIncomeId(null); setNewIncome(BLANK_INCOME); }} style={{ position: 'absolute', top: '1.359rem', right: '1.359rem', background: '#F1F5F9', border: 'none', borderRadius: '50%', padding: '0.453rem', cursor: 'pointer', color: '#64748B' }}><X size={20} /></button>
 
-            {/* BILLS & REMINDERS SECTION */}
-            <div data-tour="accounting-bills-reminders" style={{ marginBottom: '2.266rem' }}>
-                <BillsReminders 
-                    bills={bills} 
-                    onUpdateBills={handleUpdateBills} 
-                    currencySymbol={currencySymbol}
-                    plannedPayments={plannedPayments}
-                />
-            </div>
+                                    <h2 style={{ fontSize: '1.359rem', fontWeight: 900, color: '#1E293B', marginBottom: '0.453rem' }}>{editingIncomeId ? 'Edit Income Source' : 'Add Income Source'}</h2>
+                                    <p style={{ color: '#64748B', fontSize: '0.793rem', marginBottom: '1.812rem', fontWeight: 500 }}>Enter the details of your income source below.</p>
 
-            {/* SECTION: FIXED SOURCE */}
-            <div style={{ marginBottom: '2.266rem', display: 'flex', alignItems: 'center', gap: '1.133rem' }}>
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div data-tour="accounting-fixed-source" style={{ display: 'flex', alignItems: 'center', gap: '1.133rem', width: 'fit-content' }}>
-                        <div style={{ width: 54, height: 54, borderRadius: '16px', background: 'var(--primary-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)' }}><Briefcase size={28} /></div>
-                        <h2 style={{ fontSize: '1.359rem', fontWeight: 850, color: 'var(--text-main, #064E3B)', margin: 0 }}>Fixed Source</h2>
-                    </div>
-                    <p style={{ color: '#475569', fontSize: '0.861rem', fontWeight: 500, margin: '0.181rem 0 0 0' }}>Manage your income sources and daily expenses here.</p>
-                </div>
-            </div>
-
-            <div className="finance-premium-container">
-                {/* Income panel */}
-                <div className="finance-panel-left">
-                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.359rem' }}>
-                        <h2 style={{ fontSize: '1.087rem', fontWeight: 950, color: '#1E40AF', margin: 0, textTransform: 'uppercase' }}>Fixed Source</h2>
-                    </div>
-                    <div className="source-box-control-row">
-                        <div style={{ textAlign: 'left', minWidth: 0 }}>
-                            <h3 className="source-box-heading">FIXED INCOME</h3>
-                        </div>
-
-                        <div className="source-box-search">
-                            <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
-                            <input
-                                type="text"
-                                value={incomeSearch}
-                                onChange={(e) => setIncomeSearch(e.target.value)}
-                                placeholder="Search income..."
-                                style={{
-                                    width: '100%',
-                                    padding: '0.544rem 0.906rem 0.544rem 2.266rem',
-                                    borderRadius: '999px',
-                                    border: '1px solid #E2E8F0',
-                                    fontSize: '0.77rem',
-                                    outline: 'none',
-                                    background: '#fff',
-                                    boxSizing: 'border-box'
-                                }}
-                            />
-                        </div>
-
-                        <div style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end' }}>
-                            <button
-                                className="source-box-add-btn"
-                                title="Add Fixed Income"
-                                onClick={() => {
-                                    setShowIncomeForm(true);
-                                    setEditingIncomeId(null);
-                                    setNewIncome(BLANK_INCOME);
-                                }}
-                            >
-                                <Plus size={16} strokeWidth={3} />
-                            </button>
-                        </div>
-                    </div>
-
-                    {showIncomeForm && (
-                        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(8px)' }}>
-                            <div style={{ width: '95%', maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: '24px', padding: '1.812rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
-                                <button onClick={() => { setShowIncomeForm(false); setEditingIncomeId(null); setNewIncome(BLANK_INCOME); }} style={{ position: 'absolute', top: '1.359rem', right: '1.359rem', background: '#F1F5F9', border: 'none', borderRadius: '50%', padding: '0.453rem', cursor: 'pointer', color: '#64748B' }}><X size={20} /></button>
-
-                                <h2 style={{ fontSize: '1.359rem', fontWeight: 900, color: '#1E293B', marginBottom: '0.453rem' }}>{editingIncomeId ? 'Edit Income Source' : 'Add Income Source'}</h2>
-                                <p style={{ color: '#64748B', fontSize: '0.793rem', marginBottom: '1.812rem', fontWeight: 500 }}>Enter the details of your income source below.</p>
-
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}>
-                                    <div>
-                                        <label style={lbl}>Income Name</label>
-                                        <input type="text" style={inp} placeholder="e.g. Monthly Salary" value={newIncome.name} onChange={e => setNewIncome(p => ({ ...p, name: e.target.value }))} />
-                                    </div>
-                                    <div>
-                                        <label style={lbl}>Description</label>
-                                        <input type="text" style={inp} placeholder="Optional details..." value={newIncome.description} onChange={e => setNewIncome(p => ({ ...p, description: e.target.value }))} />
-                                    </div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}>
                                         <div>
-                                            <label style={lbl}>Amount ({currencySymbol})</label>
-                                            <input type="number" style={inp} placeholder="0.00" value={newIncome.amount} onChange={e => setNewIncome(p => ({ ...p, amount: e.target.value }))} />
+                                            <label style={lbl}>Income Name</label>
+                                            <input type="text" style={inp} placeholder="e.g. Monthly Salary" value={newIncome.name} onChange={e => setNewIncome(p => ({ ...p, name: e.target.value }))} />
                                         </div>
                                         <div>
-                                            <label style={lbl}>Schedule</label>
-                                            <select style={inp} value={newIncome.schedule} onChange={e => setNewIncome(p => ({ ...p, schedule: e.target.value }))}>
-                                                <option value="Daily">Daily</option>
-                                                <option value="Weekly">Weekly</option>
-                                                <option value="Monthly">Monthly</option>
-                                                <option value="Yearly">Yearly</option>
-                                            </select>
+                                            <label style={lbl}>Description</label>
+                                            <input type="text" style={inp} placeholder="Optional details..." value={newIncome.description} onChange={e => setNewIncome(p => ({ ...p, description: e.target.value }))} />
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
+                                            <div>
+                                                <label style={lbl}>Amount ({currencySymbol})</label>
+                                                <input type="number" style={inp} placeholder="0.00" value={newIncome.amount} onChange={e => setNewIncome(p => ({ ...p, amount: e.target.value }))} />
+                                            </div>
+                                            <div>
+                                                <label style={lbl}>Schedule</label>
+                                                <select style={inp} value={newIncome.schedule} onChange={e => setNewIncome(p => ({ ...p, schedule: e.target.value }))}>
+                                                    <option value="Daily">Daily</option>
+                                                    <option value="Weekly">Weekly</option>
+                                                    <option value="Monthly">Monthly</option>
+                                                    <option value="Yearly">Yearly</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
+                                            <div>
+                                                <label style={lbl}>Category</label>
+                                                <select style={inp} value={newIncome.category || 'Other'} onChange={e => setNewIncome(p => ({ ...p, category: e.target.value }))}>
+                                                    {['Salary', 'Business', 'Freelance', 'Investment', 'Rental', 'Bonus', 'Scholarship', 'Other'].map(cat => (
+                                                        <option key={cat} value={cat}>{cat}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label style={lbl}>Associated Wallet</label>
+                                                <select style={inp} value={newIncome.walletId || ''} onChange={e => setNewIncome(p => ({ ...p, walletId: e.target.value }))}>
+                                                    <option value="">No Wallet</option>
+                                                    {wallets.map(w => (
+                                                        <option key={w.id} value={w.id}>{w.name} ({currencySymbol}{w.balance.toLocaleString('en-IN')})</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.906rem' }}>
+                                            <div>
+                                                <label style={lbl}>Date</label>
+                                                <input type="date" style={inp} value={newIncome.date} onChange={e => setNewIncome(p => ({ ...p, date: e.target.value }))} />
+                                            </div>
+                                            <div>
+                                                <label style={lbl}>Time</label>
+                                                <input type="time" style={inp} value={newIncome.time} onChange={e => setNewIncome(p => ({ ...p, time: e.target.value }))} />
+                                            </div>
                                         </div>
                                     </div>
-                                                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
-                                        <div>
-                                            <label style={lbl}>Category</label>
-                                            <select style={inp} value={newIncome.category || 'Other'} onChange={e => setNewIncome(p => ({ ...p, category: e.target.value }))}>
-                                                {['Salary', 'Business', 'Freelance', 'Investment', 'Rental', 'Bonus', 'Scholarship', 'Other'].map(cat => (
-                                                    <option key={cat} value={cat}>{cat}</option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label style={lbl}>Associated Wallet</label>
-                                            <select style={inp} value={newIncome.walletId || ''} onChange={e => setNewIncome(p => ({ ...p, walletId: e.target.value }))}>
-                                                <option value="">No Wallet</option>
-                                                {wallets.map(w => (
-                                                    <option key={w.id} value={w.id}>{w.name} ({currencySymbol}{w.balance.toLocaleString('en-IN')})</option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.906rem' }}>
-                                        <div>
-                                            <label style={lbl}>Date</label>
-                                            <input type="date" style={inp} value={newIncome.date} onChange={e => setNewIncome(p => ({ ...p, date: e.target.value }))} />
-                                        </div>
-                                        <div>
-                                            <label style={lbl}>Time</label>
-                                            <input type="time" style={inp} value={newIncome.time} onChange={e => setNewIncome(p => ({ ...p, time: e.target.value }))} />
-                                        </div>
-                                    </div>
-                                </div>
 
                                     <button
                                         onClick={async (e) => {
@@ -1853,268 +2049,288 @@ const Accounting = () => {
                                     >
                                         {editingIncomeId ? 'Update Income' : 'Save Income'}
                                     </button>
+                                </div>
+                            </div>
+                        )}
+                        <div className="finance-table-wrapper">
+                            <table style={{ width: '100%', fontSize: '0.68rem', borderCollapse: 'collapse' }}>
+                                <thead style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                                    <tr>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                Name <ColumnFilterDropdown type="income" column="name" label="Name" filterState={incomeFilters} setFilterState={setIncomeFilters} />
+                                            </div>
+                                        </th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                Description <ColumnFilterDropdown type="income" column="description" label="Description" filterState={incomeFilters} setFilterState={setIncomeFilters} />
+                                            </div>
+                                        </th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                Date <ColumnFilterDropdown type="income" column="date" label="Date" filterState={incomeFilters} setFilterState={setIncomeFilters} />
+                                            </div>
+                                        </th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>Time</th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>Schedule</th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                Amount <ColumnFilterDropdown type="income" column="amount" label="Amount" filterState={incomeFilters} setFilterState={setIncomeFilters} />
+                                            </div>
+                                        </th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>Action</th>
+                                    </tr>
+                                </thead>
+                                {filteredIncome.length > 0 && (
+                                    <tbody>
+                                        {filteredIncome.map(i => (
+                                            <tr
+                                                key={i.id}
+                                                className="accounting-income-row"
+                                                style={{ borderBottom: '1px solid #F1F5F9' }}
+                                                onClick={() => setSelectedIncomeRecord({ section: 'fixed', record: i })}
+                                            >
+                                                <td style={{ padding: '0.544rem 0.68rem', fontWeight: 700, color: '#10B981', textAlign: 'center' }}>{i.name}</td>
+                                                <AccountingDescriptionCell name={i.name} description={i.description} />
+                                                <td style={{ padding: '0.544rem 0.68rem', color: '#1E293B', fontWeight: 500, textAlign: 'center' }}>{formatDateDisplay(i.date)}</td>
+                                                <td style={{ padding: '0.544rem 0.68rem', color: '#1E293B', fontWeight: 500, textAlign: 'center' }}>{formatTimeDisplay(i.time, i.date)}</td>
+                                                <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{i.schedule || 'Monthly'}</td>
+                                                <td style={{ padding: '0.544rem 0.68rem', fontWeight: 800, color: '#10B981', textAlign: 'center' }}>{currencySymbol}{(parseFloat(i.amount) || 0).toLocaleString('en-IN')}</td>
+                                                <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>
+                                                    <div style={{ display: 'flex', gap: '0.363rem', justifyContent: 'center' }}>
+                                                        <button onClick={(e) => { e.stopPropagation(); handleEditIncomeSource(i); }} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#2563EB' }}>
+                                                            <Pencil size={14} />
+                                                        </button>
+                                                        <button onClick={(e) => { e.stopPropagation(); handleDeleteIncomeSource(i.id); }} style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#EF4444' }}>
+                                                            <Trash2 size={14} />
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                )}
+                            </table>
+                            {filteredIncome.length === 0 && (
+                                <div className="finance-table-empty">No income sources added yet</div>
+                            )}
+                        </div>
+                    </div>
+                    {/* Expense panel */}
+                    <div className="finance-panel-right">
+                        <div className="source-box-control-row">
+                            <div style={{ textAlign: 'left', minWidth: 0 }}>
+                                <h3 className="source-box-heading">FIXED EXPENSE</h3>
+                            </div>
+
+                            <div className="source-box-search">
+                                <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
+                                <input
+                                    type="text"
+                                    value={expenseSearch}
+                                    onChange={(e) => setExpenseSearch(e.target.value)}
+                                    placeholder="Search expense..."
+                                    style={{
+                                        width: '100%',
+                                        padding: '0.544rem 0.906rem 0.544rem 2.266rem',
+                                        borderRadius: '999px',
+                                        border: '1px solid #E2E8F0',
+                                        fontSize: '0.77rem',
+                                        outline: 'none',
+                                        background: '#fff',
+                                        boxSizing: 'border-box'
+                                    }}
+                                />
+                            </div>
+
+                            <div style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end' }}>
+                                <button
+                                    className="source-box-add-btn"
+                                    title="Add Expense"
+                                    onClick={() => {
+                                        setShowExpenseForm(true);
+                                        setEditingId(null);
+                                        setExpense(BLANK_EXPENSE);
+                                    }}
+                                >
+                                    <Plus size={16} strokeWidth={3} />
+                                </button>
                             </div>
                         </div>
-                    )}
-                    <div className="finance-table-wrapper">
-                        <table style={{ width: '100%', fontSize: '0.68rem', borderCollapse: 'collapse' }}>
-                            <thead style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                                <tr>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                                            Name <ColumnFilterDropdown type="income" column="name" label="Name" filterState={incomeFilters} setFilterState={setIncomeFilters} />
-                                        </div>
-                                    </th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                                            Description <ColumnFilterDropdown type="income" column="description" label="Description" filterState={incomeFilters} setFilterState={setIncomeFilters} />
-                                        </div>
-                                    </th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                                            Date <ColumnFilterDropdown type="income" column="date" label="Date" filterState={incomeFilters} setFilterState={setIncomeFilters} />
-                                        </div>
-                                    </th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>Time</th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>Schedule</th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                                            Amount <ColumnFilterDropdown type="income" column="amount" label="Amount" filterState={incomeFilters} setFilterState={setIncomeFilters} />
-                                        </div>
-                                    </th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filteredIncome.length === 0 ? (
-                                    <tr><td colSpan="7" style={{ padding: '1.359rem', textAlign: 'center', color: '#94A3B8' }}>No income sources added yet</td></tr>
-                                ) : (
-                                    filteredIncome.map(i => (
-                                        <tr key={i.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                                            <td style={{ padding: '0.544rem 0.68rem', fontWeight: 700, color: '#10B981', textAlign: 'center' }}>{i.name}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{i.description || '—'}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', color: '#1E293B', fontWeight: 500, textAlign: 'center' }}>{formatDateDisplay(i.date)}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', color: '#1E293B', fontWeight: 500, textAlign: 'center' }}>{formatTimeDisplay(i.time, i.date)}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{i.schedule || 'Monthly'}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', fontWeight: 800, color: '#10B981', textAlign: 'center' }}>{currencySymbol}{(parseFloat(i.amount) || 0).toLocaleString('en-IN')}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>
-                                                <div style={{ display: 'flex', gap: '0.363rem', justifyContent: 'center' }}>
-                                                    <button onClick={() => handleEditIncomeSource(i)} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#2563EB' }}>
-                                                        <Pencil size={14} />
-                                                    </button>
-                                                    <button onClick={() => handleDeleteIncomeSource(i.id)} style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#EF4444' }}>
-                                                        <Trash2 size={14} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                {/* Expense panel */}
-                <div className="finance-panel-right">
-                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.359rem' }}>
-                        <h2 style={{ fontSize: '1.087rem', fontWeight: 950, color: '#1E40AF', margin: 0, textTransform: 'uppercase' }}>Fixed Source</h2>
-                    </div>
-                    <div className="source-box-control-row">
-                        <div style={{ textAlign: 'left', minWidth: 0 }}>
-                            <h3 className="source-box-heading">FIXED EXPENSE</h3>
-                        </div>
 
-                        <div className="source-box-search">
-                            <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
-                            <input
-                                type="text"
-                                value={expenseSearch}
-                                onChange={(e) => setExpenseSearch(e.target.value)}
-                                placeholder="Search expense..."
-                                style={{
-                                    width: '100%',
-                                    padding: '0.544rem 0.906rem 0.544rem 2.266rem',
-                                    borderRadius: '999px',
-                                    border: '1px solid #E2E8F0',
-                                    fontSize: '0.77rem',
-                                    outline: 'none',
-                                    background: '#fff',
-                                    boxSizing: 'border-box'
-                                }}
-                            />
-                        </div>
-
-                        <div style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end' }}>
-                            <button
-                                className="source-box-add-btn"
-                                title="Add Expense"
-                                onClick={() => {
-                                    setShowExpenseForm(true);
-                                    setEditingId(null);
-                                    setExpense(BLANK_EXPENSE);
-                                }}
-                            >
-                                <Plus size={16} strokeWidth={3} />
-                            </button>
-                        </div>
-                    </div>
-
-                    {showExpenseForm && (
-                        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(8px)' }}>
-                            <div style={{ width: '95%', maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: '24px', padding: '1.812rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
-                                <button onClick={() => { setShowExpenseForm(false); setEditingId(null); setExpense(BLANK_EXPENSE); }} style={{ position: 'absolute', top: '1.359rem', right: '1.359rem', background: '#F1F5F9', border: 'none', borderRadius: '50%', padding: '0.453rem', cursor: 'pointer', color: '#64748B' }}><X size={20} /></button>
-                                <h2 style={{ fontSize: '1.359rem', fontWeight: 900, color: '#1E293B', marginBottom: '0.453rem' }}>{editingId ? 'Edit Expense Source' : 'Add Expense Source'}</h2>
-                                <p style={{ color: '#64748B', fontSize: '0.793rem', marginBottom: '1.812rem', fontWeight: 500 }}>Enter the details of your expense source below.</p>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}>
-                                    <div>
-                                        <label style={lbl}>Expense Name</label>
-                                        <input type="text" style={inp} placeholder="e.g. Rent" value={expense.name} onChange={e => setExpense(p => ({ ...p, name: e.target.value }))} />
-                                    </div>
-                                    <div>
-                                        <label style={lbl}>Description</label>
-                                        <input type="text" style={inp} placeholder="Optional details..." value={expense.description} onChange={e => setExpense(p => ({ ...p, description: e.target.value }))} />
-                                    </div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
+                        {showExpenseForm && (
+                            <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(8px)' }}>
+                                <div style={{ width: '95%', maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: '24px', padding: '1.812rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
+                                    <button onClick={() => { setShowExpenseForm(false); setEditingId(null); setExpense(BLANK_EXPENSE); }} style={{ position: 'absolute', top: '1.359rem', right: '1.359rem', background: '#F1F5F9', border: 'none', borderRadius: '50%', padding: '0.453rem', cursor: 'pointer', color: '#64748B' }}><X size={20} /></button>
+                                    <h2 style={{ fontSize: '1.359rem', fontWeight: 900, color: '#1E293B', marginBottom: '0.453rem' }}>{editingId ? 'Edit Expense Source' : 'Add Expense Source'}</h2>
+                                    <p style={{ color: '#64748B', fontSize: '0.793rem', marginBottom: '1.812rem', fontWeight: 500 }}>Enter the details of your expense source below.</p>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}>
                                         <div>
-                                            <label style={lbl}>Amount ({currencySymbol})</label>
-                                            <input type="number" style={inp} placeholder="0.00" value={expense.amount} onChange={e => setExpense(p => ({ ...p, amount: e.target.value }))} />
+                                            <label style={lbl}>Expense Name</label>
+                                            <input type="text" style={inp} placeholder="e.g. Rent" value={expense.name} onChange={e => setExpense(p => ({ ...p, name: e.target.value }))} />
                                         </div>
                                         <div>
-                                            <label style={lbl}>Schedule</label>
-                                            <select style={inp} value={expense.schedule} onChange={e => setExpense(p => ({ ...p, schedule: e.target.value }))}>
-                                                <option value="Daily">Daily</option>
-                                                <option value="Weekly">Weekly</option>
-                                                <option value="Monthly">Monthly</option>
-                                                <option value="Yearly">Yearly</option>
-                                            </select>
+                                            <label style={lbl}>Description</label>
+                                            <input type="text" style={inp} placeholder="Optional details..." value={expense.description} onChange={e => setExpense(p => ({ ...p, description: e.target.value }))} />
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
+                                            <div>
+                                                <label style={lbl}>Amount ({currencySymbol})</label>
+                                                <input type="number" style={inp} placeholder="0.00" value={expense.amount} onChange={e => setExpense(p => ({ ...p, amount: e.target.value }))} />
+                                            </div>
+                                            <div>
+                                                <label style={lbl}>Schedule</label>
+                                                <select style={inp} value={expense.schedule} onChange={e => setExpense(p => ({ ...p, schedule: e.target.value }))}>
+                                                    <option value="Daily">Daily</option>
+                                                    <option value="Weekly">Weekly</option>
+                                                    <option value="Monthly">Monthly</option>
+                                                    <option value="Yearly">Yearly</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
+                                            <div>
+                                                <label style={lbl}>Category</label>
+                                                <select style={inp} value={expense.category || 'Other'} onChange={e => setExpense(p => ({ ...p, category: e.target.value }))}>
+                                                    {['Food', 'Travel', 'Shopping', 'Rent', 'Education', 'Medical', 'Entertainment', 'Fuel', 'Bills', 'Other'].map(cat => (
+                                                        <option key={cat} value={cat}>{cat}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label style={lbl}>Associated Wallet</label>
+                                                <select style={inp} value={expense.walletId || ''} onChange={e => setExpense(p => ({ ...p, walletId: e.target.value }))}>
+                                                    <option value="">No Wallet</option>
+                                                    {wallets.map(w => (
+                                                        <option key={w.id} value={w.id}>{w.name} ({currencySymbol}{w.balance.toLocaleString('en-IN')})</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.906rem' }}>
+                                            <div>
+                                                <label style={lbl}>Date</label>
+                                                <input type="date" style={inp} value={expense.date} onChange={e => setExpense(p => ({ ...p, date: e.target.value }))} />
+                                            </div>
+                                            <div>
+                                                <label style={lbl}>Time</label>
+                                                <input type="time" style={inp} value={expense.time} onChange={e => setExpense(p => ({ ...p, time: e.target.value }))} />
+                                            </div>
                                         </div>
                                     </div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
-                                        <div>
-                                            <label style={lbl}>Category</label>
-                                            <select style={inp} value={expense.category || 'Other'} onChange={e => setExpense(p => ({ ...p, category: e.target.value }))}>
-                                                {['Food', 'Travel', 'Shopping', 'Rent', 'Education', 'Medical', 'Entertainment', 'Fuel', 'Bills', 'Other'].map(cat => (
-                                                    <option key={cat} value={cat}>{cat}</option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label style={lbl}>Associated Wallet</label>
-                                            <select style={inp} value={expense.walletId || ''} onChange={e => setExpense(p => ({ ...p, walletId: e.target.value }))}>
-                                                <option value="">No Wallet</option>
-                                                {wallets.map(w => (
-                                                    <option key={w.id} value={w.id}>{w.name} ({currencySymbol}{w.balance.toLocaleString('en-IN')})</option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.906rem' }}>
-                                        <div>
-                                            <label style={lbl}>Date</label>
-                                            <input type="date" style={inp} value={expense.date} onChange={e => setExpense(p => ({ ...p, date: e.target.value }))} />
-                                        </div>
-                                        <div>
-                                            <label style={lbl}>Time</label>
-                                            <input type="time" style={inp} value={expense.time} onChange={e => setExpense(p => ({ ...p, time: e.target.value }))} />
-                                        </div>
-                                    </div>
-                                </div>
 
                                     <button onClick={async (e) => { await handleSaveExpense(e); setShowExpenseForm(false); }} style={{ ...saveBtn, width: '100%', justifyContent: 'center', marginTop: '0.906rem', padding: '0.906rem' }}>
                                         {editingId ? 'Update Expense' : 'Save Expense'}
                                     </button>
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        )}
 
-                    <div className="finance-table-wrapper">
-                        <table style={{ width: '100%', fontSize: '0.68rem', borderCollapse: 'collapse' }}>
-                            <thead style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                                <tr>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                                            NAME <ColumnFilterDropdown type="expense" column="name" label="Name" filterState={expenseFilters} setFilterState={setExpenseFilters} />
-                                        </div>
-                                    </th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                                            DESCRIPTION <ColumnFilterDropdown type="expense" column="description" label="Description" filterState={expenseFilters} setFilterState={setExpenseFilters} />
-                                        </div>
-                                    </th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                                            DATE <ColumnFilterDropdown type="expense" column="date" label="Date" filterState={expenseFilters} setFilterState={setExpenseFilters} />
-                                        </div>
-                                    </th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>TIME</th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>SCHEDULE</th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                                            AMOUNT <ColumnFilterDropdown type="expense" column="amount" label="Amount" filterState={expenseFilters} setFilterState={setExpenseFilters} />
-                                        </div>
-                                    </th>
-                                    <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>ACTION</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filteredExpenses.length === 0 ? (
-                                    <tr><td colSpan="7" style={{ padding: '1.359rem', textAlign: 'center', color: '#94A3B8' }}>No expenses added yet</td></tr>
-                                ) : (
-                                    filteredExpenses.map(e => (
-                                        <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                                            <td style={{ padding: '0.544rem 0.68rem', fontWeight: 700, color: '#EF4444', textAlign: 'center' }}>{e.name}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{e.description || '—'}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', color: '#1E293B', fontWeight: 500, textAlign: 'center' }}>{formatDateDisplay(e.date)}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', color: '#1E293B', fontWeight: 500, textAlign: 'center' }}>{formatTimeDisplay(e.time, e.date)}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{e.schedule || 'Monthly'}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', fontWeight: 800, color: '#EF4444', textAlign: 'center' }}>{currencySymbol}{(parseFloat(e.amount) || 0).toLocaleString('en-IN')}</td>
-                                            <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>
-                                                <div style={{ display: 'flex', gap: '0.363rem', justifyContent: 'center' }}>
-                                                    <button onClick={() => handleEditExpense(e)} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#2563EB' }}>
-                                                        <Pencil size={14} />
-                                                    </button>
-                                                    <button onClick={() => handleDeleteExpense(e.id)} style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#EF4444' }}>
-                                                        <Trash2 size={14} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
+                        <div className="finance-table-wrapper">
+                            <table style={{ width: '100%', fontSize: '0.68rem', borderCollapse: 'collapse' }}>
+                                <thead style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                                    <tr>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                NAME <ColumnFilterDropdown type="expense" column="name" label="Name" filterState={expenseFilters} setFilterState={setExpenseFilters} />
+                                            </div>
+                                        </th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                DESCRIPTION <ColumnFilterDropdown type="expense" column="description" label="Description" filterState={expenseFilters} setFilterState={setExpenseFilters} />
+                                            </div>
+                                        </th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                DATE <ColumnFilterDropdown type="expense" column="date" label="Date" filterState={expenseFilters} setFilterState={setExpenseFilters} />
+                                            </div>
+                                        </th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>TIME</th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>SCHEDULE</th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                                                AMOUNT <ColumnFilterDropdown type="expense" column="amount" label="Amount" filterState={expenseFilters} setFilterState={setExpenseFilters} />
+                                            </div>
+                                        </th>
+                                        <th style={{ padding: '0.725rem 0.68rem', textAlign: 'center', color: '#1E40AF', fontWeight: 900, whiteSpace: 'nowrap', verticalAlign: 'middle', minWidth: '100px' }}>ACTION</th>
+                                    </tr>
+                                </thead>
+                                {filteredExpenses.length > 0 && (
+                                    <tbody>
+                                        {filteredExpenses.map(e => (
+                                            <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                                <td style={{ padding: '0.544rem 0.68rem', fontWeight: 700, color: '#EF4444', textAlign: 'center' }}>{e.name}</td>
+                                                <AccountingDescriptionCell name={e.name} description={e.description} onOpen={setSelectedDescription} />
+                                                <td style={{ padding: '0.544rem 0.68rem', color: '#1E293B', fontWeight: 500, textAlign: 'center' }}>{formatDateDisplay(e.date)}</td>
+                                                <td style={{ padding: '0.544rem 0.68rem', color: '#1E293B', fontWeight: 500, textAlign: 'center' }}>{formatTimeDisplay(e.time, e.date)}</td>
+                                                <td style={{ padding: '0.544rem 0.68rem', color: '#64748B', textAlign: 'center' }}>{e.schedule || 'Monthly'}</td>
+                                                <td style={{ padding: '0.544rem 0.68rem', fontWeight: 800, color: '#EF4444', textAlign: 'center' }}>{currencySymbol}{(parseFloat(e.amount) || 0).toLocaleString('en-IN')}</td>
+                                                <td style={{ padding: '0.544rem 0.68rem', textAlign: 'center' }}>
+                                                    <div style={{ display: 'flex', gap: '0.363rem', justifyContent: 'center' }}>
+                                                        <button onClick={() => handleEditExpense(e)} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#2563EB' }}>
+                                                            <Pencil size={14} />
+                                                        </button>
+                                                        <button onClick={() => handleDeleteExpense(e.id)} style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', padding: '4px', cursor: 'pointer', color: '#EF4444' }}>
+                                                            <Trash2 size={14} />
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
                                 )}
-                            </tbody>
-                        </table>
+                            </table>
+                            {filteredExpenses.length === 0 && (
+                                <div className="finance-table-empty">No expenses added yet</div>
+                            )}
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            {/* INCOME MANAGERS SECTION */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2.266rem', marginBottom: '3.625rem' }}>
-                {dashboardData?.primaryIncomeSource === 'Salaried Employee' && (
-                    <SalaryManager
-                        records={salaryRecords}
-                        onAddRecord={data => salaryMutation.mutate(data)}
-                        wallets={wallets}
-                        currencySymbol={currencySymbol}
+                {selectedDescription && (
+                    <AccountingDescriptionDialog {...selectedDescription} onClose={() => setSelectedDescription(null)} />
+                )}
+
+                {selectedIncomeRecord && (
+                    <IncomeDetailsDialog
+                        record={selectedIncomeRecord.record}
+                        dateLabel={formatDateDisplay(selectedIncomeRecord.record.date)}
+                        timeLabel={formatTimeDisplay(selectedIncomeRecord.record.time, selectedIncomeRecord.record.date)}
+                        amountLabel={`${currencySymbol}${(parseFloat(selectedIncomeRecord.record.amount) || 0).toLocaleString('en-IN')}`}
+                        onEdit={selectedIncomeRecord.section === 'additional' ? handleEditAddIncomeSource : handleEditIncomeSource}
+                        onDelete={selectedIncomeRecord.section === 'additional' ? handleDeleteAddIncomeSource : handleDeleteIncomeSource}
+                        onClose={() => setSelectedIncomeRecord(null)}
                     />
                 )}
-                {dashboardData?.primaryIncomeSource === 'Rental Income' && (
-                    <PropertyManager
-                        properties={properties}
-                        onAddProperty={data => propertyMutation.mutate(data)}
-                        onRecordRent={(id, amount) => rentMutation.mutate({ id, amount })}
-                        wallets={wallets}
-                        currencySymbol={currencySymbol}
-                    />
-                )}
-                {dashboardData?.primaryIncomeSource === 'Pension Income' && (
-                    <PensionManager
-                        records={pensionRecords}
-                        onAddPension={data => pensionMutation.mutate(data)}
-                        wallets={wallets}
-                        currencySymbol={currencySymbol}
-                    />
-                )}
-            </div>
+
+                {/* INCOME MANAGERS SECTION */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2.266rem', marginBottom: '3.625rem' }}>
+                    {dashboardData?.primaryIncomeSource === 'Salaried Employee' && (
+                        <SalaryManager
+                            records={salaryRecords}
+                            onAddRecord={data => salaryMutation.mutate(data)}
+                            wallets={wallets}
+                            currencySymbol={currencySymbol}
+                        />
+                    )}
+                    {dashboardData?.primaryIncomeSource === 'Rental Income' && (
+                        <PropertyManager
+                            properties={properties}
+                            onAddProperty={data => propertyMutation.mutate(data)}
+                            onRecordRent={(id, amount) => rentMutation.mutate({ id, amount })}
+                            wallets={wallets}
+                            currencySymbol={currencySymbol}
+                        />
+                    )}
+                    {dashboardData?.primaryIncomeSource === 'Pension Income' && (
+                        <PensionManager
+                            records={pensionRecords}
+                            onAddPension={data => pensionMutation.mutate(data)}
+                            wallets={wallets}
+                            currencySymbol={currencySymbol}
+                        />
+                    )}
+                </div>
 
 
             </>

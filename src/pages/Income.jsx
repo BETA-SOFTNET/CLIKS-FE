@@ -1,29 +1,9 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { incomeService } from '../services';
-import {
-    TrendingUp,
-    Plus,
-    Calendar,
-    PieChart,
-    ArrowUpRight,
-    IndianRupee,
-    Briefcase,
-    Building2,
-    Trash2,
-    Edit2
-} from 'lucide-react';
+import { TrendingUp, Plus, Calendar, PieChart, IndianRupee } from 'lucide-react';
 import '../App.css';
 import BookEntryFilters, { useBookEntryFilters } from '../components/BookEntryFilters';
-import { openBookEntry } from '../lib/bookEntry';
-import { formatCurrency } from '../lib/formatCurrency';
-
-const ICON_MAP = {
-    Employment: Briefcase,
-    Business: Building2,
-    Investments: TrendingUp,
-    Property: Building2,
-    Default: IndianRupee
-};
+import BookEntriesTable from '../components/BookEntriesTable';
+import useBookEntries from '../hooks/useBookEntries';
+import { openBookEntry, formatBookEntryAmount } from '../lib/bookEntry';
 
 const IncomeStr = (props) => {
     const { label, value, subtext, icon: Icon, colorClass } = props;
@@ -44,51 +24,18 @@ const IncomeStr = (props) => {
 };
 
 const Income = () => {
-    const queryClient = useQueryClient();
-    
-    // Fetch income data
-    const { data: incomeData = [], isLoading, isError, error } = useQuery({
-        queryKey: ['income'],
-        queryFn: async () => {
-            const raw = await incomeService.getIncome();
-            const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : []);
-            return list.map(item => ({
-                id: item.id,
-                record: item,
-                source: item.source || item.title || '',
-                amount: parseFloat(item.amount) || 0,
-                category: item.category,
-                date: item.date || item.created_at,
-                recurring: !!item.recurring,
-                icon: ICON_MAP[item.category] || ICON_MAP.Default
-            }));
-        }
-    });
+    const { data: incomeData, isLoading, isError, error, deleteEntry, isDeleting } = useBookEntries('income');
+    const entries = incomeData ?? [];
+    const dataUnavailable = isError && incomeData === undefined;
 
-    // Delete Mutation
-    const deleteMutation = useMutation({
-        mutationFn: (id) => incomeService.deleteIncome(id),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['income'] });
-            queryClient.invalidateQueries({ queryKey: ['transactions'] });
-            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
-            queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
-            queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
-            queryClient.invalidateQueries({ queryKey: ['accounts'] });
-        }
-    });
-
-    const handleDelete = (id) => {
-        if (window.confirm('Are you sure you want to delete this income record?')) {
-            deleteMutation.mutate(id);
-        }
-    };
-
-    const totalIncome = incomeData.reduce((sum, item) => sum + item.amount, 0);
-    const recurringIncome = incomeData.filter(item => item.recurring).reduce((sum, item) => sum + item.amount, 0);
+    const totalIncome = dataUnavailable ? null : entries.reduce((sum, item) => sum + (item.amount ?? 0), 0);
+    const recurringIncome = dataUnavailable
+        ? null
+        : entries.filter(item => item.recurring).reduce((sum, item) => sum + (item.amount ?? 0), 0);
 
     // Compute month-over-month growth from real transaction dates if available
     const momIncomeGrowth = (() => {
+        if (dataUnavailable) return 'Unable to load data';
         const now = new Date();
         const thisMonth = now.getMonth();
         const thisYear = now.getFullYear();
@@ -97,14 +44,14 @@ const Income = () => {
 
         let thisMonthSum = 0;
         let lastMonthSum = 0;
-        incomeData.forEach(item => {
+        entries.forEach(item => {
             if (!item.date) return;
             const d = new Date(item.date);
             if (isNaN(d.getTime())) return;
             if (d.getFullYear() === thisYear && d.getMonth() === thisMonth) {
-                thisMonthSum += item.amount;
+                thisMonthSum += item.amount ?? 0;
             } else if (d.getFullYear() === lastMonthYear && d.getMonth() === lastMonth) {
-                lastMonthSum += item.amount;
+                lastMonthSum += item.amount ?? 0;
             }
         });
 
@@ -118,7 +65,8 @@ const Income = () => {
         return 'Updated live';
     })();
 
-    const filters = useBookEntryFilters(incomeData, item => item.source);
+    const missingAmounts = entries.filter(entry => entry.amount === null).length;
+    const filters = useBookEntryFilters(entries, item => item.title);
 
     if (isLoading) {
         return (
@@ -129,9 +77,9 @@ const Income = () => {
     }
 
     return (
-        <div className="page-fade-in">
+        <div className="page-fade-in income-page">
             <div className="dashboard-header">
-                <div>
+                <div data-tour="income-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.363rem' }}>
                         <div style={{ width: 40, height: 40, borderRadius: '12px', background: 'linear-gradient(135deg,#1B6B3A 0%,#064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
                             <TrendingUp size={20} />
@@ -152,22 +100,22 @@ const Income = () => {
                 <div className="income-stats-grid">
                     <IncomeStr
                         label="Total Income"
-                        value={formatCurrency(totalIncome)}
+                        value={formatBookEntryAmount(dataUnavailable || (entries.length > 0 && missingAmounts === entries.length) ? null : totalIncome)}
                         subtext={momIncomeGrowth}
                         icon={IndianRupee}
                         colorClass="icon-green"
                     />
                     <IncomeStr
                         label="Recurring Revenue"
-                        value={formatCurrency(recurringIncome)}
+                        value={formatBookEntryAmount(dataUnavailable || (entries.some(entry => entry.recurring) && !entries.some(entry => entry.recurring && entry.amount !== null)) ? null : recurringIncome)}
                         subtext="Monthly stable income"
                         icon={Calendar}
                         colorClass="icon-blue"
                     />
                     <IncomeStr
                         label="Active Sources"
-                        value={incomeData.length}
-                        subtext={`Across ${new Set(incomeData.map(i => i.category)).size} categories`}
+                        value={dataUnavailable ? '—' : entries.length}
+                        subtext={dataUnavailable ? 'Unable to load categories' : `Across ${new Set(entries.map(i => i.category).filter(Boolean)).size} categories`}
                         icon={PieChart}
                         colorClass="icon-purple"
                     />
@@ -177,68 +125,7 @@ const Income = () => {
                 <BookEntryFilters label="Search income sources..." categoryLabel="All categories" filters={filters} />
 
                 {/* Income Table */}
-                <div className="income-list-container">
-                    <table className="income-table">
-                        <thead>
-                            <tr>
-                                <th>Source Name</th>
-                                <th>Category</th>
-                                <th>Date</th>
-                                <th>Amount</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {filters.visibleRecords.length === 0 ? (
-                                <tr>
-                                    <td colSpan="5" style={{ textAlign: 'center', padding: '2.719rem', color: '#94a3b8' }}>
-                                        No income records found.
-                                    </td>
-                                </tr>
-                            ) : (
-                                filters.visibleRecords.map((item) => (
-                                    <tr key={item.id}>
-                                        <td>
-                                            <div className="flex items-center gap-3">
-                                                <div className="table-icon-bg">
-                                                    <item.icon size={18} />
-                                                </div>
-                                                <div>
-                                                    <div className="font-medium text-main">{item.source}</div>
-                                                    {item.recurring && (
-                                                        <span className="recurring-badge">Recurring</span>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <span className="category-pill">
-                                                {item.category}
-                                            </span>
-                                        </td>
-                                        <td className="text-muted">{new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
-                                        <td className="font-bold text-success">+{formatCurrency(item.amount)}</td>
-                                        <td>
-                                            <div className="flex gap-2">
-                                                <button type="button" className="action-btn hover-blue" title="Edit" onClick={() => openBookEntry('income', item.record)}>
-                                                    <Edit2 size={16} />
-                                                </button>
-                                                <button 
-                                                    className="action-btn hover-red" 
-                                                    title="Delete"
-                                                    onClick={() => handleDelete(item.id)}
-                                                    disabled={deleteMutation.isPending}
-                                                >
-                                                    <Trash2 size={16} />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                <BookEntriesTable type="income" entries={filters.visibleRecords} onDelete={deleteEntry} isDeleting={isDeleting} isError={dataUnavailable} />
             </div>
 
             <style>{`
@@ -253,7 +140,7 @@ const Income = () => {
 
                 .income-stats-grid {
                     display: grid;
-                    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+                    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
                     gap: 1.359rem;
                     margin-bottom: 1.812rem;
                 }
@@ -351,106 +238,6 @@ const Income = () => {
                     border-color: #CBD5E1;
                 }
 
-                /* Table Styling */
-                .income-list-container {
-                    background: white;
-                    border-radius: 16px;
-                    border: 1px solid var(--border-color);
-                    overflow-x: auto;
-                    overflow-y: hidden;
-                    -webkit-overflow-scrolling: touch;
-                    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
-                }
-
-                .income-table {
-                    width: 100%;
-                    border-collapse: collapse;
-                }
-
-                .income-table th {
-                    text-align: left;
-                    padding: 0.625rem 0.906rem;
-                    background: #F8FAFC;
-                    border-bottom: 1px solid var(--border-color);
-                    color: var(--text-muted);
-                    font-weight: 700;
-                    font-size: 0.68rem;
-                    text-transform: uppercase;
-                    letter-spacing: 0.04em;
-                    white-space: nowrap;
-                }
-
-                .income-table td {
-                    padding: 0.625rem 0.906rem;
-                    border-bottom: 1px solid var(--border-color);
-                    vertical-align: middle;
-                    color: var(--text-main);
-                    font-size: 0.8rem;
-                }
-
-                .income-table tr:last-child td {
-                    border-bottom: none;
-                }
-
-                .income-table tr:hover td {
-                    background: #F8FAFC;
-                }
-
-                .table-icon-bg {
-                    width: 36px;
-                    height: 36px;
-                    background: #F0FDF4;
-                    border-radius: 8px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    color: var(--text-muted);
-                }
-
-                .recurring-badge {
-                    display: inline-block;
-                    font-size: 0.589rem;
-                    padding: 0.091rem 0.453rem;
-                    background: #F0FDF4;
-                    color: #1B6B3A;
-                    border-radius: 999px;
-                    margin-top: 2px;
-                    font-weight: 600;
-                    letter-spacing: 0.02em;
-                }
-
-                .category-pill {
-                    padding: 0.227rem 0.68rem;
-                    background: #FEE2E2;
-                    border-radius: 6px;
-                    font-size: 0.77rem;
-                    color: #000000;
-                    font-weight: 700;
-                }
-
-                .text-success { color: #16A34A; }
-                .text-main { color: var(--text-main); }
-                
-                .action-btn {
-                    width: 32px;
-                    height: 32px;
-                    border-radius: 6px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    color: var(--text-muted);
-                    transition: all 0.2s;
-                }
-                
-                .hover-blue:hover { background: #F0FDF4; color: #1B6B3A; }
-                .hover-red:hover { background: #FEF2F2; color: #DC2626; }
-
-                @media (max-width: 768px) {
-                    .income-table thead { display: none; }
-                    .income-table tr { display: block; border-bottom: 1px solid var(--border-color); padding: 0.75rem; }
-                    .income-table td { display: flex; justify-content: space-between; align-items: center; padding: 0.35rem 0; border: none; }
-                    .income-table td::before { content: attr(data-label); font-weight: 600; color: var(--text-muted); display: block; }
-                }
             `}</style>
         </div>
     );

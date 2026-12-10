@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Search, LayoutDashboard, TrendingUp, Users, DollarSign,
-    ShoppingCart, ShoppingBag, Boxes, UserCheck, Briefcase,
+    ShoppingCart, ShoppingBag, UserCheck, Briefcase,
     Settings, HelpCircle, CreditCard, Zap, Wallet, ArrowLeftRight,
     Target, Gift, BarChart3, Split, Calculator, Receipt,
     Landmark, PiggyBank, LineChart, FileCheck, Bell, User,
@@ -27,7 +27,6 @@ const SEARCH_INDEX = [
 
     // ── Books Hubs & Submodules ───────────────────────────────────
     { label: 'Dashboard',            path: '/books/dashboard',           icon: LayoutDashboard, category: 'Books',       type: 'Page',     desc: 'Financial Overview, Net Worth & Quick Stats', keywords: ['dashboard', 'home', 'overview', 'console', 'books', 'metrics'] },
-    { label: 'Stock & Inventory',    path: '/books/stock',               icon: Boxes,           category: 'Books',       type: 'Page',     desc: 'Products, inventory valuation & stock tracking', keywords: ['stock', 'inventory', 'assets', 'items', 'products', 'levels'] },
     { label: 'People Network',       path: '/payments/people',           icon: Users,           category: 'Payments',    type: 'Page',     desc: 'Contacts, counterparty ledgers & friendly advances', keywords: ['people', 'contacts', 'customers', 'clients', 'parties', 'ledger'] },
     { label: 'Report & Analytics',   path: '/books',                     icon: BarChart3,        category: 'Books',       type: 'Page',     desc: 'Financial performance summaries & charts', keywords: ['report', 'analytics', 'summary', 'charts', 'financial reports'] },
     { label: 'FIN-PRO CA Audit Hub', path: '/ca',                        icon: Briefcase,       category: 'Audit',       type: 'Page',     desc: 'Chartered Accountant portal, Section 43B(h) MSME & Form 3CD', keywords: ['finpro', 'fin-pro', 'audit', 'ca', 'chartered', 'auditor', 'tax audit', 'msme'] },

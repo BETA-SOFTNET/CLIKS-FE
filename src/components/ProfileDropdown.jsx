@@ -45,6 +45,20 @@ export function ProfileDropdown({
         setImgError(false);
     }, [user?.profilePhoto, user?.profilePictureUrl, user?.profile_picture_url, user?.profilePicture, user?.username, user?.email]);
 
+    useEffect(() => {
+        const handleOpen = () => setOpen(true);
+        const handleClose = () => {
+            setIsCameraMenuOpen(false);
+            setOpen(false);
+        };
+        window.addEventListener('cliks:onboarding-profile-open', handleOpen);
+        window.addEventListener('cliks:onboarding-profile-close', handleClose);
+        return () => {
+            window.removeEventListener('cliks:onboarding-profile-open', handleOpen);
+            window.removeEventListener('cliks:onboarding-profile-close', handleClose);
+        };
+    }, []);
+
     const handleFileChange = (e) => {
         const file = e.target.files?.[0];
         if (file) {
@@ -784,7 +798,7 @@ export function ProfileDropdown({
                             </div>
                         ) : (
                             <>
-                                <div style={{
+                                <div data-tour="profile-group-identity" style={{
                                     display: 'flex',
                                     flexDirection: 'column',
                                     alignItems: 'center',
@@ -949,6 +963,7 @@ export function ProfileDropdown({
                                     {/* Manage Account Button */}
                                     <button
                                         type="button"
+                                        data-tour="profile-manage-account"
                                         className="profile-manage-account-btn"
                                         onClick={() => {
                                             const token = localStorage.getItem('bnx_auth_token') ||
@@ -1163,39 +1178,44 @@ export function ProfileDropdown({
                                 </div>
 
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', padding: '4px 0 2px 0' }}>
-                                    {/* Manage Branches - strictly visible to OWNER only */}
-                                    {isOwner && (
-                                        <button
-                                            onClick={() => {
-                                                navigate('/inventory/branches');
-                                                setOpen(false);
-                                            }}
-                                            style={styles.menuItem}
-                                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'}
-                                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                        >
-                                            <Building size={16} color="#5f6368" />
-                                            <span>{t ? t('manageBranches', 'Manage Branches') : 'Manage Branches'}</span>
-                                        </button>
-                                    )}
-
-                                    {/* Manage SubIDs - visible to Owner and Branch Managers */}
                                     {(isOwner || isBranchManager) && (
-                                        <button
-                                            onClick={() => {
-                                                navigate('/manage-subids');
-                                                setOpen(false);
-                                            }}
-                                            style={styles.menuItem}
-                                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'}
-                                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                        >
-                                            <Users size={16} color="#5f6368" />
-                                            <span>{isBranchManager ? (t ? t('manageShowroomSubIds', 'Manage Showroom Sub-IDs') : 'Manage Showroom Sub-IDs') : (t ? t('manageSubIds', 'Manage SubIDs') : 'Manage SubIDs')}</span>
-                                        </button>
+                                        <div data-tour="profile-group-management" style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+                                            {/* Manage Branches - strictly visible to OWNER only */}
+                                            {isOwner && (
+                                                <button
+                                                    data-tour="profile-manage-branches"
+                                                    onClick={() => {
+                                                        navigate('/inventory/branches');
+                                                        setOpen(false);
+                                                    }}
+                                                    style={styles.menuItem}
+                                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'}
+                                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                                >
+                                                    <Building size={16} color="#5f6368" />
+                                                    <span>{t ? t('manageBranches', 'Manage Branches') : 'Manage Branches'}</span>
+                                                </button>
+                                            )}
+
+                                            {/* Manage SubIDs - visible to Owner and Branch Managers */}
+                                            <button
+                                                data-tour="profile-manage-subids"
+                                                onClick={() => {
+                                                    navigate('/manage-subids');
+                                                    setOpen(false);
+                                                }}
+                                                style={styles.menuItem}
+                                                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'}
+                                                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                            >
+                                                <Users size={16} color="#5f6368" />
+                                                <span>{isBranchManager ? (t ? t('manageShowroomSubIds', 'Manage Showroom Sub-IDs') : 'Manage Showroom Sub-IDs') : (t ? t('manageSubIds', 'Manage SubIDs') : 'Manage SubIDs')}</span>
+                                            </button>
+                                        </div>
                                     )}
 
                                     <button
+                                        data-tour="profile-add-account"
                                         onClick={handleAddAccount}
                                         style={styles.menuItem}
                                         onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'}
@@ -1205,35 +1225,38 @@ export function ProfileDropdown({
                                         <span>{t ? t('addAnotherAccount', 'Add another account') : 'Add another account'}</span>
                                     </button>
 
-                                    <button
-                                        onClick={() => {
-                                            logoutAll?.();
-                                            setOpen(false);
-                                            navigate('/');
-                                        }}
-                                        style={styles.menuItem}
-                                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'}
-                                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                    >
-                                        <LogOut size={16} color="#5f6368" />
-                                        <span>{t ? t('signOutAll', 'Sign out of all accounts') : 'Sign out of all accounts'}</span>
-                                    </button>
+                                    <div data-tour="profile-group-session" style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+                                        <button
+                                            data-tour="profile-sign-out-all"
+                                            onClick={() => {
+                                                logoutAll?.();
+                                                setOpen(false);
+                                                navigate('/');
+                                            }}
+                                            style={styles.menuItem}
+                                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'}
+                                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                        >
+                                            <LogOut size={16} color="#5f6368" />
+                                            <span>{t ? t('signOutAll', 'Sign out of all accounts') : 'Sign out of all accounts'}</span>
+                                        </button>
 
-                                    <div style={{ height: '1px', backgroundColor: '#f1f5f9', margin: '4px 6px' }} />
+                                        <div style={{ height: '1px', backgroundColor: '#f1f5f9', margin: '4px 6px' }} />
 
-                                    <button
-                                        onClick={() => { 
-                                            onLogout?.(); 
-                                            setOpen(false); 
-                                            navigate('/');
-                                        }}
-                                        style={{ ...styles.menuItem, ...styles.logoutItem, justifyContent: 'center', fontWeight: '800' }}
-                                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#fef2f2'}
-                                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                    >
-                                        <LogOut size={16} />
-                                        {t ? t('signOut', 'Sign out') : 'Sign out'}
-                                    </button>
+                                        <button
+                                            onClick={() => {
+                                                onLogout?.();
+                                                setOpen(false);
+                                                navigate('/');
+                                            }}
+                                            style={{ ...styles.menuItem, ...styles.logoutItem, justifyContent: 'center', fontWeight: '800' }}
+                                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#fef2f2'}
+                                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                        >
+                                            <LogOut size={16} />
+                                            {t ? t('signOut', 'Sign out') : 'Sign out'}
+                                        </button>
+                                    </div>
                                 </div>
                             </>
                         )}

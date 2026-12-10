@@ -19,6 +19,9 @@ import TaxAuditSuite from '../components/TaxAuditSuite';
 import StatutoryFinancialAuditSuite from '../components/ca/StatutoryFinancialAuditSuite';
 import TaxAuditForm3CDHub from '../components/ca/TaxAuditForm3CDHub';
 import { applyTableFilters } from '../utils/filterUtils';
+import DownloadDocumentModal from '../components/common/DownloadDocumentModal';
+import { useProtectedPdfDownload } from '../hooks/useProtectedPdfDownload';
+import { isPdfDocument, triggerUrlFileDownload } from '../lib/pdfProtection';
 
 export const COMING_SOON_ROLES = {
   internal: 'Internal Auditor (CIA / CA / CMA)',
@@ -33,6 +36,7 @@ export default function BusinessCA({ mode }) {
     const activeMode = mode || (location.pathname.startsWith('/ca') ? 'personal' : 'business');
     const { currency, formatCurrency } = useCurrency();
     const { user } = useAuth();
+    const { requestPdfDownload, downloadModalProps } = useProtectedPdfDownload();
     const [activeTab] = useState('auditor'); // auditor | ca_cpa | cs_vault | consultant
 
     const [personalTab, setPersonalTab] = useState('home'); // home | clients | requests | insights | tasks | timetracking | workpaper | documents | reports | senior_ca | statutory_financial_auditor | audit_suite
@@ -111,7 +115,21 @@ export default function BusinessCA({ mode }) {
         refetchInterval: 10000
     });
 
+    const { data: finproSubData } = useQuery({
+        queryKey: ['finproSubscription'],
+        queryFn: async () => {
+            try {
+                return await caService.getFinproSubscription();
+            } catch {
+                return null;
+            }
+        },
+        refetchOnWindowFocus: true,
+        retry: false
+    });
+
     const icaiVerification = icaiData?.data || icaiData || {};
+    const finproPayload = finproSubData?.data || finproSubData || {};
     let userActiveSubs = user?.active_subscriptions;
     if (typeof userActiveSubs === 'string') {
         try { userActiveSubs = JSON.parse(userActiveSubs); } catch {}
@@ -123,6 +141,12 @@ export default function BusinessCA({ mode }) {
         userActiveSubs?.fin_pro?.status === 'ACTIVE' ||
         user?.finpro_plan ||
         user?.ca_plan
+    );
+    const hasFinProApiSub = Boolean(
+        finproPayload?.active === true ||
+        finproPayload?.subscription?.status === 'ACTIVE' ||
+        finproPayload?.subscription?.status === 'active' ||
+        finproPayload?.subscription?.plan_name
     );
 
     const isAccountIcaiVerified = 
@@ -136,18 +160,18 @@ export default function BusinessCA({ mode }) {
         user?.role === 'ca';
 
     // In business mode (/finance/fintech), Audit Center is accessible to all business accounts.
-    // In personal CA mode (/ca), access is granted to verified ICAI CA members with active FIN-PRO subscription.
-    const isCaVerified = activeMode === 'business' || isAccountIcaiVerified;
-    const isFinProSubscribed = activeMode === 'business' || Boolean(icaiVerification?.isSubscribed) || Boolean(icaiVerification?.subscription) || hasUserFinProSub;
+    // In personal CA mode (/ca), access is granted to verified ICAI CA members or active FIN-PRO subscribers.
+    const isFinProSubscribed = activeMode === 'business' || Boolean(icaiVerification?.isSubscribed) || Boolean(icaiVerification?.subscription) || hasUserFinProSub || hasFinProApiSub;
+    const isCaVerified = activeMode === 'business' || isAccountIcaiVerified || isFinProSubscribed;
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
-        if (isAccountIcaiVerified) {
+        if (isAccountIcaiVerified || isFinProSubscribed) {
             localStorage.setItem('cliks_finpro_verified', 'true');
         } else {
             localStorage.removeItem('cliks_finpro_verified');
         }
-    }, [isAccountIcaiVerified]);
+    }, [isAccountIcaiVerified, isFinProSubscribed]);
 
     const activateSubscriptionMutation = useMutation({
         mutationFn: (planName) => caService.activateFinproSubscription({ planName }),
@@ -2049,7 +2073,12 @@ export default function BusinessCA({ mode }) {
                                                                 </button>
                                                                 <button
                                                                     onClick={() => {
-                                                                        window.open(`/api/v1/ca/invoices/${inv.id}/pdf`, '_blank');
+                                                                        const filename = `${inv.invoice_number || `invoice-${inv.id}`}.pdf`;
+                                                                        requestPdfDownload({
+                                                                            filename,
+                                                                            source: () => caService.getProfessionalInvoicePdfFile(inv.id),
+                                                                            onNormalDownload: () => window.open(`/api/v1/ca/invoices/${inv.id}/pdf`, '_blank'),
+                                                                        });
                                                                     }}
                                                                     style={{ flex: 1, padding: '12px', background: '#FFFFFF', color: '#004aad', border: '1.5px solid #004aad', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer' }}
                                                                 >
@@ -5441,6 +5470,17 @@ export default function BusinessCA({ mode }) {
                                                                                         <a
                                                                                             href={fileUrl}
                                                                                             download={doc.name}
+                                                                                            onClick={(e) => {
+                                                                                                if (isPdfDocument(doc.name, doc.type) || isPdfDocument(fileUrl)) {
+                                                                                                    e.preventDefault();
+                                                                                                    const filename = doc.name || 'document.pdf';
+                                                                                                    requestPdfDownload({
+                                                                                                        filename,
+                                                                                                        source: fileUrl,
+                                                                                                        onNormalDownload: () => triggerUrlFileDownload(fileUrl, doc.name || ''),
+                                                                                                    });
+                                                                                                }
+                                                                                            }}
                                                                                             style={{ textDecoration: 'none', color: '#334155' }}
                                                                                             title="Download"
                                                                                         >
@@ -5577,7 +5617,15 @@ export default function BusinessCA({ mode }) {
                                                                         <td style={{ padding: '12px 8px' }}>
                                                                             <button
                                                                                 type="button"
-                                                                                onClick={() => window.open(buildUrl(`/ca/invoices/${inv.id}/pdf`), '_blank', 'noopener,noreferrer')}
+                                                                                onClick={() => {
+                                                                                    const pdfUrl = buildUrl(`/ca/invoices/${inv.id}/pdf`);
+                                                                                    const filename = `${inv.invoice_number || `invoice-${inv.id}`}.pdf`;
+                                                                                    requestPdfDownload({
+                                                                                        filename,
+                                                                                        source: () => caService.getProfessionalInvoicePdfFile(inv.id),
+                                                                                        onNormalDownload: () => window.open(pdfUrl, '_blank', 'noopener,noreferrer'),
+                                                                                    });
+                                                                                }}
                                                                                 style={{ border: 'none', background: 'transparent', color: '#15803d', cursor: 'pointer', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '4px' }}
                                                                             >
                                                                                 <Download size={14} /> PDF
@@ -6130,7 +6178,22 @@ export default function BusinessCA({ mode }) {
                                                 </div>
                                                 <div style={{ display: 'flex', gap: '8px' }}>
                                                     <button onClick={() => setPreviewFile({ url: v.file_path, name: v.file_name })} style={{ border: 'none', background: 'transparent', color: '#15803d', cursor: 'pointer', fontWeight: '800', fontSize: '12px' }}>View</button>
-                                                    <a href={v.file_path} download={v.file_name} style={{ textDecoration: 'none', color: '#334155', fontWeight: '800', fontSize: '12px' }}>Download</a>
+                                                    <a
+                                                        href={v.file_path}
+                                                        download={v.file_name}
+                                                        onClick={(e) => {
+                                                            if (isPdfDocument(v.file_name, v.file_type) || isPdfDocument(v.file_path)) {
+                                                                e.preventDefault();
+                                                                const filename = v.file_name || 'document-version.pdf';
+                                                                requestPdfDownload({
+                                                                    filename,
+                                                                    source: v.file_path,
+                                                                    onNormalDownload: () => triggerUrlFileDownload(v.file_path, v.file_name || ''),
+                                                                });
+                                                            }
+                                                        }}
+                                                        style={{ textDecoration: 'none', color: '#334155', fontWeight: '800', fontSize: '12px' }}
+                                                    >Download</a>
                                                 </div>
                                             </div>
                                         ))
@@ -6234,6 +6297,17 @@ export default function BusinessCA({ mode }) {
                                         <a
                                             href={phaseDocPreview.filePath}
                                             download={phaseDocPreview.fileName}
+                                            onClick={(e) => {
+                                                if (isPdfDocument(phaseDocPreview.fileName, phaseDocPreview.fileType) || isPdfDocument(phaseDocPreview.filePath)) {
+                                                    e.preventDefault();
+                                                    const filename = phaseDocPreview.fileName || 'phase-document.pdf';
+                                                    requestPdfDownload({
+                                                        filename,
+                                                        source: phaseDocPreview.filePath,
+                                                        onNormalDownload: () => triggerUrlFileDownload(phaseDocPreview.filePath, phaseDocPreview.fileName || ''),
+                                                    });
+                                                }
+                                            }}
                                             style={{ padding: '9px 18px', background: '#15803d', border: 'none', borderRadius: '8px', color: '#FFFFFF', fontSize: '12.5px', fontWeight: '800', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                                         >
                                             <Download size={15} /> Download
@@ -7250,6 +7324,7 @@ export default function BusinessCA({ mode }) {
                     </div>
                 </div>
             )}
+            <DownloadDocumentModal {...downloadModalProps} />
         </div>
     );
 }

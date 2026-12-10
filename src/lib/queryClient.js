@@ -78,21 +78,8 @@ export const queryClient = new QueryClient({
  * Ensures consistent cache keys across the application.
  * 
  * Pattern: [domain, entity, ...params]
- * 
- * @example
- * queryKeys.stock.all        // ['stock']
- * queryKeys.stock.list()     // ['stock', 'list']
- * queryKeys.stock.detail(1)  // ['stock', 'detail', 1]
  */
 export const queryKeys = {
-    // Stock/Assets domain
-    stock: {
-        all: ['stock'],
-        list: (filters) => ['stock', 'list', filters].filter(Boolean),
-        detail: (id) => ['stock', 'detail', id],
-        stats: () => ['stock', 'stats'],
-    },
-
     // Transactions domain
     transactions: {
         all: ['transactions'],

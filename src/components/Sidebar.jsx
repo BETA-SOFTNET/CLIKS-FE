@@ -1,7 +1,8 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
-import { BOOK_ENTRY_EVENT } from '../lib/bookEntry';
+import BookEntryDialog from './BookEntryDialog';
+import { BOOK_ENTRY_EVENT, extractBookEntries, findMatchingTransaction, normalizeBookEntry, refreshBookEntryViews } from '../lib/bookEntry';
 import { storageService } from '../services/storageService';
+import { getBooksSubscriptionDetails } from '../utils/subscriptionUtils';
 import { Tooltip } from './common';
 import {
     Home,
@@ -71,7 +72,7 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, useCurrency } from '../context';
 import { useQueryClient } from '@tanstack/react-query';
-import { incomeService, expensesService, transactionsService, paymentService } from '../services';
+import { incomeService, expensesService, transactionsService } from '../services';
 import '../App.css';
 import logoPng from '../assets/cliks.png'; // Final branding
 
@@ -152,7 +153,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
         if (path.includes('/books/purchase-details') || path.includes('/payments/loyalty') || path.includes('/payments/rewards-offers') || path.includes('/payments/rewards')) return 'Purchases';
         if (path.includes('/books/income') || path.includes('/finance/income')) return 'Income';
         if (path.includes('/books/expense') || path.includes('/finance/expenses')) return 'Expense';
-        if (path.includes('/books/stock')) return 'Stock';
+        if (path.includes('/books/renewals') || path === '/renewals') return 'Renewals';
         if (path.includes('/books/people') || path.includes('/payments/people')) return 'People';
         if (path.includes('/books/split-collect') || path.includes('/books/split-expense') || path.includes('/payments/split-collect') || path.includes('/payments/split-expense')) return 'Split & Collect';
         if (path === '/books' || path === '/books/' || path.includes('/books/report')) return 'Report';
@@ -182,7 +183,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
     const [isAddBookModalOpen, setIsAddBookModalOpen] = useState(false);
     const [editingBookId, setEditingBookId] = useState(null);
     const [bookEntryError, setBookEntryError] = useState('');
-    const bookEntryRef = useRef(null);
+    const editingBookOriginalRef = useRef(null);
     const [bookModalType, setBookModalType] = useState('income'); // 'income' | 'expense'
     const [bookTxForm, setBookTxForm] = useState({
         title: '',
@@ -191,25 +192,29 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
         payment_mode: 'UPI',
         date: new Date().toISOString().split('T')[0],
         notes: '',
-        reference: ''
     });
     const [isSubmittingBookTx, setIsSubmittingBookTx] = useState(false);
     const entryCategories = BOOK_ENTRY_CATEGORIES[bookModalType];
 
     const openBookTxModal = useCallback((type, record) => {
         if (type !== 'income' && type !== 'expense') return;
+        const entry = record ? normalizeBookEntry(record, type) : null;
         setBookModalType(type);
-        setEditingBookId(record?.id ?? null);
+        setEditingBookId(entry?.id ?? null);
+        editingBookOriginalRef.current = entry?.id != null ? {
+            ...entry,
+            type,
+            recordId: entry.id,
+        } : null;
         setBookEntryError('');
         setBookTxForm({
-            title: record?.source ?? record?.description ?? record?.name ?? '',
-            amount: record?.amount ?? '',
-            category: record?.category || (type === 'income' ? 'Sales & Revenue' : 'Office Rent'),
-            payment_mode: record?.payment_mode || record?.payment_method || 'UPI',
-            date: String(record?.date || record?.created_at || new Date().toISOString()).slice(0, 10),
-            notes: '',
-            reference: '',
-            recurring: record?.recurring ?? false,
+            title: entry?.title ?? '',
+            amount: entry?.amount ?? '',
+            category: entry ? entry.category : (type === 'income' ? 'Sales & Revenue' : 'Office Rent'),
+            payment_mode: entry ? entry.paymentMethod : 'UPI',
+            date: entry ? entry.date : new Date().toISOString().slice(0, 10),
+            notes: entry?.notes || entry?.reference || '',
+            recurring: entry?.recurring ?? false,
         });
         setIsAddBookModalOpen(true);
     }, []);
@@ -219,13 +224,6 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
         window.addEventListener(BOOK_ENTRY_EVENT, onEntry);
         return () => window.removeEventListener(BOOK_ENTRY_EVENT, onEntry);
     }, [openBookTxModal]);
-
-    useEffect(() => {
-        if (!isAddBookModalOpen) return;
-        const trigger = document.activeElement;
-        bookEntryRef.current?.focus();
-        return () => { if (trigger?.isConnected) trigger.focus(); };
-    }, [isAddBookModalOpen]);
 
     const handleSaveBookTx = async (e) => {
         e.preventDefault();
@@ -242,117 +240,119 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
         setIsSubmittingBookTx(true);
         setBookEntryError('');
         try {
-            if (editingBookId !== null) {
-                const fields = {
-                    amount: amt,
-                    category: bookTxForm.category,
-                    date: bookTxForm.date,
-                    payment_mode: bookTxForm.payment_mode,
-                };
-                if (bookModalType === 'income') {
-                    await incomeService.updateIncome(editingBookId, {
-                        ...fields, source: bookTxForm.title, recurring: bookTxForm.recurring,
-                    });
-                } else {
-                    await expensesService.updateExpense(editingBookId, { ...fields, description: bookTxForm.title });
-                }
-                queryClient.invalidateQueries({ queryKey: ['income'] });
-                queryClient.invalidateQueries({ queryKey: ['expenses'] });
-                queryClient.invalidateQueries({ queryKey: ['transactions'] });
-                queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
-                queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
-                queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
-                queryClient.invalidateQueries({ queryKey: ['accounts'] });
-
-                if (typeof window !== 'undefined') {
-                    window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: bookModalType, amount: amt } }));
-                }
-
-                setIsAddBookModalOpen(false);
-                return;
-            }
-            const syncErrors = [];
-            const keepSyncError = (label) => (error) => {
-                syncErrors.push(label + ': ' + (error?.message || 'Request failed'));
+            const title = bookTxForm.title.trim();
+            const isIncome = bookModalType === 'income';
+            const isEdit = editingBookId !== null;
+            const ledgerFields = {
+                title,
+                category: bookTxForm.category,
+                amount: amt,
+                date: bookTxForm.date,
+                notes: bookTxForm.notes,
             };
-            if (bookModalType === 'income') {
-                await incomeService.createIncome({
-                    source: bookTxForm.title,
-                    amount: amt,
-                    category: bookTxForm.category || 'Sales & Revenue',
-                    date: bookTxForm.date,
-                    payment_mode: bookTxForm.payment_mode,
-                    recurring: false
+            const entryPayload = {
+                ...ledgerFields,
+                name: title,
+                description: title,
+                payment_mode: bookTxForm.payment_mode,
+                payment_method: bookTxForm.payment_mode,
+                ...(isIncome && { source: title, recurring: Boolean(bookTxForm.recurring) }),
+            };
+            const createEntry = isIncome ? incomeService.createIncome : expensesService.createExpense;
+            const updateEntry = isIncome ? incomeService.updateIncome : expensesService.updateExpense;
+            const response = isEdit
+                ? await updateEntry(editingBookId, entryPayload)
+                : await createEntry(entryPayload);
+
+            let recordsRefreshed = false;
+            try {
+                const receipt = normalizeBookEntry(response, bookModalType);
+                const savedId = isEdit ? editingBookId : receipt.id;
+                const queryKey = [isIncome ? 'income' : 'expenses'];
+                await queryClient.cancelQueries({ queryKey });
+                const records = await queryClient.fetchQuery({
+                    queryKey,
+                    queryFn: isIncome ? incomeService.getIncome : expensesService.getExpenses,
+                    staleTime: 0,
+                    retry: false,
                 });
-
-                await transactionsService.createTransaction({
-                    type: 'Income',
-                    title: bookTxForm.title,
-                    category: bookTxForm.category || 'Sales & Revenue',
+                recordsRefreshed = true;
+                const saved = savedId == null ? undefined : extractBookEntries(records, bookModalType)
+                    .map(record => normalizeBookEntry(record, bookModalType))
+                    .find(record => String(record.id) === String(savedId));
+                const fields = {
+                    title,
+                    category: ledgerFields.category,
                     amount: amt,
-                    date: bookTxForm.date,
-                    notes: bookTxForm.notes || bookTxForm.reference || ''
-                }).catch(keepSyncError('Transaction history'));
-
-                await paymentService.receivePayment({
-                    customer_name: bookTxForm.title,
-                    invoice_id: bookTxForm.reference || `INC-${Date.now().toString().slice(-6)}`,
-                    amount: amt,
-                    payment_mode: bookTxForm.payment_mode,
-                    reference_number: bookTxForm.reference || `REF-${Date.now().toString().slice(-6)}`
-                }).catch(keepSyncError('Payment register'));
-            } else {
-                await expensesService.createExpense({
-                    description: bookTxForm.title,
-                    amount: amt,
-                    category: bookTxForm.category || 'Office Rent',
-                    date: bookTxForm.date,
-                    payment_mode: bookTxForm.payment_mode
+                    date: ledgerFields.date,
+                    paymentMethod: bookTxForm.payment_mode,
+                };
+                const missing = Object.keys(fields).filter(key => {
+                    if (key === 'amount') {
+                        return saved?.amount == null || Math.abs(Number(saved.amount) - Number(fields.amount)) > 0.001;
+                    }
+                    return String(saved?.[key] ?? '').trim() !== String(fields[key] ?? '').trim();
                 });
+                const expectedNotes = String(bookTxForm.notes || '').trim();
+                const actualNotes = String(saved?.notes || (expectedNotes ? saved?.reference : '') || '').trim();
+                if (actualNotes !== expectedNotes) {
+                    missing.push('notes');
+                }
+                if (!saved || missing.length) {
+                    const reason = saved ? `Fields could not be verified: ${missing.join(', ')}.` : 'The record could not be found.';
+                    const persistenceError = `The server accepted the save, but its record list did not confirm the details. ${reason}`;
+                    refreshBookEntryViews(queryClient, { type: bookModalType, recordsRefreshed, amount: amt, action: isEdit ? 'update' : 'create' });
+                    setBookEntryError(persistenceError);
+                    window.alert(persistenceError);
+                    return;
+                }
 
-                await transactionsService.createTransaction({
-                    type: 'Expense',
-                    title: bookTxForm.title,
-                    category: bookTxForm.category || 'Other Expense',
-                    amount: amt,
-                    date: bookTxForm.date,
-                    notes: bookTxForm.notes || bookTxForm.reference || ''
-                }).catch(keepSyncError('Transaction history'));
-
-                await paymentService.paySupplier({
-                    supplier_name: bookTxForm.title,
-                    purchase_id: bookTxForm.reference || `EXP-${Date.now().toString().slice(-6)}`,
-                    amount: amt,
+                const txPayload = {
+                    ...ledgerFields,
                     payment_mode: bookTxForm.payment_mode,
-                    reference_number: bookTxForm.reference || `REF-${Date.now().toString().slice(-6)}`
-                }).catch(keepSyncError('Payment register'));
+                    payment_method: bookTxForm.payment_mode,
+                    type: isIncome ? 'Income' : 'Expense',
+                };
+                if (isEdit) {
+                    const transactions = await queryClient.fetchQuery({
+                        queryKey: ['transactions'],
+                        queryFn: () => transactionsService.getTransactions(),
+                        staleTime: 0,
+                    });
+                    const matched = findMatchingTransaction(transactions, {
+                        ...editingBookOriginalRef.current,
+                        requireUnique: true,
+                    });
+                    if (matched?.id == null) throw new Error('No unique matching transaction was found.');
+                    await transactionsService.updateTransaction(matched.id, txPayload);
+                } else {
+                    const transactions = await queryClient.fetchQuery({
+                        queryKey: ['transactions'],
+                        queryFn: () => transactionsService.getTransactions(),
+                        staleTime: 0,
+                    });
+                    const transactionId = saved.transactionId ?? receipt.transactionId;
+                    const matched = findMatchingTransaction(transactions, {
+                        type: bookModalType,
+                        title,
+                        amount: amt,
+                        date: ledgerFields.date,
+                        transactionId,
+                        recordId: saved.id,
+                        requireUnique: true,
+                    });
+                    if (transactionId != null && !matched) {
+                        throw new Error('The saved entry references a transaction that could not be found.');
+                    }
+                    if (transactionId == null && !matched) await transactionsService.createTransaction(txPayload);
+                }
+            } catch (error) {
+                window.alert(`Transaction history could not be synchronized. ${error?.message || ''}`);
             }
 
-            queryClient.invalidateQueries({ queryKey: ['income'] });
-            queryClient.invalidateQueries({ queryKey: ['expenses'] });
-            queryClient.invalidateQueries({ queryKey: ['transactions'] });
-            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
-            queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
-            queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
-            queryClient.invalidateQueries({ queryKey: ['accounts'] });
-
-            if (typeof window !== 'undefined') {
-                window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: bookModalType, amount: amt } }));
-            }
-
-            if (syncErrors.length) {
-                window.alert('The entry was saved, but some records could not be updated.\n' + syncErrors.join('\n'));
-            }
+            refreshBookEntryViews(queryClient, { type: bookModalType, recordsRefreshed, amount: amt, action: isEdit ? 'update' : 'create' });
+            editingBookOriginalRef.current = null;
             setIsAddBookModalOpen(false);
-            setBookTxForm({
-                title: '',
-                amount: '',
-                category: 'Sales & Revenue',
-                payment_mode: 'UPI',
-                date: new Date().toISOString().split('T')[0],
-                notes: '',
-                reference: ''
-            });
         } catch (err) {
             setBookEntryError(err?.message || 'Unable to save this entry.');
         } finally {
@@ -503,6 +503,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
 
                         {/* 2. People */}
                         <button
+                            data-tour="sidebar-people"
                             className={`sidebar-item ${activeItem === 'People' ? 'active' : ''}`}
                             onClick={() => handleItemClick('People', '/payments/people')}
                         >
@@ -526,6 +527,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
 
                         {/* 4. Segregation */}
                         <button
+                            data-tour="sidebar-segregation"
                             className={`sidebar-item ${activeItem === 'Segregation' ? 'active' : ''}`}
                             onClick={() => handleItemClick('Segregation', '/payments/segregation')}
                         >
@@ -537,6 +539,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
 
                         {/* 5. Split & Collect */}
                         <button
+                            data-tour="sidebar-split-collect"
                             className={`sidebar-item ${activeItem === 'Split & Collect' ? 'active' : ''}`}
                             onClick={() => handleItemClick('Split & Collect', '/payments/split-collect')}
                         >
@@ -548,6 +551,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
 
                         {/* 6. Planner */}
                         <button
+                            data-tour="sidebar-planner"
                             className={`sidebar-item ${activeItem === 'Planner' ? 'active' : ''}`}
                             onClick={() => handleItemClick('Planner', '/payments/plan')}
                         >
@@ -678,6 +682,18 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                             </div>
                         </button>
 
+                        {/* 6. Renewals */}
+                        <button
+                            data-tour="sidebar-renewals"
+                            className={`sidebar-item ${activeItem === 'Renewals' ? 'active' : ''}`}
+                            onClick={() => handleItemClick('Renewals', '/books/renewals')}
+                        >
+                            <div className="flex items-center gap-3">
+                                <CalendarClock size={20} style={{ color: activeItem === 'Renewals' ? '#ffffff' : 'var(--accent-ink)' }} />
+                                <span className="sidebar-label">Renewals</span>
+                            </div>
+                        </button>
+
                         {/* 8. Report */}
                         <button
                             data-tour="sidebar-report"
@@ -781,87 +797,104 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                 flexShrink: 0,
                 background: '#FFFFFF'
             }}>
-                {/* Subscription Badge: Dark rounded card holding two gold circular badges */}
-                <button
-                    type="button"
-                    data-tour="sidebar-finpro-subscription"
-                    onClick={() => handleItemClick('Subscription', '/subscription')}
-                    style={{
-                        width: '100%',
-                        padding: '0.5rem 0.6rem',
-                        background: '#0f172a',
-                        color: '#FFFFFF',
-                        border: '1px solid #1e293b',
-                        cursor: 'pointer',
-                        borderRadius: '12px',
-                        boxShadow: '0 3px 10px rgba(0, 0, 0, 0.25)',
-                        transition: 'all 0.2s ease',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.35rem',
-                        boxSizing: 'border-box'
-                    }}
-                    onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-1px)'}
-                    onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-                >
-                    {/* Badge 1: BOOK ELITE */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', minWidth: 0, flex: 1 }}>
-                        <div style={{
-                            width: '30px',
-                            height: '30px',
-                            borderRadius: '50%',
-                            background: 'rgba(0,0,0,0.4)',
-                            border: '2px solid #F59E0B',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0
-                        }}>
-                            <span style={{ fontSize: '0.52rem', fontWeight: '900', color: '#F59E0B', lineHeight: 1 }}>353</span>
-                            <span style={{ fontSize: '0.34rem', fontWeight: '800', color: '#F59E0B', textTransform: 'uppercase', lineHeight: 1, marginTop: '1px' }}>DAYS</span>
-                        </div>
-                        <div style={{ textAlign: 'left', minWidth: 0 }}>
-                            <span style={{ fontSize: '0.62rem', fontWeight: '900', color: '#F8FAFC', display: 'block', letterSpacing: '-0.01em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                BOOK
-                            </span>
-                            <span style={{ fontSize: '0.54rem', fontWeight: '800', color: '#FCD34D', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block', lineHeight: 1.1 }}>
-                                ELITE
-                            </span>
-                        </div>
-                    </div>
+                {/* Subscription Badge: BOOKS dynamic subscription card (FIN-PRO temporarily hidden) */}
+                {(() => {
+                    const { planName: planLabel, remainingDays } = getBooksSubscriptionDetails(user);
 
-                    {/* Center Divider */}
-                    <div style={{ width: '1px', height: '20px', background: '#334155', flexShrink: 0, margin: '0 1px' }} />
+                    return (
+                        <div
+                            data-tour="sidebar-finpro-subscription"
+                            style={{
+                                width: '100%',
+                                padding: '0.5rem 0.65rem',
+                                background: '#0f172a',
+                                color: '#FFFFFF',
+                                border: '1px solid #1e293b',
+                                borderRadius: '12px',
+                                boxShadow: '0 3px 10px rgba(0, 0, 0, 0.25)',
+                                transition: 'all 0.2s ease',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '0.5rem',
+                                boxSizing: 'border-box'
+                            }}
+                            onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-1px)'}
+                            onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+                        >
+                            <button
+                                type="button"
+                                onClick={() => handleItemClick('Subscription', '/subscription')}
+                                aria-label="Books Subscription"
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '0.5rem',
+                                    minWidth: 0,
+                                    width: '100%',
+                                    background: 'transparent',
+                                    border: 'none',
+                                    padding: 0,
+                                    cursor: 'pointer',
+                                    color: 'inherit'
+                                }}
+                            >
+                                {/* Left: Subscription Icon */}
+                                <div style={{
+                                    width: '28px',
+                                    height: '28px',
+                                    borderRadius: '8px',
+                                    background: 'rgba(245, 158, 11, 0.14)',
+                                    border: '1px solid rgba(245, 158, 11, 0.35)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    color: '#F59E0B',
+                                    flexShrink: 0
+                                }}>
+                                    <Crown size={14} />
+                                </div>
 
-                    {/* Badge 2: FIN-PRO SOLO */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', minWidth: 0, flex: 1, justifyContent: 'flex-end' }}>
-                        <div style={{
-                            width: '30px',
-                            height: '30px',
-                            borderRadius: '50%',
-                            background: 'rgba(0,0,0,0.4)',
-                            border: '2px solid #F59E0B',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0
-                        }}>
-                            <span style={{ fontSize: '0.52rem', fontWeight: '900', color: '#F59E0B', lineHeight: 1 }}>353</span>
-                            <span style={{ fontSize: '0.34rem', fontWeight: '800', color: '#F59E0B', textTransform: 'uppercase', lineHeight: 1, marginTop: '1px' }}>DAYS</span>
+                                {/* Center: BOOKS and Current Plan Name */}
+                                <div style={{ textAlign: 'left', minWidth: 0, flex: 1 }}>
+                                    <span style={{ fontSize: '0.64rem', fontWeight: '900', color: '#F8FAFC', display: 'block', letterSpacing: '0.02em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                        BOOKS
+                                    </span>
+                                    <span style={{ fontSize: '0.56rem', fontWeight: '800', color: '#FCD34D', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block', lineHeight: 1.15 }}>
+                                        {planLabel}
+                                    </span>
+                                </div>
+
+                                {/* Right: Remaining Days Indicator */}
+                                <div style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: '50%',
+                                    background: 'rgba(0,0,0,0.4)',
+                                    border: '2px solid #F59E0B',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0
+                                }}>
+                                    <span style={{ fontSize: '0.54rem', fontWeight: '900', color: '#F59E0B', lineHeight: 1 }}>
+                                        {remainingDays ?? '—'}
+                                    </span>
+                                    <span style={{ fontSize: '0.34rem', fontWeight: '800', color: '#F59E0B', textTransform: 'uppercase', lineHeight: 1, marginTop: '1px' }}>
+                                        DAYS
+                                    </span>
+                                </div>
+                            </button>
+
+                            {/* Temporarily hidden FIN-PRO section:
+                            <div style={{ width: '1px', height: '20px', background: '#334155', flexShrink: 0, margin: '0 1px' }} />
+                            <button type="button" onClick={() => handleItemClick('FIN-PRO', '/ca')} aria-label="FIN-PRO Workspace">...</button>
+                            */}
                         </div>
-                        <div style={{ textAlign: 'left', minWidth: 0 }}>
-                            <span style={{ fontSize: '0.62rem', fontWeight: '900', color: '#F8FAFC', display: 'block', letterSpacing: '-0.01em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                FIN-PRO
-                            </span>
-                            <span style={{ fontSize: '0.54rem', fontWeight: '800', color: '#FCD34D', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block', lineHeight: 1.1 }}>
-                                SOLO
-                            </span>
-                        </div>
-                    </div>
-                </button>
+                    );
+                })()}
 
                 {/* Bottom Settings & Help & Support (Side-by-Side Grid matching Cliks Business) */}
                 <div className="sidebar-footer-nav-grid">
@@ -1138,28 +1171,22 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
             )}
 
             {/* Add Income / Add Expense Modal */}
-            {isAddBookModalOpen && createPortal(
-                <div data-tour-blocking="true" style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000, backdropFilter: 'blur(8px)', padding: '1.5rem' }}>
-                    <div role="dialog" aria-modal="true" aria-labelledby="book-entry-title" tabIndex={-1} ref={bookEntryRef}
-                        onKeyDown={(event) => {
-                            if (event.key === 'Escape' && !isSubmittingBookTx) {
-                                event.stopPropagation();
-                                setIsAddBookModalOpen(false);
-                            }
-                        }}
-                        style={{ background: '#FFFFFF', width: '100%', maxWidth: '460px', borderRadius: '24px', padding: '1.75rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.3)', border: '1px solid #E2E8F0', maxHeight: '90vh', overflowY: 'auto' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-                            <h3 id="book-entry-title" style={{ fontSize: '1.25rem', fontWeight: '850', color: bookModalType === 'income' ? '#059669' : '#DC2626', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                {bookModalType === 'income' ? <ArrowDownRight size={22} /> : <ArrowUpRight size={22} />}
-                                {editingBookId !== null ? (bookModalType === 'income' ? 'Edit Income' : 'Edit Expense') : (bookModalType === 'income' ? 'Add Income' : 'Add Expense')}
-                            </h3>
-                            <button type="button" aria-label="Close entry" disabled={isSubmittingBookTx} onClick={() => setIsAddBookModalOpen(false)} style={{ border: 'none', background: '#F1F5F9', padding: '0.45rem', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748B' }}>
-                                <X size={18} />
-                            </button>
-                        </div>
-
+            <BookEntryDialog
+                open={isAddBookModalOpen}
+                titleId="book-entry-title"
+                title={editingBookId !== null
+                    ? (bookModalType === 'income' ? 'Edit Income' : 'Edit Expense')
+                    : (bookModalType === 'income' ? 'Add Income' : 'Add Expense')}
+                icon={bookModalType === 'income' ? ArrowDownRight : ArrowUpRight}
+                tone={bookModalType}
+                closeLabel="Close entry"
+                busy={isSubmittingBookTx}
+                onClose={() => setIsAddBookModalOpen(false)}
+            >
+                <form onSubmit={handleSaveBookTx} className="book-entry-form">
+                    <div className="book-entry-fields">
                         {/* Income / Expense Switcher Tab */}
-                        {editingBookId === null && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.4rem', background: '#F1F5F9', padding: '4px', borderRadius: '12px', marginBottom: '1.2rem' }}>
+                        {editingBookId === null && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.4rem', background: '#F1F5F9', padding: '4px', borderRadius: '12px', marginBottom: '0.3rem' }}>
                             <button
                                 type="button"
                                 onClick={() => {
@@ -1210,129 +1237,115 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                             </button>
                         </div>}
 
-                        <form onSubmit={handleSaveBookTx} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-                            {/* Description / Source */}
+                        {/* Description / Source */}
+                        <div>
+                            <label htmlFor="book-entry-source-name" className="book-entry-label">
+                                Source Name *
+                            </label>
+                            <input
+                                id="book-entry-source-name"
+                                required
+                                type="text"
+                                placeholder={bookModalType === 'income' ? 'e.g. Client Payment, Product Sales, Salary' : 'e.g. Office Rent, Hardware Supplies, Tea'}
+                                value={bookTxForm.title}
+                                onChange={(e) => setBookTxForm({ ...bookTxForm, title: e.target.value })}
+                                className="book-entry-input"
+                            />
+                        </div>
+
+                        {/* Amount & Date in one row */}
+                        <div className="book-entry-grid">
                             <div>
-                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>
-                                    {bookModalType === 'income' ? 'Income Source / Received From' : 'Expense / Paid To Description'} *
+                                <label className="book-entry-label">
+                                    Amount ({currency?.symbol || '₹'}) *
                                 </label>
                                 <input
                                     required
-                                    type="text"
-                                    placeholder={bookModalType === 'income' ? 'e.g. Client Payment, Product Sales, Salary' : 'e.g. Office Rent, Hardware Supplies, Tea'}
-                                    value={bookTxForm.title}
-                                    onChange={(e) => setBookTxForm({ ...bookTxForm, title: e.target.value })}
-                                    style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.88rem', boxSizing: 'border-box' }}
+                                    type="number"
+                                    min="0.01"
+                                    step="any"
+                                    placeholder="0.00"
+                                    value={bookTxForm.amount}
+                                    onChange={(e) => setBookTxForm({ ...bookTxForm, amount: e.target.value })}
+                                    className="book-entry-input book-entry-amount"
                                 />
                             </div>
-
-                            {/* Amount & Date in one row */}
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>
-                                        Amount ({currency?.symbol || '₹'}) *
-                                    </label>
-                                    <input
-                                        required
-                                        type="number"
-                                        min="0.01"
-                                        step="any"
-                                        placeholder="0.00"
-                                        value={bookTxForm.amount}
-                                        onChange={(e) => setBookTxForm({ ...bookTxForm, amount: e.target.value })}
-                                        style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.92rem', fontWeight: '700', boxSizing: 'border-box' }}
-                                    />
-                                </div>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>Date *</label>
-                                    <input
-                                        required
-                                        type="date"
-                                        value={bookTxForm.date}
-                                        onChange={(e) => setBookTxForm({ ...bookTxForm, date: e.target.value })}
-                                        style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.88rem', boxSizing: 'border-box' }}
-                                    />
-                                </div>
-                            </div>
-
-                            {/* Category & Mode */}
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>Category</label>
-                                    <select
-                                        value={bookTxForm.category}
-                                        onChange={(e) => setBookTxForm({ ...bookTxForm, category: e.target.value })}
-                                        style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.85rem', boxSizing: 'border-box', background: '#FFFFFF' }}
-                                    >
-                                        {!entryCategories.includes(bookTxForm.category) && (
-                                            <option value={bookTxForm.category}>{bookTxForm.category}</option>
-                                        )}
-                                        {entryCategories.map(category => <option key={category} value={category}>{category}</option>)}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>Payment Mode</label>
-                                    <select
-                                        value={bookTxForm.payment_mode}
-                                        onChange={(e) => setBookTxForm({ ...bookTxForm, payment_mode: e.target.value })}
-                                        style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.85rem', boxSizing: 'border-box', background: '#FFFFFF' }}
-                                    >
-                                        {!BOOK_ENTRY_MODES.includes(bookTxForm.payment_mode) && (
-                                            <option value={bookTxForm.payment_mode}>{bookTxForm.payment_mode}</option>
-                                        )}
-                                        {BOOK_ENTRY_MODES.map(mode => <option key={mode} value={mode}>{mode}</option>)}
-                                    </select>
-                                </div>
-                            </div>
-
-                            {/* Reference / Notes */}
-                            {editingBookId === null && <div>
-                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>Notes / Reference (Optional)</label>
+                            <div>
+                                <label className="book-entry-label">Date *</label>
                                 <input
-                                    type="text"
-                                    placeholder="e.g. Transaction ID, receipt #, or remark"
-                                    value={bookTxForm.notes}
-                                    onChange={(e) => setBookTxForm({ ...bookTxForm, notes: e.target.value, reference: e.target.value })}
-                                    style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.88rem', boxSizing: 'border-box' }}
+                                    required
+                                    type="date"
+                                    value={bookTxForm.date}
+                                    onChange={(e) => setBookTxForm({ ...bookTxForm, date: e.target.value })}
+                                    className="book-entry-input"
                                 />
-                            </div>}
-
-                            {bookEntryError && <p role="alert" style={{ color: '#DC2626' }}>{bookEntryError}</p>}
-                            {/* Action Buttons */}
-                            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.6rem' }}>
-                                <button
-                                    type="button"
-                                    disabled={isSubmittingBookTx}
-                                    onClick={() => setIsAddBookModalOpen(false)}
-                                    style={{ flex: 1, padding: '0.75rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: '#F8FAFC', color: '#64748B', fontWeight: '750', fontSize: '0.88rem', cursor: 'pointer' }}
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={isSubmittingBookTx}
-                                    style={{
-                                        flex: 2,
-                                        padding: '0.75rem',
-                                        borderRadius: '12px',
-                                        border: 'none',
-                                        background: bookModalType === 'income' ? 'linear-gradient(135deg, #10B981 0%, #059669 100%)' : 'linear-gradient(135deg, #EF4444 0%, #DC2626 100%)',
-                                        color: '#FFFFFF',
-                                        fontWeight: '800',
-                                        fontSize: '0.88rem',
-                                        cursor: isSubmittingBookTx ? 'not-allowed' : 'pointer',
-                                        opacity: isSubmittingBookTx ? 0.7 : 1,
-                                        boxShadow: bookModalType === 'income' ? '0 4px 14px rgba(16, 185, 129, 0.3)' : '0 4px 14px rgba(239, 68, 68, 0.3)'
-                                    }}
-                                >
-                                    {isSubmittingBookTx ? 'Saving...' : editingBookId !== null ? 'Save Changes' : (bookModalType === 'income' ? 'Save Income Entry' : 'Save Expense Entry')}
-                                </button>
                             </div>
-                        </form>
+                        </div>
+
+                        {/* Category & Mode */}
+                        <div className="book-entry-grid">
+                            <div>
+                                <label className="book-entry-label">Category</label>
+                                <select
+                                    required
+                                    value={bookTxForm.category}
+                                    onChange={(e) => setBookTxForm({ ...bookTxForm, category: e.target.value })}
+                                    className="book-entry-input"
+                                >
+                                    {!bookTxForm.category && <option value="" disabled>Select category</option>}
+                                    {bookTxForm.category && !entryCategories.includes(bookTxForm.category) && (
+                                        <option value={bookTxForm.category}>{bookTxForm.category}</option>
+                                    )}
+                                    {entryCategories.map(category => <option key={category} value={category}>{category}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="book-entry-label">Payment Mode</label>
+                                <select
+                                    required
+                                    value={bookTxForm.payment_mode}
+                                    onChange={(e) => setBookTxForm({ ...bookTxForm, payment_mode: e.target.value })}
+                                    className="book-entry-input"
+                                >
+                                    {!bookTxForm.payment_mode && <option value="" disabled>Select payment mode</option>}
+                                    {bookTxForm.payment_mode && !BOOK_ENTRY_MODES.includes(bookTxForm.payment_mode) && (
+                                        <option value={bookTxForm.payment_mode}>{bookTxForm.payment_mode}</option>
+                                    )}
+                                    {BOOK_ENTRY_MODES.map(mode => <option key={mode} value={mode}>{mode}</option>)}
+                                </select>
+                            </div>
+                        </div>
+
+                        {/* Reference / Notes */}
+                        <div>
+                            <label htmlFor="book-entry-notes" className="book-entry-label">Notes / Reference (Optional)</label>
+                            <input
+                                type="text"
+                                id="book-entry-notes"
+                                placeholder="e.g. Transaction ID, receipt #, or remark"
+                                value={bookTxForm.notes}
+                                onChange={(e) => setBookTxForm({ ...bookTxForm, notes: e.target.value })}
+                                className="book-entry-input"
+                            />
+                        </div>
+
+                        {bookEntryError && <p role="alert" style={{ color: '#DC2626' }}>{bookEntryError}</p>}
                     </div>
-                </div>,
-                document.body
-            )}
+                    <div className="book-entry-actions">
+                        <button
+                            type="button"
+                            className="book-entry-cancel"
+                            disabled={isSubmittingBookTx}
+                            onClick={() => setIsAddBookModalOpen(false)}
+                        >
+                            Cancel
+                        </button>
+                        <button type="submit" className="book-entry-submit" disabled={isSubmittingBookTx}>
+                            {isSubmittingBookTx ? 'Saving...' : editingBookId !== null ? 'Save Changes' : (bookModalType === 'income' ? 'Save Income Entry' : 'Save Expense Entry')}
+                        </button>
+                    </div>
+                </form>
+            </BookEntryDialog>
 
         </aside>
     );

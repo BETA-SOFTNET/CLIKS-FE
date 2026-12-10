@@ -212,7 +212,7 @@ const BillsReminders = ({ bills = [], onUpdateBills, currencySymbol = '₹', pla
     const dueTodayCount = mergedList.filter(b => b.status === 'Due Today').length;
 
     return (
-        <div style={{
+        <div data-tour="accounting-bills-reminders-card" style={{
             background: 'white',
             borderRadius: '16px',
             padding: '1.359rem',
@@ -223,7 +223,7 @@ const BillsReminders = ({ bills = [], onUpdateBills, currencySymbol = '₹', pla
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.133rem', flexWrap: 'wrap', gap: '0.68rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem' }}>
-                    <h3 data-tour="accounting-bills-reminders" style={{ fontSize: '0.997rem', fontWeight: 800, color: '#1E293B', display: 'flex', alignItems: 'center', gap: '0.453rem', margin: 0, width: 'fit-content' }}>
+                    <h3 data-tour="accounting-bills-reminders" data-tour-full-box="true" style={{ fontSize: '0.997rem', fontWeight: 800, color: '#1E293B', display: 'flex', alignItems: 'center', gap: '0.453rem', margin: 0, width: 'fit-content' }}>
                         <Bell size={20} style={{ color: '#7C3AED' }} /> Bills & Reminders
                     </h3>
                     {(overdueCount > 0 || dueTodayCount > 0) && (

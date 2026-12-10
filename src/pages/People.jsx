@@ -551,6 +551,7 @@ const BusinessPeople = () => {
         mutationFn: (data) => peopleService.createPerson(data),
         onSuccess: async (data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['people-list'] });
+            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             setIsContactModalOpen(false);
             setContactForm({ name: '', role_type: 'friend', phone: '', email: '', company: '', relationship: '', contact_info: '' });
             alert('Contact added and invitation request sent.');
@@ -602,6 +603,7 @@ const BusinessPeople = () => {
         onSuccess: async (_, variables) => {
             queryClient.invalidateQueries({ queryKey: ['people-list'] });
             queryClient.invalidateQueries({ queryKey: ['person-detail', variables.id] });
+            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             setIsContactModalOpen(false);
             setEditingContactId(null);
             setContactForm({ name: '', role_type: 'friend', phone: '', email: '', company: '', relationship: '', contact_info: '' });
@@ -641,6 +643,7 @@ const BusinessPeople = () => {
         mutationFn: (id) => peopleService.deletePerson(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['people-list'] });
+            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             alert('Contact deleted successfully.');
         }
     });
@@ -1043,10 +1046,10 @@ const BusinessPeople = () => {
     }, [transactions, searchTerm]);
 
     return (
-        <div className="people-page" style={{ background: 'var(--bg-color, #F0F9F4)', fontFamily: "'Inter', sans-serif" }}>
+        <div className="people-page" style={{ fontFamily: "'Inter', sans-serif" }}>
             {/* Header */}
             <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.042rem', flexWrap: 'wrap', gap: '0.68rem' }}>
-                <div>
+                <div data-tour="people-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.317rem' }}>
                         <div style={{ width: '42px', height: '42px', borderRadius: '14px', background: 'var(--primary-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)' }}>
                             <Users size={22} />

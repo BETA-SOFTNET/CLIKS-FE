@@ -5,6 +5,7 @@ import Topbar from '../components/Topbar';
 import AuditPanel from '../components/AuditPanel';
 import ReferralModal from '../components/ReferralModal';
 import RightSidebar from '../components/RightSidebar';
+import RenewalExpiryAlertHost from '../components/renewals/RenewalExpiryAlertHost';
 import '../App.css';
 
 // Width constants — must match App.css and cliks-bus-fe
@@ -46,6 +47,19 @@ const MainLayout = ({ children }) => {
     const [isContactOpen, setIsContactOpen] = useState(false);
     const [isNotesOpen, setIsNotesOpen] = useState(false);
     const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+
+    useEffect(() => {
+        const closeBit = () => {
+            setIsToolbarOpen(false);
+            setIsCalcOpen(false);
+            setIsLauncherOpen(false);
+            setIsContactOpen(false);
+            setIsNotesOpen(false);
+            setIsCalendarOpen(false);
+        };
+        window.addEventListener('cliks:onboarding-bit-close', closeBit);
+        return () => window.removeEventListener('cliks:onboarding-bit-close', closeBit);
+    }, []);
 
     const toggleSidebar  = () => setIsSidebarOpen(prev => !prev);
     const toggleAudit    = () => setIsAuditOpen(prev => !prev);
@@ -105,6 +119,7 @@ const MainLayout = ({ children }) => {
                     }}
                 >
                     <div className="content-scrollable">
+                        <RenewalExpiryAlertHost />
                         {children || <Outlet />}
                     </div>
                 </div>

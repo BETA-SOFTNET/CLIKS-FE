@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { pitchesService } from '../../services/pitchesService';
 import { useAuth } from '../../context';
@@ -378,12 +380,14 @@ export default function BetaClub({ openAuthModal = null }) {
                         <TrendingUp size={13} />
                         <span>CAPITAL MATRIX & VENTURE CONNECT</span>
                     </div>
-                    <h1 style={{ fontSize: '1.586rem', fontWeight: '850', marginBottom: '0.227rem', lineHeight: 1.2 }}>
-                        SME Deal Marketplace
-                    </h1>
-                    <p style={{ fontSize: '0.816rem', color: '#BFDBFE', margin: 0, opacity: 0.85 }}>
-                        Connect directly with verified founders, review pitch decks, and unlock investment deals.
-                    </p>
+                    <div data-tour="social-sme-marketplace-header">
+                        <h1 style={{ fontSize: '1.586rem', fontWeight: '850', marginBottom: '0.227rem', lineHeight: 1.2 }}>
+                            SME Deal Marketplace
+                        </h1>
+                        <p style={{ fontSize: '0.816rem', color: '#BFDBFE', margin: 0, opacity: 0.85 }}>
+                            Connect directly with verified founders, review pitch decks, and unlock investment deals.
+                        </p>
+                    </div>
                 </div>
 
                 {/* Banner Right Buttons */}
@@ -600,7 +604,35 @@ export default function BetaClub({ openAuthModal = null }) {
             {/* Marketplace Tab */}
             {activeTab === 'directory' && (
                 <div>
-                    {isMarketplaceLoading ? (
+                    {true ? (
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minHeight: '240px',
+                            background: 'var(--card-bg, #ffffff)',
+                            borderRadius: '16px',
+                            border: '1px dashed var(--border-color, #cbd5e1)',
+                            padding: '2.5rem 1.5rem'
+                        }}>
+                            <span style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                padding: '0.55rem 1.4rem',
+                                borderRadius: '999px',
+                                background: '#FFF7ED',
+                                color: '#EA580C',
+                                border: '1px solid #FDBA74',
+                                fontSize: '0.85rem',
+                                fontWeight: '800',
+                                letterSpacing: '0.08em',
+                                textTransform: 'uppercase'
+                            }}>
+                                COMING SOON
+                            </span>
+                        </div>
+                    ) : isMarketplaceLoading ? (
                         <div style={{ textAlign: 'center', padding: '3.625rem', color: '#64748b' }}>Loading verified deals...</div>
                     ) : marketplacePitches.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '3.625rem 1.812rem', background: 'white', borderRadius: '16px', border: '1px dashed #cbd5e1', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
@@ -960,59 +992,88 @@ export default function BetaClub({ openAuthModal = null }) {
             )}
 
             {/* Create Venture Modal */}
-            {showCreateModal && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(8px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.359rem' }}>
-                    <div style={{ background: 'white', borderRadius: '16px', width: '100%', maxWidth: '650px', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', overflow: 'hidden' }}>
-                        <div style={{ padding: '1.359rem 1.812rem', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
-                            <div>
-                                <h3 style={{ fontSize: '1.133rem', fontWeight: '800', color: '#0f172a', margin: 0 }}>List Your Venture</h3>
-                                <p style={{ fontSize: '0.77rem', color: '#64748b', margin: 0 }}>Submit your roadmap for Admin Review & Investor Connect</p>
-                            </div>
-                            <button onClick={() => setShowCreateModal(false)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748b' }}><X size={22} /></button>
-                        </div>
-                        <form onSubmit={handleSubmit} style={{ padding: '1.812rem', maxHeight: '70vh', overflowY: 'auto' }}>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.133rem', marginBottom: '1.133rem' }}>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.748rem', fontWeight: '750', color: '#475569', marginBottom: '0.363rem' }}>Business / Venture Name *</label>
-                                    <input type="text" required value={formData.business_name} onChange={e => setFormData({ ...formData, business_name: e.target.value })} style={{ width: '100%', padding: '0.68rem', borderRadius: '10px', border: '1px solid #cbd5e1', outline: 'none', boxSizing: 'border-box' }} />
+            {typeof document !== 'undefined' && createPortal(
+                <AnimatePresence>
+                    {showCreateModal && (
+                        <Motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            onClick={() => setShowCreateModal(false)}
+                            style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.45)', backdropFilter: 'blur(8px)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}
+                        >
+                            <Motion.div
+                                role="dialog"
+                                aria-modal="true"
+                                aria-labelledby="list-venture-modal-title"
+                                tabIndex={-1}
+                                initial={{ opacity: 0, scale: 0.95 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.95 }}
+                                transition={{ duration: 0.2 }}
+                                onClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Escape') {
+                                        e.stopPropagation();
+                                        setShowCreateModal(false);
+                                    }
+                                }}
+                                style={{ background: '#FFFFFF', borderRadius: '24px', width: '100%', maxWidth: '460px', padding: '1.75rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.3)', border: '1px solid #E2E8F0', maxHeight: '90vh', overflowY: 'auto', outline: 'none' }}
+                            >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', marginBottom: '1.25rem' }}>
+                                    <div>
+                                        <h3 id="list-venture-modal-title" style={{ fontSize: '1.25rem', fontWeight: '850', color: '#064E3B', margin: 0 }}>List Your Venture</h3>
+                                        <p style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '0.25rem', marginBottom: 0, lineHeight: 1.4 }}>Submit your roadmap for Admin Review & Investor Connect</p>
+                                    </div>
+                                    <button type="button" aria-label="Close modal" onClick={() => setShowCreateModal(false)} style={{ border: 'none', background: '#F1F5F9', padding: '0.45rem', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748B', flexShrink: 0 }}><X size={18} /></button>
                                 </div>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.748rem', fontWeight: '750', color: '#475569', marginBottom: '0.363rem' }}>Sector *</label>
-                                    <select value={formData.industry} onChange={e => setFormData({ ...formData, industry: e.target.value })} style={{ width: '100%', padding: '0.68rem', borderRadius: '10px', border: '1px solid #cbd5e1', outline: 'none', background: 'white', boxSizing: 'border-box' }}>
-                                        {industryOptions.filter(o => o !== 'ALL' && o !== 'All Sectors').map(i => <option key={i} value={i}>{i}</option>)}
-                                    </select>
-                                </div>
-                            </div>
-                            <div style={{ marginBottom: '1.133rem' }}>
-                                <label style={{ display: 'block', fontSize: '0.748rem', fontWeight: '750', color: '#475569', marginBottom: '0.363rem' }}>Headline Pitch *</label>
-                                <input type="text" required value={formData.headline} onChange={e => setFormData({ ...formData, headline: e.target.value })} placeholder="e.g. Next-gen AI inventory platform for retail SMEs" style={{ width: '100%', padding: '0.68rem', borderRadius: '10px', border: '1px solid #cbd5e1', outline: 'none', boxSizing: 'border-box' }} />
-                            </div>
-                            <div style={{ marginBottom: '1.133rem' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.363rem' }}>
-                                    <label style={{ display: 'block', fontSize: '0.748rem', fontWeight: '750', color: '#475569' }}>Description *</label>
-                                    <span style={{ fontSize: '0.68rem', fontWeight: '600', color: getWordCount(formData.description) >= 300 ? '#ef4444' : '#64748b' }}>
-                                        {getWordCount(formData.description)} / 300 words
-                                    </span>
-                                </div>
-                                <textarea
-                                    required
-                                    rows={4}
-                                    value={formData.description || ''}
-                                    onChange={handleDescriptionChange}
-                                    placeholder="Enter venture description (maximum 300 words)..."
-                                    style={{ width: '100%', padding: '0.68rem', borderRadius: '10px', border: '1px solid #cbd5e1', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit', resize: 'vertical' }}
-                                />
-                            </div>
-                            <div style={{ marginBottom: '1.133rem' }}>
-                                <label style={{ display: 'block', fontSize: '0.748rem', fontWeight: '750', color: '#475569', marginBottom: '0.363rem' }}>Pitch Deck URL</label>
-                                <input type="url" value={formData.pitch_deck_url} onChange={e => setFormData({ ...formData, pitch_deck_url: e.target.value })} placeholder="https://drive.google.com/..." style={{ width: '100%', padding: '0.68rem', borderRadius: '10px', border: '1px solid #cbd5e1', outline: 'none', boxSizing: 'border-box' }} />
-                            </div>
-                            <button type="submit" style={{ width: '100%', padding: '0.77rem', borderRadius: '12px', background: '#10b981', color: 'white', fontWeight: '800', border: 'none', cursor: 'pointer', fontSize: '0.861rem' }}>
-                                Submit Pitch for Admin Review
-                            </button>
-                        </form>
-                    </div>
-                </div>
+                                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>Business / Venture Name *</label>
+                                            <input type="text" required value={formData.business_name} onChange={e => setFormData({ ...formData, business_name: e.target.value })} style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.88rem', boxSizing: 'border-box' }} />
+                                        </div>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>Sector *</label>
+                                            <select value={formData.industry} onChange={e => setFormData({ ...formData, industry: e.target.value })} style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', background: '#FFFFFF', fontSize: '0.85rem', boxSizing: 'border-box' }}>
+                                                {industryOptions.filter(o => o !== 'ALL' && o !== 'All Sectors').map(i => <option key={i} value={i}>{i}</option>)}
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>Headline Pitch *</label>
+                                        <input type="text" required value={formData.headline} onChange={e => setFormData({ ...formData, headline: e.target.value })} placeholder="e.g. Next-gen AI inventory platform for retail SMEs" style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.88rem', boxSizing: 'border-box' }} />
+                                    </div>
+                                    <div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569' }}>Description *</label>
+                                            <span style={{ fontSize: '0.68rem', fontWeight: '600', color: getWordCount(formData.description) >= 300 ? '#ef4444' : '#64748b' }}>
+                                                {getWordCount(formData.description)} / 300 words
+                                            </span>
+                                        </div>
+                                        <textarea
+                                            required
+                                            rows={4}
+                                            value={formData.description || ''}
+                                            onChange={handleDescriptionChange}
+                                            placeholder="Enter venture description (maximum 300 words)..."
+                                            style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '0.88rem', resize: 'vertical' }}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>Pitch Deck URL</label>
+                                        <input type="url" value={formData.pitch_deck_url} onChange={e => setFormData({ ...formData, pitch_deck_url: e.target.value })} placeholder="https://drive.google.com/..." style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.88rem', boxSizing: 'border-box' }} />
+                                    </div>
+                                    <button type="submit" style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', color: 'white', fontWeight: '800', border: 'none', cursor: 'pointer', fontSize: '0.88rem', marginTop: '0.5rem', boxShadow: '0 4px 14px rgba(16, 185, 129, 0.3)' }}>
+                                        Submit Pitch for Admin Review
+                                    </button>
+                                </form>
+                            </Motion.div>
+                        </Motion.div>
+                    )}
+                </AnimatePresence>,
+                document.body
             )}
 
             {/* Admin Review Action Modal */}

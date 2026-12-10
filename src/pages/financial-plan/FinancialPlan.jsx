@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
     Calendar as CalendarIcon, 
@@ -195,7 +197,7 @@ const FinancialPlan = () => {
         <div className="planner-page-container" style={{ padding: '1.133rem 2.266rem 5.5rem 2.266rem', background: '#F8FAFC', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
             {/* Header */}
             <div className="planner-header-wrapper" style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.359rem' }}>
-                <div className="planner-header-text">
+                <div data-tour="planner-header" className="planner-header-text">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.68rem' }}>
                         <div className="planner-header-icon-box" style={{ width: '42px', height: '42px', minWidth: '42px', minHeight: '42px', borderRadius: '14px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)', flexShrink: 0 }}>
                             <CalendarIcon size={22} />
@@ -465,139 +467,166 @@ const FinancialPlan = () => {
             </div>
 
             {/* Schedule Modal */}
-            {isModalOpen && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(8px)' }}>
-                    <div style={{ background: 'white', width: '500px', borderRadius: '20px', padding: '2.266rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.812rem' }}>
-                            <h2 style={{ fontSize: '1.359rem', fontWeight: '850', color: '#064E3B' }}>Schedule New Payment</h2>
-                            <button onClick={closeModal} style={{ border: 'none', background: '#F1F5F9', padding: '0.544rem', borderRadius: '14px', cursor: 'pointer' }}><X size={22} /></button>
-                        </div>
-                        <form 
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                const parsedAmount = parseFloat(formData.amount);
-                                if (isNaN(parsedAmount) || parsedAmount <= 0) {
-                                    alert('Payment amount must be strictly greater than 0.');
-                                    return;
-                                }
-                                createMutation.mutate({
-                                    ...formData,
-                                    amount: parsedAmount
-                                });
-                            }}
-                            style={{ display: 'flex', flexDirection: 'column', gap: '1.133rem' }}
+            {typeof document !== 'undefined' && createPortal(
+                <AnimatePresence>
+                    {isModalOpen && (
+                        <Motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            onClick={closeModal}
+                            style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000, backdropFilter: 'blur(8px)', padding: '1.5rem' }}
                         >
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
-                                <button 
-                                    type="button"
-                                    onClick={() => setFormData({...formData, type: 'SEND'})}
-                                    style={{ 
-                                        padding: '0.906rem', borderRadius: '16px', border: '2px solid', 
-                                        borderColor: formData.type === 'SEND' ? '#EF4444' : '#E2E8F0',
-                                        background: formData.type === 'SEND' ? '#FEF2F2' : 'white',
-                                        color: formData.type === 'SEND' ? '#EF4444' : '#64748B',
-                                        fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.453rem'
-                                    }}
-                                >
-                                    <ArrowUpRight size={18} /> I am Sending
-                                </button>
-                                <button 
-                                    type="button"
-                                    onClick={() => setFormData({...formData, type: 'RECEIVE'})}
-                                    style={{ 
-                                        padding: '0.906rem', borderRadius: '16px', border: '2px solid', 
-                                        borderColor: formData.type === 'RECEIVE' ? '#10B981' : '#E2E8F0',
-                                        background: formData.type === 'RECEIVE' ? '#F0FDF4' : 'white',
-                                        color: formData.type === 'RECEIVE' ? '#10B981' : '#64748B',
-                                        fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.453rem'
-                                    }}
-                                >
-                                    <ArrowDownRight size={18} /> I am Receiving
-                                </button>
-                            </div>
-
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.453rem', textTransform: 'uppercase' }}>Reference Name</label>
-                                <input 
-                                    required 
-                                    placeholder="e.g. Monthly Rent, Client Payment" 
-                                    value={formData.name} 
-                                    onChange={e => setFormData({...formData, name: e.target.value})} 
-                                    style={{ width: '100%', padding: '0.77rem 0.906rem', borderRadius: '14px', border: '1px solid #E2E8F0', outline: 'none' }} 
-                                />
-                            </div>
-
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.453rem', textTransform: 'uppercase' }}>Link to Person (Optional)</label>
-                                <select 
-                                    value={formData.person_id} 
-                                    onChange={e => setFormData({...formData, person_id: e.target.value})} 
-                                    style={{ width: '100%', padding: '0.77rem 0.906rem', borderRadius: '14px', border: '1px solid #E2E8F0', outline: 'none', background: 'white' }}
-                                >
-                                    <option value="">Select Person...</option>
-                                    {people.map(p => (
-                                        <option key={p.id} value={p.id}>{p.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.453rem', textTransform: 'uppercase' }}>Amount (₹)</label>
-                                    <input 
-                                        required 
-                                        type="number" 
-                                        min="0"
-                                        step="any"
-                                        placeholder="0" 
-                                        value={formData.amount} 
-                                        onKeyDown={(e) => {
-                                            if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E') {
-                                                e.preventDefault();
-                                            }
-                                        }}
-                                        onChange={e => {
-                                            const val = e.target.value;
-                                            if (val !== '' && Number(val) < 0) return;
-                                            if (val === '' || parseFloat(val) >= 0) {
-                                                setFormData({...formData, amount: val});
-                                            }
-                                        }}
-                                        style={{ width: '100%', padding: '0.77rem 0.906rem', borderRadius: '14px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: '700' }} 
-                                    />
-                                </div>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.453rem', textTransform: 'uppercase' }}>Scheduled Date</label>
-                                    <input 
-                                        required 
-                                        type="date" 
-                                        value={formData.due_date} 
-                                        onChange={e => setFormData({...formData, due_date: e.target.value})} 
-                                        style={{ width: '100%', padding: '0.77rem 0.906rem', borderRadius: '14px', border: '1px solid #E2E8F0', outline: 'none' }} 
-                                    />
-                                </div>
-                            </div>
-
-
-
-                            <button 
-                                type="submit" 
-                                disabled={createMutation.isLoading || !formData.amount || Number(formData.amount) <= 0}
-                                style={{ 
-                                    width: '100%', padding: '0.997rem', borderRadius: '18px', 
-                                    background: (!formData.amount || Number(formData.amount) <= 0) ? '#94A3B8' : 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', 
-                                    color: 'white', border: 'none', fontWeight: '800', fontSize: '0.997rem', 
-                                    marginTop: '0.453rem', 
-                                    cursor: (createMutation.isLoading || !formData.amount || Number(formData.amount) <= 0) ? 'not-allowed' : 'pointer', 
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.68rem',
-                                    opacity: (createMutation.isLoading || !formData.amount || Number(formData.amount) <= 0) ? 0.6 : 1
+                            <Motion.div
+                                role="dialog"
+                                aria-modal="true"
+                                aria-labelledby="schedule-payment-modal-title"
+                                tabIndex={-1}
+                                initial={{ opacity: 0, scale: 0.95 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.95 }}
+                                transition={{ duration: 0.2 }}
+                                onClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Escape') {
+                                        e.stopPropagation();
+                                        closeModal();
+                                    }
                                 }}
+                                style={{ background: '#FFFFFF', width: '100%', maxWidth: '460px', borderRadius: '24px', padding: '1.75rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.3)', border: '1px solid #E2E8F0', maxHeight: '90vh', overflowY: 'auto', outline: 'none' }}
                             >
-                                {createMutation.isLoading ? <Loader2 className="animate-spin" /> : 'Schedule Payment'}
-                            </button>
-                        </form>
-                    </div>
-                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+                                    <h3 id="schedule-payment-modal-title" style={{ fontSize: '1.25rem', fontWeight: '850', color: '#064E3B', margin: 0 }}>Schedule New Payment</h3>
+                                    <button type="button" aria-label="Close modal" onClick={closeModal} style={{ border: 'none', background: '#F1F5F9', padding: '0.45rem', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748B' }}><X size={18} /></button>
+                                </div>
+                                <form 
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        const parsedAmount = parseFloat(formData.amount);
+                                        if (isNaN(parsedAmount) || parsedAmount <= 0) {
+                                            alert('Payment amount must be strictly greater than 0.');
+                                            return;
+                                        }
+                                        createMutation.mutate({
+                                            ...formData,
+                                            amount: parsedAmount
+                                        });
+                                    }}
+                                    style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
+                                >
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                                        <button 
+                                            type="button"
+                                            onClick={() => setFormData({...formData, type: 'SEND'})}
+                                            style={{ 
+                                                padding: '0.75rem', borderRadius: '12px', border: '2px solid', 
+                                                borderColor: formData.type === 'SEND' ? '#EF4444' : '#E2E8F0',
+                                                background: formData.type === 'SEND' ? '#FEF2F2' : '#FFFFFF',
+                                                color: formData.type === 'SEND' ? '#EF4444' : '#64748B',
+                                                fontWeight: '800', fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem'
+                                            }}
+                                        >
+                                            <ArrowUpRight size={18} /> I am Sending
+                                        </button>
+                                        <button 
+                                            type="button"
+                                            onClick={() => setFormData({...formData, type: 'RECEIVE'})}
+                                            style={{ 
+                                                padding: '0.75rem', borderRadius: '12px', border: '2px solid', 
+                                                borderColor: formData.type === 'RECEIVE' ? '#10B981' : '#E2E8F0',
+                                                background: formData.type === 'RECEIVE' ? '#F0FDF4' : '#FFFFFF',
+                                                color: formData.type === 'RECEIVE' ? '#10B981' : '#64748B',
+                                                fontWeight: '800', fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem'
+                                            }}
+                                        >
+                                            <ArrowDownRight size={18} /> I am Receiving
+                                        </button>
+                                    </div>
+
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Reference Name</label>
+                                        <input 
+                                            required 
+                                            placeholder="e.g. Monthly Rent, Client Payment" 
+                                            value={formData.name} 
+                                            onChange={e => setFormData({...formData, name: e.target.value})} 
+                                            style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.88rem', boxSizing: 'border-box' }} 
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Link to Person (Optional)</label>
+                                        <select 
+                                            value={formData.person_id} 
+                                            onChange={e => setFormData({...formData, person_id: e.target.value})} 
+                                            style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', background: '#FFFFFF', fontSize: '0.85rem', boxSizing: 'border-box' }}
+                                        >
+                                            <option value="">Select Person...</option>
+                                            {people.map(p => (
+                                                <option key={p.id} value={p.id}>{p.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Amount (₹)</label>
+                                            <input 
+                                                required 
+                                                type="number" 
+                                                min="0"
+                                                step="any"
+                                                placeholder="0" 
+                                                value={formData.amount} 
+                                                onKeyDown={(e) => {
+                                                    if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E') {
+                                                        e.preventDefault();
+                                                    }
+                                                }}
+                                                onChange={e => {
+                                                    const val = e.target.value;
+                                                    if (val !== '' && Number(val) < 0) return;
+                                                    if (val === '' || parseFloat(val) >= 0) {
+                                                        setFormData({...formData, amount: val});
+                                                    }
+                                                }}
+                                                style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontWeight: '700', fontSize: '0.92rem', boxSizing: 'border-box' }} 
+                                            />
+                                        </div>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Scheduled Date</label>
+                                            <input 
+                                                required 
+                                                type="date" 
+                                                value={formData.due_date} 
+                                                onChange={e => setFormData({...formData, due_date: e.target.value})} 
+                                                style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.88rem', boxSizing: 'border-box' }} 
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <button 
+                                        type="submit" 
+                                        disabled={createMutation.isLoading || !formData.amount || Number(formData.amount) <= 0}
+                                        style={{ 
+                                            width: '100%', padding: '0.75rem', borderRadius: '12px', 
+                                            background: (!formData.amount || Number(formData.amount) <= 0) ? '#94A3B8' : 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', 
+                                            color: 'white', border: 'none', fontWeight: '800', fontSize: '0.88rem', 
+                                            marginTop: '0.5rem', 
+                                            cursor: (createMutation.isLoading || !formData.amount || Number(formData.amount) <= 0) ? 'not-allowed' : 'pointer', 
+                                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.68rem',
+                                            opacity: (createMutation.isLoading || !formData.amount || Number(formData.amount) <= 0) ? 0.6 : 1
+                                        }}
+                                    >
+                                        {createMutation.isLoading ? <Loader2 className="animate-spin" /> : 'Schedule Payment'}
+                                    </button>
+                                </form>
+                            </Motion.div>
+                        </Motion.div>
+                    )}
+                </AnimatePresence>,
+                document.body
             )}
         </div>
     );

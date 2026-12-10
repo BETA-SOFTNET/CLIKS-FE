@@ -112,6 +112,49 @@ const Topbar = ({ onToggleSidebar, onToggleAudit, onToggleToolbar, isToolbarOpen
     }, [notifications, isNotificationRead]);
 
     const [markingReadIds, setMarkingReadIds] = useState([]);
+    const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
+
+    const handleMarkAllAsRead = async () => {
+        const unread = notifications.filter(notification => !isNotificationRead(notification));
+        if (unread.length === 0 || isMarkingAllRead) return;
+
+        const unreadIds = unread
+            .map(notification => notification.id ?? notification._id)
+            .filter(id => id != null);
+        const unreadStrIds = unreadIds.map(String);
+
+        setIsMarkingAllRead(true);
+
+        if (unreadStrIds.length > 0) {
+            setLocalReadIds(prev => {
+                const next = Array.from(new Set([...prev, ...unreadStrIds]));
+                try {
+                    localStorage.setItem(userReadStorageKey, JSON.stringify(next));
+                } catch {
+                    // Ignore storage write issues
+                }
+                return next;
+            });
+        }
+
+        queryClient.setQueryData(['user-notifications'], (oldData) => {
+            if (!Array.isArray(oldData)) return oldData;
+            return oldData.map(item => ({ ...item, is_read: true, read: true }));
+        });
+
+        try {
+            const markReadFn = typeof pitchesService.markNotificationRead === 'function'
+                ? pitchesService.markNotificationRead
+                : (typeof caService.markNotificationRead === 'function' ? caService.markNotificationRead : null);
+            if (markReadFn && unreadIds.length > 0) {
+                await Promise.allSettled(unreadIds.map(id => markReadFn(id)));
+            }
+        } catch {
+            // Keep local persistence intact so UI stays responsive and consistent
+        } finally {
+            setIsMarkingAllRead(false);
+        }
+    };
 
     const handleMarkAsRead = async (notification, event) => {
         if (event) {
@@ -510,16 +553,38 @@ const Topbar = ({ onToggleSidebar, onToggleAudit, onToggleToolbar, isToolbarOpen
                             }}>
                                 <span>Notifications</span>
                                 {unreadNotificationCount > 0 && (
-                                    <span style={{
-                                        fontSize: '12px',
-                                        fontWeight: 600,
-                                        color: '#2563EB',
-                                        background: '#EFF6FF',
-                                        padding: '2px 8px',
-                                        borderRadius: '999px'
-                                    }}>
-                                        {unreadNotificationCount} unread
-                                    </span>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                                        <span style={{
+                                            fontSize: '12px',
+                                            fontWeight: 600,
+                                            color: '#2563EB',
+                                            background: '#EFF6FF',
+                                            padding: '2px 8px',
+                                            borderRadius: '999px'
+                                        }}>
+                                            {unreadNotificationCount} unread
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={handleMarkAllAsRead}
+                                            disabled={isMarkingAllRead}
+                                            style={{
+                                                border: '1px solid rgba(37, 99, 235, 0.25)',
+                                                background: 'transparent',
+                                                color: '#2563EB',
+                                                fontSize: '12px',
+                                                fontWeight: 600,
+                                                padding: '3px 8px',
+                                                borderRadius: '8px',
+                                                cursor: isMarkingAllRead ? 'default' : 'pointer',
+                                                whiteSpace: 'nowrap',
+                                                opacity: isMarkingAllRead ? 0.6 : 1,
+                                                transition: 'background 0.15s ease, opacity 0.15s ease'
+                                            }}
+                                        >
+                                            Mark all as read
+                                        </button>
+                                    </div>
                                 )}
                             </div>
                             <div style={{

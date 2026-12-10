@@ -572,4 +572,66 @@ export const hasPlanAccess = (userPlan, requiredPlanOrFeature) => {
     return userRank >= targetRank;
 };
 
+/**
+ * Extracts normalized BOOKS subscription details from an authenticated user/profile object.
+ * Never returns hardcoded fallback plans or renewal dates when no subscription/trial is active.
+ */
+export const getBooksSubscriptionDetails = (user) => {
+    let parsedSubs = user?.active_subscriptions;
+    if (typeof parsedSubs === 'string') {
+        try { parsedSubs = JSON.parse(parsedSubs); } catch { parsedSubs = null; }
+    }
+
+    const bizSub = parsedSubs?.business || null;
+    const rawTier = user?.tier && !String(user.tier).toLowerCase().includes('fin-pro')
+        ? String(user.tier).trim()
+        : '';
+    const rawPlan = String(bizSub?.plan || rawTier || '').trim();
+    const explicitlyInactive = bizSub?.active === false;
+    const isFreeOrMissing = !rawPlan || rawPlan.toLowerCase() === 'free plan';
+
+    if (explicitlyInactive || isFreeOrMissing) {
+        return {
+            isActive: false,
+            planName: 'Free Plan',
+            renewalDate: 'Not Scheduled',
+            status: 'No Active Plan',
+            remainingDays: 0,
+            price: null,
+        };
+    }
+
+    const expiryRaw = bizSub?.expiryDate || bizSub?.valid_until || user?.subscription_expiry || null;
+    let renewalDate = 'Not Scheduled';
+    let remainingDays = null;
+
+    if (expiryRaw) {
+        const parsed = new Date(expiryRaw);
+        if (!Number.isNaN(parsed.getTime())) {
+            renewalDate = parsed.toLocaleDateString('en-GB', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+            });
+            remainingDays = calculateDaysRemaining(parsed);
+        }
+    }
+
+    if (remainingDays === null) {
+        const rawDays = user?.subscription_days_remaining ?? user?.days_remaining ?? bizSub?.duration_days;
+        if (rawDays !== undefined && rawDays !== null && !Number.isNaN(Number(rawDays))) {
+            remainingDays = Math.max(0, Math.round(Number(rawDays)));
+        }
+    }
+
+    return {
+        isActive: true,
+        planName: rawPlan,
+        renewalDate,
+        status: 'Active',
+        remainingDays,
+        price: bizSub?.price ?? null,
+    };
+};
+
 

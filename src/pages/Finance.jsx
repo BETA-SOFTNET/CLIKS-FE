@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { applyTableFilters } from '../utils/filterUtils';
 import FilterableTableHead from '../components/FilterableTableHead';
 import { 
@@ -26,6 +28,8 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { paymentService } from '../services/paymentService';
 import { transactionsService } from '../services/transactionsService';
+import { incomeService } from '../services/incomeService';
+import { expensesService } from '../services/expensesService';
 import { apiClient } from '../api/client';
 import '../App.css';
 import { useCurrency } from '../context';
@@ -308,33 +312,47 @@ const BusinessPayments = () => {
         }
 
         try {
-            if (txForm.type === 'income') {
-                await paymentService.receivePayment({
-                    customer_name: txForm.title,
-                    invoice_id: txForm.reference || `TXN-${Date.now().toString().slice(-6)}`,
-                    amount: amt,
-                    payment_mode: txForm.payment_mode,
-                    reference_number: txForm.reference || `REF-${Date.now().toString().slice(-6)}`
-                }).catch(() => {});
-            } else {
-                await paymentService.paySupplier({
-                    supplier_name: txForm.title,
-                    purchase_id: txForm.reference || `TXN-${Date.now().toString().slice(-6)}`,
-                    amount: amt,
-                    payment_mode: txForm.payment_mode,
-                    reference_number: txForm.reference || `REF-${Date.now().toString().slice(-6)}`
-                }).catch(() => {});
-            }
+            const title = txForm.title.trim();
+            const category = txForm.category || (txForm.type === 'income' ? 'Sales & Revenue' : 'Other Expense');
+            const notes = txForm.notes || txForm.reference || '';
+            const isIncome = txForm.type === 'income';
 
-            // Sync with transactions ledger
             await transactionsService.createTransaction({
-                type: txForm.type === 'income' ? 'Income' : 'Expense',
-                title: txForm.title,
-                category: txForm.category || (txForm.type === 'income' ? 'Sales & Revenue' : 'Other Expense'),
+                type: isIncome ? 'Income' : 'Expense',
+                title,
+                name: title,
+                description: title,
+                category,
                 amount: amt,
                 date: txForm.date,
-                notes: txForm.notes || txForm.reference || ''
-            }).catch(() => {});
+                notes
+            });
+
+            if (isIncome) {
+                await incomeService.createIncome({
+                    title,
+                    name: title,
+                    source: title,
+                    category,
+                    amount: amt,
+                    date: txForm.date,
+                    payment_mode: txForm.payment_mode,
+                    payment_method: txForm.payment_mode,
+                    notes
+                }).catch(() => {});
+            } else {
+                await expensesService.createExpense({
+                    title,
+                    name: title,
+                    description: title,
+                    category,
+                    amount: amt,
+                    date: txForm.date,
+                    payment_mode: txForm.payment_mode,
+                    payment_method: txForm.payment_mode,
+                    notes
+                }).catch(() => {});
+            }
 
             queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
             queryClient.invalidateQueries({ queryKey: ['transactions'] });
@@ -343,6 +361,7 @@ const BusinessPayments = () => {
             queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
             queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            queryClient.invalidateQueries({ queryKey: ['budgets'] });
 
             if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: txForm.type, amount: amt } }));
@@ -373,10 +392,10 @@ const BusinessPayments = () => {
     const totalBalance = accounts.reduce((sum, a) => sum + a.current_balance, 0);
 
     return (
-        <div className="transactions-page" style={{ background: 'var(--bg-color, #F8FAFC)', fontFamily: "'Inter', sans-serif" }}>
+        <div className="transactions-page" style={{ fontFamily: "'Inter', sans-serif" }}>
             {/* Header */}
             <div className="cliks-responsive-header">
-                <div>
+                <div data-tour="transactions-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.453rem' }}>
                         <div style={{ width: '42px', height: '42px', borderRadius: '14px', background: 'var(--primary-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)' }}>
                             <CreditCard size={22} />
@@ -681,167 +700,196 @@ const BusinessPayments = () => {
             )}
 
             {/* Add Transaction Modal (Income / Expense) */}
-            {isAddTransactionModalOpen && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(8px)', padding: '1.812rem' }}>
-                    <div style={{ background: 'white', width: '100%', maxWidth: '480px', borderRadius: '18px', padding: '1.812rem 2.039rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid #E2E8F0' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.133rem' }}>
-                            <h3 style={{ fontSize: '1.223rem', fontWeight: '850', color: 'var(--accent-ink)', margin: 0 }}>Add Transaction</h3>
-                            <button onClick={() => setIsAddTransactionModalOpen(false)} style={{ border: 'none', background: '#F1F5F9', padding: '0.453rem', borderRadius: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={18} /></button>
-                        </div>
-
-                        {/* Income / Expense Switcher */}
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.453rem', background: '#F1F5F9', padding: '4px', borderRadius: '14px', marginBottom: '1.133rem' }}>
-                            <button
-                                type="button"
-                                onClick={() => setTxForm({ ...txForm, type: 'income', category: '' })}
-                                style={{
-                                    padding: '0.589rem',
-                                    borderRadius: '10px',
-                                    border: 'none',
-                                    background: txForm.type === 'income' ? '#10B981' : 'transparent',
-                                    color: txForm.type === 'income' ? '#FFFFFF' : '#475569',
-                                    fontWeight: '800',
-                                    fontSize: '0.797rem',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    gap: '6px',
-                                    transition: 'all 0.2s'
+            {typeof document !== 'undefined' && createPortal(
+                <AnimatePresence>
+                    {isAddTransactionModalOpen && (
+                        <Motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            onClick={() => setIsAddTransactionModalOpen(false)}
+                            style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000, backdropFilter: 'blur(8px)', padding: '1.5rem' }}
+                        >
+                            <Motion.div
+                                role="dialog"
+                                aria-modal="true"
+                                aria-labelledby="add-transaction-modal-title"
+                                tabIndex={-1}
+                                initial={{ opacity: 0, scale: 0.95 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.95 }}
+                                transition={{ duration: 0.2 }}
+                                onClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Escape') {
+                                        e.stopPropagation();
+                                        setIsAddTransactionModalOpen(false);
+                                    }
                                 }}
+                                style={{ background: '#FFFFFF', width: '100%', maxWidth: '460px', borderRadius: '24px', padding: '1.75rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.3)', border: '1px solid #E2E8F0', maxHeight: '90vh', overflowY: 'auto', outline: 'none' }}
                             >
-                                <ArrowDownRight size={16} /> Income (Money In)
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setTxForm({ ...txForm, type: 'expense', category: '' })}
-                                style={{
-                                    padding: '0.589rem',
-                                    borderRadius: '10px',
-                                    border: 'none',
-                                    background: txForm.type === 'expense' ? '#EF4444' : 'transparent',
-                                    color: txForm.type === 'expense' ? '#FFFFFF' : '#475569',
-                                    fontWeight: '800',
-                                    fontSize: '0.797rem',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    gap: '6px',
-                                    transition: 'all 0.2s'
-                                }}
-                            >
-                                <ArrowUpRight size={16} /> Expense (Money Out)
-                            </button>
-                        </div>
-
-                        <form onSubmit={handleSaveTransaction} style={{ display: 'flex', flexDirection: 'column', gap: '0.906rem' }}>
-                            {/* Source / Payee / Name */}
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#64748B', marginBottom: '0.317rem' }}>
-                                    {txForm.type === 'income' ? 'Received From / Description' : 'Paid To / Description'}
-                                </label>
-                                <input
-                                    required
-                                    type="text"
-                                    placeholder={txForm.type === 'income' ? 'e.g. Acme Corp, Salary, Project Payment' : 'e.g. Office Rent, Supplier Bill, Tea'}
-                                    value={txForm.title}
-                                    onChange={(e) => setTxForm({ ...txForm, title: e.target.value })}
-                                    style={{ width: '100%', padding: '0.68rem 0.906rem', borderRadius: '12px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.816rem', boxSizing: 'border-box' }}
-                                />
-                            </div>
-
-                            {/* Amount & Date in one row */}
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.68rem' }}>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#64748B', marginBottom: '0.317rem' }}>Amount ({currency.symbol})</label>
-                                    <input
-                                        required
-                                        type="number"
-                                        min="0.01"
-                                        step="any"
-                                        placeholder="0.00"
-                                        value={txForm.amount}
-                                        onChange={(e) => setTxForm({ ...txForm, amount: e.target.value })}
-                                        style={{ width: '100%', padding: '0.68rem 0.906rem', borderRadius: '12px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.861rem', fontWeight: '700', boxSizing: 'border-box' }}
-                                    />
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+                                    <h3 id="add-transaction-modal-title" style={{ fontSize: '1.25rem', fontWeight: '850', color: '#064E3B', margin: 0 }}>Add Transaction</h3>
+                                    <button type="button" aria-label="Close modal" onClick={() => setIsAddTransactionModalOpen(false)} style={{ border: 'none', background: '#F1F5F9', padding: '0.45rem', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748B' }}><X size={18} /></button>
                                 </div>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#64748B', marginBottom: '0.317rem' }}>Date</label>
-                                    <input
-                                        required
-                                        type="date"
-                                        value={txForm.date}
-                                        onChange={(e) => setTxForm({ ...txForm, date: e.target.value })}
-                                        style={{ width: '100%', padding: '0.68rem 0.906rem', borderRadius: '12px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.816rem', boxSizing: 'border-box' }}
-                                    />
-                                </div>
-                            </div>
 
-                            {/* Category & Payment Mode in one row */}
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.68rem' }}>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#64748B', marginBottom: '0.317rem' }}>Category</label>
-                                    <select
-                                        value={txForm.category}
-                                        onChange={(e) => setTxForm({ ...txForm, category: e.target.value })}
-                                        style={{ width: '100%', padding: '0.68rem 0.906rem', borderRadius: '12px', border: '1.5px solid #E2E8F0', outline: 'none', background: 'white', fontSize: '0.816rem', boxSizing: 'border-box' }}
+                                {/* Income / Expense Switcher */}
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.4rem', background: '#F1F5F9', padding: '4px', borderRadius: '12px', marginBottom: '1.2rem' }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setTxForm({ ...txForm, type: 'income', category: '' })}
+                                        style={{
+                                            padding: '0.55rem',
+                                            borderRadius: '9px',
+                                            border: 'none',
+                                            background: txForm.type === 'income' ? '#10B981' : 'transparent',
+                                            color: txForm.type === 'income' ? '#FFFFFF' : '#475569',
+                                            fontWeight: '800',
+                                            fontSize: '0.82rem',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '6px',
+                                            transition: 'all 0.2s'
+                                        }}
                                     >
-                                        <option value="">Select Category</option>
-                                        {(txForm.type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map(cat => (
-                                            <option key={cat} value={cat}>{cat}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#64748B', marginBottom: '0.317rem' }}>Payment Mode</label>
-                                    <select
-                                        value={txForm.payment_mode}
-                                        onChange={(e) => setTxForm({ ...txForm, payment_mode: e.target.value })}
-                                        style={{ width: '100%', padding: '0.68rem 0.906rem', borderRadius: '12px', border: '1.5px solid #E2E8F0', outline: 'none', background: 'white', fontSize: '0.816rem', boxSizing: 'border-box' }}
+                                        <ArrowDownRight size={16} /> Income (Money In)
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setTxForm({ ...txForm, type: 'expense', category: '' })}
+                                        style={{
+                                            padding: '0.55rem',
+                                            borderRadius: '9px',
+                                            border: 'none',
+                                            background: txForm.type === 'expense' ? '#EF4444' : 'transparent',
+                                            color: txForm.type === 'expense' ? '#FFFFFF' : '#475569',
+                                            fontWeight: '800',
+                                            fontSize: '0.82rem',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '6px',
+                                            transition: 'all 0.2s'
+                                        }}
                                     >
-                                        <option value="UPI">UPI</option>
-                                        <option value="Cash">Cash</option>
-                                        <option value="Bank Transfer">Bank Transfer</option>
-                                        <option value="Card">Card</option>
-                                        <option value="Cheque">Cheque</option>
-                                    </select>
+                                        <ArrowUpRight size={16} /> Expense (Money Out)
+                                    </button>
                                 </div>
-                            </div>
 
-                            {/* Notes / Ref ID */}
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#64748B', marginBottom: '0.317rem' }}>Notes / Reference (Optional)</label>
-                                <input
-                                    type="text"
-                                    placeholder="e.g. Transaction ID, receipt #, or remarks"
-                                    value={txForm.notes}
-                                    onChange={(e) => setTxForm({ ...txForm, notes: e.target.value })}
-                                    style={{ width: '100%', padding: '0.68rem 0.906rem', borderRadius: '12px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.816rem', boxSizing: 'border-box' }}
-                                />
-                            </div>
+                                <form onSubmit={handleSaveTransaction} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                                    {/* Source / Payee / Name */}
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>
+                                            {txForm.type === 'income' ? 'Received From / Description' : 'Paid To / Description'}
+                                        </label>
+                                        <input
+                                            required
+                                            type="text"
+                                            placeholder={txForm.type === 'income' ? 'e.g. Acme Corp, Salary, Project Payment' : 'e.g. Office Rent, Supplier Bill, Tea'}
+                                            value={txForm.title}
+                                            onChange={(e) => setTxForm({ ...txForm, title: e.target.value })}
+                                            style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.88rem', boxSizing: 'border-box' }}
+                                        />
+                                    </div>
 
-                            <button
-                                type="submit"
-                                style={{
-                                    width: '100%',
-                                    padding: '0.77rem',
-                                    borderRadius: '14px',
-                                    background: txForm.type === 'income' ? 'linear-gradient(135deg, #10B981 0%, #059669 100%)' : 'linear-gradient(135deg, #EF4444 0%, #DC2626 100%)',
-                                    color: 'white',
-                                    border: 'none',
-                                    fontWeight: '800',
-                                    fontSize: '0.906rem',
-                                    cursor: 'pointer',
-                                    boxShadow: '0 8px 16px rgba(0,0,0,0.15)',
-                                    marginTop: '0.453rem'
-                                }}
-                            >
-                                {txForm.type === 'income' ? '+ Save Income Entry' : '- Save Expense Entry'}
-                            </button>
-                        </form>
-                    </div>
-                </div>
+                                    {/* Amount & Date in one row */}
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>Amount ({currency.symbol})</label>
+                                            <input
+                                                required
+                                                type="number"
+                                                min="0.01"
+                                                step="any"
+                                                placeholder="0.00"
+                                                value={txForm.amount}
+                                                onChange={(e) => setTxForm({ ...txForm, amount: e.target.value })}
+                                                style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.92rem', fontWeight: '700', boxSizing: 'border-box' }}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>Date</label>
+                                            <input
+                                                required
+                                                type="date"
+                                                value={txForm.date}
+                                                onChange={(e) => setTxForm({ ...txForm, date: e.target.value })}
+                                                style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.88rem', boxSizing: 'border-box' }}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    {/* Category & Payment Mode in one row */}
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>Category</label>
+                                            <select
+                                                value={txForm.category}
+                                                onChange={(e) => setTxForm({ ...txForm, category: e.target.value })}
+                                                style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', background: '#FFFFFF', fontSize: '0.85rem', boxSizing: 'border-box' }}
+                                            >
+                                                <option value="">Select Category</option>
+                                                {(txForm.type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map(cat => (
+                                                    <option key={cat} value={cat}>{cat}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>Payment Mode</label>
+                                            <select
+                                                value={txForm.payment_mode}
+                                                onChange={(e) => setTxForm({ ...txForm, payment_mode: e.target.value })}
+                                                style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', background: '#FFFFFF', fontSize: '0.85rem', boxSizing: 'border-box' }}
+                                            >
+                                                <option value="UPI">UPI</option>
+                                                <option value="Cash">Cash</option>
+                                                <option value="Bank Transfer">Bank Transfer</option>
+                                                <option value="Card">Card</option>
+                                                <option value="Cheque">Cheque</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    {/* Notes / Ref ID */}
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>Notes / Reference (Optional)</label>
+                                        <input
+                                            type="text"
+                                            placeholder="e.g. Transaction ID, receipt #, or remarks"
+                                            value={txForm.notes}
+                                            onChange={(e) => setTxForm({ ...txForm, notes: e.target.value })}
+                                            style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '10px', border: '1.5px solid #E2E8F0', outline: 'none', fontSize: '0.88rem', boxSizing: 'border-box' }}
+                                        />
+                                    </div>
+
+                                    <button
+                                        type="submit"
+                                        style={{
+                                            width: '100%',
+                                            padding: '0.75rem',
+                                            borderRadius: '12px',
+                                            background: txForm.type === 'income' ? 'linear-gradient(135deg, #10B981 0%, #059669 100%)' : 'linear-gradient(135deg, #EF4444 0%, #DC2626 100%)',
+                                            color: '#FFFFFF',
+                                            border: 'none',
+                                            fontWeight: '800',
+                                            fontSize: '0.88rem',
+                                            cursor: 'pointer',
+                                            boxShadow: txForm.type === 'income' ? '0 4px 14px rgba(16, 185, 129, 0.3)' : '0 4px 14px rgba(239, 68, 68, 0.3)',
+                                            marginTop: '0.5rem'
+                                        }}
+                                    >
+                                        {txForm.type === 'income' ? '+ Save Income Entry' : '- Save Expense Entry'}
+                                    </button>
+                                </form>
+                            </Motion.div>
+                        </Motion.div>
+                    )}
+                </AnimatePresence>,
+                document.body
             )}
 
             {/* Inward Customer Payment Modal */}

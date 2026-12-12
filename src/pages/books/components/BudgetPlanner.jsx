@@ -1,11 +1,13 @@
+import { parseEntryAmount } from '../../../lib/bookEntry';
 import React, { useState } from 'react';
 import { Target, Edit3, Check, X, AlertTriangle } from 'lucide-react';
 
 const BudgetPlanner = ({
-    budget = 0,
-    currentMonthExpenses = 0,
+    budget = null,
+    currentMonthExpenses,
     currentSpent,
     onUpdateBudget,
+    budgetStatus,
     currencySymbol = '₹'
 }) => {
     const [isEditing, setIsEditing] = useState(false);
@@ -39,7 +41,7 @@ const BudgetPlanner = ({
             return;
         }
 
-        const parsed = parseFloat(trimmed);
+        const parsed = parseEntryAmount(trimmed);
         if (!Number.isFinite(parsed)) {
             setValidationError('Please enter a valid numeric amount.');
             return;
@@ -79,30 +81,17 @@ const BudgetPlanner = ({
         }
     };
 
-    const spent = Math.max(0, Number(currentMonthExpenses ?? currentSpent ?? 0));
-    const numericBudget = Math.max(0, Number(budget || 0));
-
-    // Remaining Budget = Monthly Budget Limit - Current Month Expenses
-    const remainingBudget = numericBudget - spent;
-
-    // Usage Percentage calculation:
-    // (Current Month Expenses / Monthly Budget Limit) * 100
-    // Prevent division by zero, NaN, or Infinity
-    let usagePercentage = 0;
-    if (numericBudget > 0) {
-        usagePercentage = Math.round((spent / numericBudget) * 100);
-        if (!isFinite(usagePercentage) || isNaN(usagePercentage)) {
-            usagePercentage = 0;
-        }
-    } else if (spent > 0) {
-        usagePercentage = 100;
-    }
-
-    // Progress bar fill clamped between 0 and 100% inside container
-    const clampedProgress = Math.min(100, Math.max(0, usagePercentage));
-
-    // Progress bar color and warning state
-    const isExceeded = numericBudget > 0 && spent > numericBudget;
+    const spent = parseEntryAmount(currentSpent !== undefined ? currentSpent : currentMonthExpenses);
+    const limit = parseEntryAmount(budget);
+    const numericBudget = limit !== null && limit >= 0 ? limit : null;
+    const hasTotals = numericBudget !== null && spent !== null;
+    const remainingBudget = hasTotals ? numericBudget - spent : null;
+    const usageRatio = hasTotals && numericBudget > 0 ? spent / numericBudget * 100 : null;
+    const usagePercentage = Number.isFinite(usageRatio) ? usageRatio : hasTotals && spent === 0 ? 0 : null;
+    const exceededAmount = hasTotals ? Math.max(0, spent - numericBudget) : 0;
+    const isExceeded = exceededAmount > 0;
+    const clampedProgress = Math.min(100, Math.max(0, usagePercentage ?? (isExceeded ? 100 : 0)));
+    const formatAmount = value => !Number.isFinite(value) || value === 0 ? `${currencySymbol}0` : `${value < 0 ? '-' : ''}${currencySymbol}${Math.abs(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     let progressColor = '#10B981'; // Green: Normal
     if (isExceeded || usagePercentage >= 100) {
         progressColor = '#EF4444'; // Red: Exceeded or 100%
@@ -141,14 +130,14 @@ const BudgetPlanner = ({
                         }}
                     >
                         <AlertTriangle size={12} />
-                        <span>Budget Exceeded</span>
+                        <span>Budget Exceeded · {formatAmount(exceededAmount)}</span>
                     </div>
                 )}
             </div>
 
             <div style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
                 gap: '1.359rem',
                 alignItems: 'center'
             }}>
@@ -212,10 +201,11 @@ const BudgetPlanner = ({
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.453rem' }}>
                                 <span data-testid="budget-amount-display" style={{ fontSize: '1.359rem', fontWeight: 850, color: '#0F172A' }}>
-                                    {currencySymbol}{numericBudget.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    {formatAmount(numericBudget)}
                                 </span>
                                 <button
                                     onClick={handleStartEditing}
+                                    disabled={Boolean(budgetStatus)}
                                     data-testid="budget-edit-btn"
                                     title="Edit Monthly Budget Limit"
                                     style={{ border: 'none', background: 'none', color: '#64748B', cursor: 'pointer', padding: '4px', display: 'flex' }}
@@ -237,14 +227,14 @@ const BudgetPlanner = ({
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
                         <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Expenses</span>
                         <span data-testid="budget-spent-display" style={{ fontSize: '1.178rem', fontWeight: 800, color: '#0F172A' }}>
-                            {currencySymbol}{spent.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {formatAmount(spent)}
                         </span>
                     </div>
                     
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
                         <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Remaining</span>
                         <span data-testid="budget-remaining-display" style={{ fontSize: '1.178rem', fontWeight: 800, color: remainingBudget < 0 ? '#EF4444' : '#10B981' }}>
-                            {remainingBudget < 0 ? '-' : ''}{currencySymbol}{Math.abs(remainingBudget).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {formatAmount(remainingBudget)}
                         </span>
                     </div>
                 </div>
@@ -254,7 +244,7 @@ const BudgetPlanner = ({
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', fontWeight: 800, color: '#475569' }}>
                         <span>Usage</span>
                         <span data-testid="budget-usage-display" style={{ color: isExceeded ? '#EF4444' : '#475569' }}>
-                            {usagePercentage}%
+                            {`${(usagePercentage ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}%`}
                         </span>
                     </div>
                     <div style={{ width: '100%', height: '8px', background: '#E2E8F0', borderRadius: '999px', overflow: 'hidden' }}>

@@ -1,8 +1,10 @@
+import { formatFinancialCurrency } from '../../../lib/formatCurrency';
 import React from 'react';
 import { TrendingUp, BarChart2, PieChart, Activity } from 'lucide-react';
 import './analytics-responsive.css';
 
-const FinanceAnalytics = ({ transactions = [], currencySymbol = '₹' }) => {
+const FinanceAnalytics = ({ transactions = [], currencySymbol }) => {
+    const formatAmount = (value, signed = false) => formatFinancialCurrency(value, currencySymbol, { signed, maximumFractionDigits: 2 });
     // Process Data
     const incomeTotal = transactions
         .filter(t => (t.type || '').toLowerCase() === 'income')
@@ -89,7 +91,7 @@ const FinanceAnalytics = ({ transactions = [], currencySymbol = '₹' }) => {
                                 transition: 'height 0.3s ease'
                             }} />
                             <span style={{ fontSize: '0.652rem', fontWeight: 700, color: '#64748B' }}>Income</span>
-                            <span style={{ fontSize: '0.725rem', fontWeight: 800, color: '#0F172A', whiteSpace: 'nowrap' }}>{currencySymbol}{incomeTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                            <span style={{ fontSize: '0.725rem', fontWeight: 800, color: '#0F172A', whiteSpace: 'nowrap' }}>{formatFinancialCurrency(incomeTotal, currencySymbol)}</span>
                         </div>
 
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.453rem', minWidth: 0 }}>
@@ -101,7 +103,7 @@ const FinanceAnalytics = ({ transactions = [], currencySymbol = '₹' }) => {
                                 transition: 'height 0.3s ease'
                             }} />
                             <span style={{ fontSize: '0.652rem', fontWeight: 700, color: '#64748B' }}>Expense</span>
-                            <span style={{ fontSize: '0.725rem', fontWeight: 800, color: '#0F172A', whiteSpace: 'nowrap' }}>{currencySymbol}{expenseTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                            <span style={{ fontSize: '0.725rem', fontWeight: 800, color: '#0F172A', whiteSpace: 'nowrap' }}>{formatFinancialCurrency(expenseTotal, currencySymbol)}</span>
                         </div>
                     </div>
                 </div>
@@ -126,7 +128,7 @@ const FinanceAnalytics = ({ transactions = [], currencySymbol = '₹' }) => {
                                                 <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: colors[idx % colors.length], flexShrink: 0 }} />
                                                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name}</span>
                                             </span>
-                                            <span style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>{currencySymbol}{item.value.toLocaleString('en-IN')} ({pct}%)</span>
+                                            <span style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>{formatAmount(item.value)} ({pct}%)</span>
                                         </div>
                                         <div style={{ width: '100%', height: '5px', background: '#E2E8F0', borderRadius: '999px', overflow: 'hidden' }}>
                                             <div style={{ width: `${pct}%`, height: '100%', background: colors[idx % colors.length] }} />
@@ -164,7 +166,7 @@ const FinanceAnalytics = ({ transactions = [], currencySymbol = '₹' }) => {
                                 }}>
                                     <span style={{ fontSize: '0.634rem', fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>{d.month}</span>
                                     <span style={{ fontSize: '0.77rem', fontWeight: 800, color: d.savings < 0 ? '#EF4444' : '#10B981', whiteSpace: 'nowrap' }}>
-                                        {d.savings >= 0 ? '+' : ''}{currencySymbol}{d.savings.toLocaleString('en-IN')}
+                                        {formatAmount(d.savings, true)}
                                     </span>
                                 </div>
                             ))}

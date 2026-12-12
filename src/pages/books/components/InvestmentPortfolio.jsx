@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
-import { PieChart, Plus, TrendingUp, TrendingDown, ArrowUpRight, BarChart3, Trash2, X } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { PieChart, Plus, TrendingUp, TrendingDown, Trash2, X } from 'lucide-react';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
+import { financialChangeColor, formatFinancialCurrency, formatFinancialReturn, toFiniteFinancialNumber } from '../../../lib/formatCurrency';
+import { getInvestmentPerformance, sumInvestmentValues } from '../../../lib/investmentPerformance';
 
-const InvestmentPortfolio = ({ investments = [], onAddInvestment, onDeleteInvestment, currencySymbol }) => {
+const InvestmentPortfolio = ({ investments, onAddInvestment, onDeleteInvestment, currencySymbol, status }) => {
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({ name: '', category: 'Stocks', amount: '', purchase_date: '', current_value: '' });
 
-  const totalInvested = investments.reduce((sum, i) => sum + Number(i.amount_invested || 0), 0);
-  const totalCurrent = investments.reduce((sum, i) => sum + Number(i.current_value || 0), 0);
-  const totalProfit = totalCurrent - totalInvested;
-  const totalReturn = totalInvested > 0 ? (totalProfit / totalInvested) * 100 : 0;
+  const totalInvested = sumInvestmentValues(investments, investment => investment?.amount_invested);
+  const totalCurrent = sumInvestmentValues(investments, investment => investment?.current_value);
+  const { profit: totalProfit, returnPct: totalReturn } = getInvestmentPerformance(totalInvested, totalCurrent);
+  const formatAmount = (amount, signed = false) =>
+    formatFinancialCurrency(toFiniteFinancialNumber(amount) ?? 0, currencySymbol, { signed, maximumFractionDigits: 2 });
 
   const categories = ['Mutual Funds', 'Stocks', 'Fixed Deposits', 'Gold', 'Bonds', 'NPS', 'PPF', 'Real Estate', 'Crypto', 'Other'];
 
@@ -18,7 +21,7 @@ const InvestmentPortfolio = ({ investments = [], onAddInvestment, onDeleteInvest
       name: formData.name,
       type: formData.category,
       amount_invested: formData.amount,
-      current_value: formData.current_value || formData.amount,
+      ...(formData.current_value !== '' ? { current_value: formData.current_value } : {}),
       purchase_date: formData.purchase_date
     });
     setShowModal(false);
@@ -40,37 +43,38 @@ const InvestmentPortfolio = ({ investments = [], onAddInvestment, onDeleteInvest
         </button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.359rem', marginBottom: '1.812rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '1.359rem', marginBottom: '1.812rem' }}>
         <div style={{ padding: '1.133rem', background: '#F8FAFC', borderRadius: '20px', border: '1px solid #F1F5F9' }}>
           <span style={{ fontSize: '0.634rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Market Value</span>
-          <div style={{ fontSize: '1.359rem', fontWeight: 900, color: '#1E293B', margin: '4px 0' }}>{currencySymbol}{totalCurrent.toLocaleString('en-IN')}</div>
-          <div style={{ fontSize: '0.725rem', fontWeight: 700, color: totalProfit >= 0 ? '#059669' : '#DC2626', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            {totalProfit >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-            {totalReturn.toFixed(2)}% ({totalProfit >= 0 ? '+' : ''}{currencySymbol}{Math.abs(totalProfit).toLocaleString('en-IN')})
+          <div style={{ fontSize: '1.359rem', fontWeight: 900, color: '#1E293B', margin: '4px 0' }}>{formatAmount(totalCurrent)}</div>
+          <div style={{ fontSize: '0.725rem', fontWeight: 700, color: financialChangeColor(totalProfit), display: 'flex', alignItems: 'center', gap: '4px' }}>
+            {totalProfit > 0 && <TrendingUp size={14} />}
+            {totalProfit < 0 && <TrendingDown size={14} />}
+            {totalReturn ? formatFinancialReturn(totalReturn) : '0%'} ({formatAmount(totalProfit, true)})
           </div>
         </div>
         <div style={{ padding: '1.133rem', background: '#F8FAFC', borderRadius: '20px', border: '1px solid #F1F5F9' }}>
           <span style={{ fontSize: '0.634rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Cost Basis</span>
-          <div style={{ fontSize: '1.359rem', fontWeight: 900, color: '#64748B', margin: '4px 0' }}>{currencySymbol}{totalInvested.toLocaleString('en-IN')}</div>
+          <div style={{ fontSize: '1.359rem', fontWeight: 900, color: '#64748B', margin: '4px 0' }}>{formatAmount(totalInvested)}</div>
           <span style={{ fontSize: '0.68rem', color: '#94A3B8', fontWeight: 600 }}>Total Principal Invested</span>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '0.906rem' }}>
-        {investments.length === 0 ? (
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '0.906rem' }}>
+        {!Array.isArray(investments) || investments.length === 0 ? (
           <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: '2.719rem', border: '1px dashed #CBD5E1', borderRadius: '20px', color: '#94A3B8' }}>
-            Your portfolio is empty. Add your first asset!
+            {status === 'Loading…' ? status : Array.isArray(investments) ? 'Your portfolio is empty. Add your first asset!' : 'Portfolio data unavailable.'}
           </div>
-        ) : investments.map(inv => {
-          const invested = Number(inv.amount_invested) || 0;
-          const profit = Number(inv.current_value || 0) - invested;
-          const ret = invested > 0 ? (profit / invested) * 100 : 0;
+        ) : investments.filter(Boolean).map(inv => {
+          const invested = toFiniteFinancialNumber(inv.amount_invested);
+          const current = toFiniteFinancialNumber(inv.current_value);
+          const { returnPct } = getInvestmentPerformance(invested, current);
           return (
             <div key={inv.id} style={{ padding: '1.133rem', border: '1px solid #F1F5F9', borderRadius: '20px', background: '#fff', position: 'relative' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.68rem' }}>
                 <span style={{ fontSize: '0.589rem', fontWeight: 800, background: '#EFF6FF', color: '#1D4ED8', padding: '0.181rem 0.544rem', borderRadius: '6px' }}>{inv.type}</span>
                 <div style={{ display: 'flex', gap: '0.453rem', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.68rem', fontWeight: 700, color: profit >= 0 ? '#059669' : '#DC2626' }}>{ret.toFixed(1)}%</span>
+                    <span style={{ fontSize: '0.68rem', fontWeight: 700, color: financialChangeColor(returnPct) }}>{returnPct ? formatFinancialReturn(returnPct) : '0%'}</span>
                     <button onClick={() => onDeleteInvestment(inv.id)} style={{ background: 'transparent', border: 'none', color: '#EF4444', cursor: 'pointer', padding: 0 }}><Trash2 size={14} /></button>
                 </div>
               </div>
@@ -79,11 +83,11 @@ const InvestmentPortfolio = ({ investments = [], onAddInvestment, onDeleteInvest
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                 <div>
                   <div style={{ fontSize: '0.589rem', color: '#94A3B8', fontWeight: 700, textTransform: 'uppercase' }}>Current Value</div>
-                  <div style={{ fontSize: '0.997rem', fontWeight: 900, color: '#1E293B' }}>{currencySymbol}{Number(inv.current_value).toLocaleString('en-IN')}</div>
+                  <div style={{ fontSize: '0.997rem', fontWeight: 900, color: '#1E293B' }}>{formatAmount(current)}</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontSize: '0.589rem', color: '#94A3B8', fontWeight: 700, textTransform: 'uppercase' }}>Invested</div>
-                  <div style={{ fontSize: '0.77rem', fontWeight: 700, color: '#64748B' }}>{currencySymbol}{Number(inv.amount_invested).toLocaleString('en-IN')}</div>
+                  <div style={{ fontSize: '0.77rem', fontWeight: 700, color: '#64748B' }}>{formatAmount(invested)}</div>
                 </div>
               </div>
             </div>
@@ -94,7 +98,7 @@ const InvestmentPortfolio = ({ investments = [], onAddInvestment, onDeleteInvest
       <AnimatePresence>
         {showModal && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(8px)' }}>
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} style={{ width: '95%', maxWidth: '450px', background: '#fff', borderRadius: '16px', padding: '1.812rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
+            <Motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} style={{ width: '95%', maxWidth: '450px', background: '#fff', borderRadius: '16px', padding: '1.812rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
               <button onClick={() => setShowModal(false)} style={{ position: 'absolute', top: '1.359rem', right: '1.359rem', background: '#F1F5F9', border: 'none', borderRadius: '50%', padding: '0.453rem', cursor: 'pointer' }}><X size={20} /></button>
               <h2 style={{ fontSize: '1.133rem', fontWeight: 900, color: '#1E293B', marginBottom: '1.359rem' }}>Add Asset to Portfolio</h2>
 
@@ -127,7 +131,7 @@ const InvestmentPortfolio = ({ investments = [], onAddInvestment, onDeleteInvest
                   Confirm Asset Addition
                 </button>
               </div>
-            </motion.div>
+            </Motion.div>
           </div>
         )}
       </AnimatePresence>

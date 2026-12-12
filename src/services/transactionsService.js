@@ -1,3 +1,4 @@
+import { confirmApiResponse } from '../lib/apiResponse';
 import { apiClient } from '../api/client';
 import { extractFinancialRows, normalizeBookEntry, normalizeEntryDate } from '../lib/bookEntry';
 
@@ -28,15 +29,15 @@ export const transactionsService = {
         return res?.data || res;
     },
     createTransaction: async (data) => {
-        const res = await apiClient.post('/transactions', data);
+        const res = confirmApiResponse(await apiClient.post('/transactions', data));
         return res?.data || res;
     },
     updateTransaction: async (id, data) => {
-        const res = await apiClient.patch(`/transactions/${id}`, data);
+        const res = confirmApiResponse(await apiClient.patch(`/transactions/${id}`, data));
         return res?.data || res;
     },
     deleteTransaction: async (id) => {
-        const res = await apiClient.delete(`/transactions/${id}`);
+        const res = confirmApiResponse(await apiClient.delete(`/transactions/${id}`));
         return res?.data || res;
     }
 };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import BudgetPlanner from './BudgetPlanner';
 
@@ -14,7 +14,7 @@ describe('BudgetPlanner Component Scenarios', () => {
         );
 
         expect(screen.getByTestId('budget-amount-display').textContent).toContain('₹20,000.00');
-        expect(screen.getByTestId('budget-spent-display').textContent).toContain('₹0.00');
+        expect(screen.getByTestId('budget-spent-display').textContent).toContain('₹0');
         expect(screen.getByTestId('budget-remaining-display').textContent).toContain('₹20,000.00');
         expect(screen.getByTestId('budget-usage-display').textContent).toBe('0%');
         expect(screen.getByTestId('budget-progress-bar').style.width).toBe('0%');
@@ -49,7 +49,7 @@ describe('BudgetPlanner Component Scenarios', () => {
 
         expect(screen.getByTestId('budget-amount-display').textContent).toContain('₹20,000.00');
         expect(screen.getByTestId('budget-spent-display').textContent).toContain('₹20,000.00');
-        expect(screen.getByTestId('budget-remaining-display').textContent).toContain('₹0.00');
+        expect(screen.getByTestId('budget-remaining-display').textContent).toContain('₹0');
         expect(screen.getByTestId('budget-usage-display').textContent).toBe('100%');
         expect(screen.getByTestId('budget-progress-bar').style.width).toBe('100%');
         // Not strictly exceeded yet (spent <= budget)
@@ -121,7 +121,7 @@ describe('BudgetPlanner Component Scenarios', () => {
 
         // Zero budget with zero spent should not produce NaN or Infinity
         expect(screen.getByTestId('budget-usage-display').textContent).toBe('0%');
-        expect(screen.getByTestId('budget-remaining-display').textContent).toContain('₹0.00');
+        expect(screen.getByTestId('budget-remaining-display').textContent).toContain('₹0');
 
         // Open edit
         fireEvent.click(screen.getByTestId('budget-edit-btn'));
@@ -163,4 +163,50 @@ describe('BudgetPlanner Component Scenarios', () => {
 
         expect(onUpdateBudget).toHaveBeenCalledWith(18000);
     });
+
+    it('Scenario 8: Shows error and keeps edit mode open when async save fails, and shows success only when it resolves', async () => {
+        const onUpdateBudget = vi.fn()
+            .mockRejectedValueOnce(new Error('Server unavailable'))
+            .mockResolvedValueOnce({ success: true });
+
+        render(
+            <BudgetPlanner
+                budget={0}
+                currentMonthExpenses={0}
+                onUpdateBudget={onUpdateBudget}
+                currencySymbol="₹"
+            />
+        );
+
+        fireEvent.click(screen.getByTestId('budget-edit-btn'));
+        const input = screen.getByTestId('budget-input');
+        expect(input.value).toBe('0');
+
+        fireEvent.change(input, { target: { value: '25000' } });
+        fireEvent.click(screen.getByTestId('budget-save-btn'));
+
+        expect(await screen.findByTestId('budget-validation-error')).toHaveTextContent('Server unavailable');
+        expect(screen.queryByTestId('budget-save-success')).not.toBeInTheDocument();
+        expect(screen.getByTestId('budget-input')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByTestId('budget-save-btn'));
+        await waitFor(() => expect(screen.getByTestId('budget-save-success')).toHaveTextContent('Monthly budget updated.'));
+    });
+});
+
+it('uses live expense updates, precise over-budget usage, and numeric defaults for missing data', () => {
+    const { rerender } = render(<BudgetPlanner budget={3000} currentSpent={null} />);
+    expect(screen.getByTestId('budget-spent-display')).toHaveTextContent(/^₹0$/);
+    expect(screen.getByTestId('budget-remaining-display')).toHaveTextContent(/^₹0$/);
+
+    rerender(<BudgetPlanner budget="3000" currentSpent="13,577" />);
+    expect(screen.getByTestId('budget-spent-display')).toHaveTextContent('₹13,577.00');
+    expect(screen.getByTestId('budget-remaining-display')).toHaveTextContent('-₹10,577.00');
+    expect(screen.getByTestId('budget-usage-display')).toHaveTextContent('452.57%');
+    expect(screen.getByTestId('budget-exceeded-badge')).toHaveTextContent('₹10,577.00');
+    expect(screen.getByTestId('budget-progress-bar')).toHaveStyle({ width: '100%' });
+
+    rerender(<BudgetPlanner budget={0} currentSpent={13577} />);
+    expect(screen.getByTestId('budget-usage-display')).toHaveTextContent(/^0%$/);
+    expect(screen.getByTestId('budget-remaining-display')).toHaveTextContent('-₹13,577.00');
 });

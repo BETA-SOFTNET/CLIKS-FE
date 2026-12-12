@@ -4,7 +4,8 @@ import '../App.css';
 import './Transactions.css';
 import { useState, useRef, useEffect } from 'react';
 import '../styles/modals.css';
-import { formatCurrency } from '../lib/formatCurrency';
+import { parseEntryAmount } from '../lib/bookEntry';
+import { useCurrency } from '../context';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
     Briefcase,
@@ -61,6 +62,7 @@ const StatCard = (props) => {
 };
 
 const Transactions = () => {
+    const { formatCurrency } = useCurrency();
     const queryClient = useQueryClient();
     const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
     const [modalType, setModalType] = useState(null); // 'income' | 'expense' | null
@@ -71,7 +73,7 @@ const Transactions = () => {
     const menuRef = useRef(null);
 
     // Fetch transactions
-    const { data: transactions = [] } = useQuery({
+    const { data: transactions = [], isError } = useQuery({
         queryKey: ['transactions'],
         queryFn: async () => {
             const data = await transactionsService.getTransactions();
@@ -99,8 +101,9 @@ const Transactions = () => {
             queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
             queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            queryClient.invalidateQueries({ queryKey: ['budgets'] });
             if (typeof window !== 'undefined') {
-                window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: modalType, amount: parseFloat(formData.amount) } }));
+                window.dispatchEvent(new CustomEvent('transaction-added', { detail: { type: modalType, amount: parseFloat(formData.amount), bookViewsInvalidated: true } }));
             }
             closeModal();
         },
@@ -120,6 +123,7 @@ const Transactions = () => {
             queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] });
             queryClient.invalidateQueries({ queryKey: ['paymentReports'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            queryClient.invalidateQueries({ queryKey: ['budgets'] });
         }
     });
 
@@ -232,6 +236,7 @@ const Transactions = () => {
                 </div>
             </div>
 
+            {isError && <p role="alert" style={{ color: '#B91C1C', fontSize: '0.75rem' }}>Could not refresh transactions. Values may be from the last successful load or unconfirmed zeros.</p>}
             {/* Stats Grid */}
             <div className="stats-grid">
                 <StatCard label="Total Income"   value={formatCurrency(totalIncome)}  subtext="Actual • This Month" icon={TrendingUp}   colorClass="stat-green" />
@@ -311,7 +316,7 @@ const Transactions = () => {
                                         </td>
                                         <td className="profit-col">
                                             <span style={{ color: item.type === 'Income' ? '#10B981' : '#1e293b' }}>
-                                                {item.type === 'Expense' ? '-' : ''}{formatCurrency(item.amount)}
+                                                {formatCurrency(item.type === 'Expense' ? -Math.abs(parseEntryAmount(item.amount) ?? 0) : item.amount)}
                                             </span>
                                         </td>
                                         <td style={{ textAlign: 'center' }}>

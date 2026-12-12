@@ -83,7 +83,7 @@ const SimpleBilling = () => {
     // Existing catalog items & customers
     const [catalogProducts, setCatalogProducts] = useState([]);
     const [catalogCustomers, setCatalogCustomers] = useState([]);
-    const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
+    const [, setIsLoadingCatalog] = useState(false);
     
     // Quick search state
     const [productSearch, setProductSearch] = useState('');

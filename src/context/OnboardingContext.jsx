@@ -8,6 +8,7 @@ import React, {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from './auth-context';
 import { OnboardingContext } from './onboarding-context';
+import ChecklistOnboarding from './ChecklistOnboarding';
 import {
     DASHBOARD_PAUSE_MS,
     MAIN_TOUR_STEPS,
@@ -73,7 +74,7 @@ const closeOnboardingOverlays = () => {
     window.dispatchEvent(new CustomEvent('cliks:onboarding-bit-close'));
 };
 
-export const OnboardingProvider = ({ children }) => {
+export const OnboardingProvider = ({ children, checklist = false }) => {
     const { user, isAuthenticated, isLoading } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
@@ -87,7 +88,7 @@ export const OnboardingProvider = ({ children }) => {
     const [completionNotice, setCompletionNotice] = useState('');
 
     const activeTourRef = useRef(null);
-    activeTourRef.current = activeTour;
+    useEffect(() => { activeTourRef.current = activeTour; }, [activeTour]);
     const testModeRef = useRef(false);
     const welcomeTimerRef = useRef(null);
     const pauseTimerRef = useRef(null);
@@ -468,5 +469,5 @@ export const OnboardingProvider = ({ children }) => {
         ]
     );
 
-    return <OnboardingContext.Provider value={value}>{children}</OnboardingContext.Provider>;
+    return <OnboardingContext.Provider value={value}>{checklist ? <ChecklistOnboarding>{children}</ChecklistOnboarding> : children}</OnboardingContext.Provider>;
 };

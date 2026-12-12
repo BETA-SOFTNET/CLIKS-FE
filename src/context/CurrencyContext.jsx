@@ -1,3 +1,4 @@
+import { parseEntryAmount } from '../lib/bookEntry';
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState } from 'react';
 
@@ -35,8 +36,8 @@ export const CurrencyProvider = ({ children }) => {
 
     // Global helper function to format any numeric amount
     const formatCurrency = (amount) => {
-        const num = parseFloat(amount || 0);
-        return `${currency.symbol}${num.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+        const num = parseEntryAmount(amount) ?? 0;
+        return `${num < 0 ? '-' : ''}${currency.symbol}${Math.abs(num).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
     };
 
     // Default to India

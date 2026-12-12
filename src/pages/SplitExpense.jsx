@@ -445,6 +445,7 @@ const BusinessSplitCollect = () => {
     // ── State Management ───────────────────────────────────────────────────
     const [splits, setSplits] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [splitLoadError, setSplitLoadError] = useState(false);
 
     const [pinnedSplitIds, setPinnedSplitIds] = useState(() => {
         const saved = localStorage.getItem('cliks_pinned_splits');
@@ -561,6 +562,7 @@ const BusinessSplitCollect = () => {
             try {
                 setLoading(true);
                 const data = await splitExpenseService.getSplits();
+                setSplitLoadError(false);
                 if (data && data.length > 0) {
                     setSplits(data);
                 } else {
@@ -568,6 +570,7 @@ const BusinessSplitCollect = () => {
                 }
             } catch (err) {
                 console.error("Error loading split data from backend:", err);
+                setSplitLoadError(true);
                 const saved = localStorage.getItem('cliks_splits_data');
                 setSplits(saved ? JSON.parse(saved) : []);
             } finally {
@@ -1719,6 +1722,7 @@ const BusinessSplitCollect = () => {
 
     return (
         <div className="split-page-container" style={{ padding: '1.133rem 1.812rem', background: '#F8FAFC', height: '100%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
+            {splitLoadError && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', fontSize: '0.75rem' }}>Could not refresh splits. Values may be from the last successful load or unconfirmed zeros.</p>}
             <style>{`
                 @media (max-width: 768px) {
                     .split-page-container {
@@ -3665,7 +3669,7 @@ const BusinessSplitCollect = () => {
                                                                             fontWeight: '950',
                                                                             color: isZero ? '#64748B' : (isPositive ? '#059669' : '#DC2626')
                                                                         }}>
-                                                                            {isZero ? `${currSym}0.00` : `${isPositive ? '+' : '-'}${currSym}${Math.abs(net).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                                                                            {isZero ? `${currSym}0` : `${isPositive ? '+' : '-'}${currSym}${Math.abs(net).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                                                                         </span>
                                                                     </div>
                                                                 </div>

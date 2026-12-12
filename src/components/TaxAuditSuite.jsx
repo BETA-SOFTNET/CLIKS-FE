@@ -23,25 +23,25 @@ import { taxAuditService } from '../services/taxAuditService';
 export default function TaxAuditSuite({ activeSuiteTool = 'tool1', setActiveSuiteTool, formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}` }) {
     // ── Tab 1 State (Sec 40A(3)) ──
     const [sec40Data, setSec40Data] = useState(null);
-    const [sec40Loading, setSec40Loading] = useState(true);
+    const [, setSec40Loading] = useState(true);
     const [editingExemptionId, setEditingExemptionId] = useState(null);
     const [exemptionRemark, setExemptionRemark] = useState('');
 
     // ── Tab 2 State (Clause 34 TDS/TCS) ──
     const [clause34Data, setClause34Data] = useState(null);
-    const [clause34Loading, setClause34Loading] = useState(true);
+    const [, setClause34Loading] = useState(true);
 
     // ── Tab 3 State (Clause 44 Breakdown) ──
     const [clause44Data, setClause44Data] = useState(null);
-    const [clause44Loading, setClause44Loading] = useState(true);
+    const [, setClause44Loading] = useState(true);
 
     // ── Tab 4 State (Sec 43B(h) MSME) ──
     const [sec43bhData, setSec43bhData] = useState(null);
-    const [sec43bhLoading, setSec43bhLoading] = useState(true);
+    const [, setSec43bhLoading] = useState(true);
 
     // ── Tab 5 State (Statutory Dues PF/ESI) ──
     const [statutoryData, setStatutoryData] = useState(null);
-    const [statutoryLoading, setStatutoryLoading] = useState(true);
+    const [, setStatutoryLoading] = useState(true);
 
     // Notifications / Export toast
     const [toastMessage, setToastMessage] = useState(null);

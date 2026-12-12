@@ -265,7 +265,7 @@ const Topbar = ({ onToggleSidebar, onToggleAudit, onToggleToolbar, isToolbarOpen
         queryFn: async () => {
             try {
                 return await caService.getIcaiVerification();
-            } catch (e) {
+            } catch {
                 return null;
             }
         },
@@ -285,7 +285,7 @@ const Topbar = ({ onToggleSidebar, onToggleAudit, onToggleToolbar, isToolbarOpen
         queryFn: async () => {
             try {
                 return await caService.getFinproSubscription();
-            } catch (e) {
+            } catch {
                 return null;
             }
         },

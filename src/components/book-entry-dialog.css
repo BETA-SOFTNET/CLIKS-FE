@@ -13,7 +13,7 @@
     display: flex;
     flex-direction: column;
     width: min(460px, calc(100vw - 2rem));
-    height: min(38rem, calc(100dvh - 2rem));
+    height: auto;
     max-width: calc(100vw - 2rem);
     max-height: calc(100dvh - 2rem);
     margin: auto;
@@ -177,7 +177,7 @@ body:has(.book-entry-dialog[open]) .main-content-area {
     .book-entry-dialog[open] {
         width: calc(100vw - 1.5rem);
         max-width: calc(100vw - 1.5rem);
-        height: min(38rem, calc(100dvh - 1.5rem));
+        height: auto;
         max-height: calc(100dvh - 1.5rem);
     }
 

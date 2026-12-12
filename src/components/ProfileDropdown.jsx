@@ -11,7 +11,16 @@ export function ProfileDropdown({
 }) {
     const { t } = useLanguage();
     const [open, setOpen] = useState(false);
-    const { user, accounts = [], switchAccount, removeAccount, logoutAll } = useAuth();
+    const {
+        user,
+        accounts = [],
+        switchAccount,
+        removeAccount,
+        logoutAll,
+        isSwitchingAccount = false,
+        switchError = null,
+        clearSwitchError,
+    } = useAuth();
     const navigate = useNavigate();
     const dropdownRef = useRef(null);
 
@@ -83,7 +92,7 @@ export function ProfileDropdown({
     const [countrySearchQuery, setCountrySearchQuery] = useState("");
     
     // Beta Trust Selector State
-    const [isTrustOpen, setIsTrustOpen] = useState(false);
+    const [, setIsTrustOpen] = useState(false);
     
     // Currency & Country Context
     const { currency, setCurrency, country: selectedCountry, setCountry: setSelectedCountry } = useCurrency();
@@ -403,15 +412,15 @@ export function ProfileDropdown({
     const firstLetter = (displayName || emailPrefix || 'U').trim().charAt(0).toUpperCase();
 
     const handleAddAccount = () => {
-        const CLIENT_ID = 'cliks-business';
-        const redirectUri = encodeURIComponent(window.location.origin + '/');
+        const CLIENT_ID = 'cliks-app';
+        const redirectUri = encodeURIComponent(window.location.origin + '/auth');
         const BNX_AUTH_URL = 'https://www.b2auth.com';
-        const state = 'cliks-business-add-account';
+        const state = 'cliks-app-add-account';
         try {
             sessionStorage.setItem('cliks_adding_account', 'true');
-        } catch (e) {}
+        } catch {}
 
-        window.location.href = `${BNX_AUTH_URL}/?client_id=${CLIENT_ID}&redirect_uri=${redirectUri}&state=${state}&mode=business&prompt=login`;
+        window.location.href = `${BNX_AUTH_URL}/?client_id=${CLIENT_ID}&redirect_uri=${redirectUri}&state=${state}&prompt=login`;
     };
 
     // Calculate dynamic trust score
@@ -1033,11 +1042,58 @@ export function ProfileDropdown({
                                                 color: '#94a3b8',
                                                 letterSpacing: '0.02em'
                                             }}>
-                                                <span>{t ? t('switchAccount', 'Switch account') : 'Switch account'}</span>
+                                                <span>
+                                                    {isSwitchingAccount
+                                                        ? (t ? t('switchingAccount', 'Switching account...') : 'Switching account...')
+                                                        : (t ? t('switchAccount', 'Switch account') : 'Switch account')}
+                                                </span>
                                                 <span style={{ fontSize: '10px', color: '#94a3b8', fontWeight: '600' }}>
                                                     {otherAccounts.length} {otherAccounts.length === 1 ? 'other ID' : 'other IDs'}
                                                 </span>
                                             </div>
+
+                                            {switchError && (
+                                                <div
+                                                    role="alert"
+                                                    style={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'space-between',
+                                                        gap: '6px',
+                                                        padding: '6px 8px',
+                                                        marginBottom: '4px',
+                                                        borderRadius: '8px',
+                                                        backgroundColor: '#fef2f2',
+                                                        border: '1px solid #fecaca',
+                                                        color: '#dc2626',
+                                                        fontSize: '11px',
+                                                        fontWeight: '600',
+                                                        textAlign: 'left',
+                                                    }}
+                                                >
+                                                    <span style={{ flex: 1 }}>{switchError}</span>
+                                                    {clearSwitchError && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                clearSwitchError();
+                                                            }}
+                                                            style={{
+                                                                background: 'transparent',
+                                                                border: 'none',
+                                                                color: '#dc2626',
+                                                                cursor: 'pointer',
+                                                                padding: '2px',
+                                                                display: 'flex',
+                                                            }}
+                                                            aria-label="Dismiss switch error"
+                                                        >
+                                                            <X size={12} />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            )}
 
                                             <div style={{
                                                 display: 'flex',
@@ -1063,8 +1119,11 @@ export function ProfileDropdown({
                                                         <div
                                                             key={acc.id || acc.email || idx}
                                                             onClick={async () => {
-                                                                setOpen(false);
-                                                                await switchAccount(acc);
+                                                                if (isSwitchingAccount) return;
+                                                                const result = await switchAccount?.(acc);
+                                                                if (result?.success) {
+                                                                    setOpen(false);
+                                                                }
                                                             }}
                                                             style={{
                                                                 display: 'flex',
@@ -1074,7 +1133,9 @@ export function ProfileDropdown({
                                                                 borderRadius: '10px',
                                                                 border: '1px solid #f1f5f9',
                                                                 backgroundColor: '#fbfcfd',
-                                                                cursor: 'pointer',
+                                                                cursor: isSwitchingAccount ? 'wait' : 'pointer',
+                                                                opacity: isSwitchingAccount ? 0.65 : 1,
+                                                                pointerEvents: isSwitchingAccount ? 'none' : 'auto',
                                                                 transition: 'all 0.15s ease',
                                                                 textAlign: 'left'
                                                             }}
@@ -1139,9 +1200,10 @@ export function ProfileDropdown({
 
                                                             <button
                                                                 type="button"
+                                                                disabled={isSwitchingAccount}
                                                                 onClick={(e) => {
                                                                     e.stopPropagation();
-                                                                    removeAccount(acc.email || acc.id);
+                                                                    removeAccount?.(acc);
                                                                 }}
                                                                 title="Remove account from device"
                                                                 style={{
@@ -1217,6 +1279,7 @@ export function ProfileDropdown({
                                     <button
                                         data-tour="profile-add-account"
                                         onClick={handleAddAccount}
+                                        disabled={isSwitchingAccount}
                                         style={styles.menuItem}
                                         onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'}
                                         onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
@@ -1228,10 +1291,11 @@ export function ProfileDropdown({
                                     <div data-tour="profile-group-session" style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
                                         <button
                                             data-tour="profile-sign-out-all"
+                                            disabled={isSwitchingAccount}
                                             onClick={() => {
                                                 logoutAll?.();
                                                 setOpen(false);
-                                                navigate('/');
+                                                navigate('/auth');
                                             }}
                                             style={styles.menuItem}
                                             onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'}
@@ -1244,10 +1308,10 @@ export function ProfileDropdown({
                                         <div style={{ height: '1px', backgroundColor: '#f1f5f9', margin: '4px 6px' }} />
 
                                         <button
-                                            onClick={() => {
-                                                onLogout?.();
+                                            disabled={isSwitchingAccount}
+                                            onClick={async () => {
+                                                await onLogout?.();
                                                 setOpen(false);
-                                                navigate('/');
                                             }}
                                             style={{ ...styles.menuItem, ...styles.logoutItem, justifyContent: 'center', fontWeight: '800' }}
                                             onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#fef2f2'}

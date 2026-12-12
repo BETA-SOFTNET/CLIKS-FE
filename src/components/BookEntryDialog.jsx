@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion as Motion, useIsPresent, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import './book-entry-dialog.css';
 
@@ -20,7 +20,7 @@ function BookEntryPanel({ title, titleId, icon: Icon, tone, closeLabel, busy, on
     }, []);
 
     return (
-        <motion.dialog
+        <Motion.dialog
             ref={dialogRef}
             className={className ? `book-entry-dialog ${className}` : 'book-entry-dialog'}
             data-tone={tone}
@@ -44,7 +44,7 @@ function BookEntryPanel({ title, titleId, icon: Icon, tone, closeLabel, busy, on
                 </button>
             </header>
             {children}
-        </motion.dialog>
+        </Motion.dialog>
     );
 }
 

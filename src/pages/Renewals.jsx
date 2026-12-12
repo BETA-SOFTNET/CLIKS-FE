@@ -221,16 +221,9 @@ export default function Renewals() {
         setDeletingRenewal(item);
     };
 
-    if (isLoading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '360px' }}>
-                <div className="animate-spin" style={{ width: '38px', height: '38px', border: '4px solid #DCF2E4', borderTopColor: '#1B6B3A', borderRadius: '50%' }} />
-            </div>
-        );
-    }
-
     return (
         <div className="page-fade-in renewals-page">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading renewals...</p>}
             <div className="dashboard-header">
                 <div data-tour="renewals-header">
                     <div className="renewal-header-heading">
@@ -260,7 +253,7 @@ export default function Renewals() {
                 {isError && (
                     <div role="alert" className="renewal-feedback-banner renewal-feedback-error">
                         <AlertTriangle size={16} />
-                        <span>{error?.message || 'Unable to load renewals.'}</span>
+                        <span>{error?.message || 'Unable to load renewals.'} Values may be from the last successful load or unconfirmed zeros.</span>
                     </div>
                 )}
 

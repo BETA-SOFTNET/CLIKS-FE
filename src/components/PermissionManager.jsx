@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useLocation, useSearchParams, useNavigate } from 'react-router-dom';
 import { ChevronRight, ChevronDown, Minus, Check, Save, UserPlus, Users, Loader2, Receipt, Building, MapPin, Store } from 'lucide-react';
 import { branchService } from '../services/branchService';
@@ -324,9 +324,14 @@ const PermissionManager = () => {
     }
   }, [location.state, searchParams, isBranchManager, managerBranchId, user?.branch_name]);
 
-  const getAuthToken = () => localStorage.getItem('bnx_auth_token') || localStorage.getItem('books_auth_token');
+  const showToast = useCallback((message, type) => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  }, []);
 
-  const fetchBranches = async () => {
+  const getAuthToken = useCallback(() => localStorage.getItem('bnx_auth_token') || localStorage.getItem('books_auth_token'), []);
+
+  const fetchBranches = useCallback(async () => {
     try {
       const res = await branchService.getBranches();
       const list = Array.isArray(res) ? res : (res?.data || []);
@@ -334,9 +339,9 @@ const PermissionManager = () => {
     } catch (e) {
       console.warn('[PermissionManager] Could not load branches:', e.message);
     }
-  };
+  }, []);
 
-  const fetchSubIds = async () => {
+  const fetchSubIds = useCallback(async () => {
     setIsLoading(true);
     try {
       const response = await fetch(`${API_BASE}/api/subid/list`, {
@@ -368,12 +373,12 @@ const PermissionManager = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [API_BASE, getAuthToken, showToast]);
 
   useEffect(() => {
     fetchSubIds();
     fetchBranches();
-  }, []);
+  }, [fetchBranches, fetchSubIds]);
 
   const handleSelectSubId = (subId) => {
     setSelectedSubId(subId);
@@ -495,10 +500,7 @@ const PermissionManager = () => {
     }
   };
 
-  const showToast = (message, type) => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
-  };
+
 
   const displayedSubIds = (isBranchManager && managerBranchId)
     ? subIds.filter(s => String(s.branchId) === String(managerBranchId))

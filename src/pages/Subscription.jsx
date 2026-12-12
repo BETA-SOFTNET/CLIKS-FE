@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
     CreditCard,
     Check,
@@ -21,24 +21,19 @@ import { load } from '@cashfreepayments/cashfree-js';
 import { apiClient } from '../api/client';
 import { caService } from '../services';
 import { profileService } from '../services/profileService';
-import { getPlanDuration, getBooksSubscriptionDetails } from '../utils/subscriptionUtils';
+import { getBooksSubscriptionDetails } from '../utils/subscriptionUtils';
 import '../App.css';
 import './subscription-responsive.css';
 import { formatCurrency } from '../lib/formatCurrency';
 import { useAuth } from '../context';
 
+const SHOW_SUBSCRIPTION_CATEGORY_TABS = false;
+
 const Subscription = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
-    const queryClient = useQueryClient();
-    const { data: icaiData } = useQuery({
-        queryKey: ['icaiVerificationStatus'],
-        queryFn: () => caService.getIcaiVerification(),
-        retry: false
-    });
-    const isCaVerified = (icaiData?.data || icaiData || {}).status === 'VERIFIED';
     const currency = { code: 'INR' };
-    const { data: profileRes } = useQuery({
+    const { data: profileRes, refetch } = useQuery({
         queryKey: ['profile'],
         queryFn: () => profileService.getProfile(),
         retry: false
@@ -59,116 +54,72 @@ const Subscription = () => {
     const initialFinProPlan = legacyFinProPlans[storedFinProPlan] || storedFinProPlan || null;
     const [activeCategory, setActiveCategory] = useState('basic');
     const [betaSubCategory, setBetaSubCategory] = useState('investor');
-    const [selectedTier, setSelectedTier] = useState(booksSub.isActive ? booksSub.planName : null);
-    const [activeFinProPlan, setActiveFinProPlan] = useState(initialFinProPlan);
+    const selectedTier = booksSub.isActive ? booksSub.planName : null;
+    const activeFinProPlan = initialFinProPlan;
     const [firmTeamMembers, setFirmTeamMembers] = useState(3);
     const [isProcessing, setIsProcessing] = useState(false);
     const [showIcaiGuardModal, setShowIcaiGuardModal] = useState(false);
+    const [pendingCheckout, setPendingCheckout] = useState(null);
+    const processing = useRef(false);
+
+    const getActiveModulePlan = (category) => {
+        if (category === 'ca') return activeFinProPlan;
+        if (category === 'betaclub_investor') return parsedSubs?.investor?.plan ?? effectiveUser?.investor_plan;
+        if (category === 'betaclub_product') return parsedSubs?.poster?.plan ?? effectiveUser?.poster_plan;
+        return selectedTier;
+    };
+    const awaitingVerification = pendingCheckout && getActiveModulePlan(pendingCheckout.category) !== pendingCheckout.plan;
+    const checkoutDisabled = isProcessing || Boolean(awaitingVerification);
 
     const handleUpgrade = async (tier, categoryKey, teamMemberCount = firmTeamMembers) => {
-        const currentPlan = categoryKey === 'ca' ? activeFinProPlan : selectedTier;
-        if (tier.name === currentPlan) return;
-
-        // Institutional ICAI Verification Guard for FIN-PRO Suite (reference flow)
-        const isFinProTier = categoryKey === 'ca' || (tier.name && tier.name.startsWith('Fin-Pro'));
-        if (isFinProTier) {
-            try {
-                const icaiRes = await caService.getIcaiVerification();
-                const icai = icaiRes?.data || icaiRes;
-                if (!icai || icai.status !== 'VERIFIED') {
+        if (checkoutDisabled || processing.current || tier.name === getActiveModulePlan(categoryKey)) return;
+        processing.current = true;
+        setIsProcessing(true);
+        setPendingCheckout(null);
+        let checkoutOpened = false;
+        const pending = { category: categoryKey, plan: tier.name };
+        try {
+            if (categoryKey === 'ca' || tier.name.startsWith('Fin-Pro')) {
+                const icai = await caService.getIcaiVerification().catch(() => null);
+                if ((icai?.data ?? icai)?.status !== 'VERIFIED') {
                     setShowIcaiGuardModal(true);
                     return;
                 }
-            } catch (e) {
-                setShowIcaiGuardModal(true);
+            }
+
+            const extraTeamMembers = tier.includedTeamMembers
+                ? Math.max(0, teamMemberCount - tier.includedTeamMembers)
+                : 0;
+            const amount = (tier.priceMonthly ?? tier.priceAnnually)
+                + extraTeamMembers * (tier.additionalMemberMonthlyPrice || 0);
+            const order = await apiClient.post('/payments/create-order', {
+                amount,
+                orderId: `SUB_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+                currency: currency?.code || 'INR',
+            });
+            const session = order?.data?.payment_session_id;
+            if (typeof session !== 'string' || !session) throw new Error('Payment session unavailable.');
+
+            const mode = order.data.mode || order.data.cf_environment || (window.location.hostname.includes('cliksbusiness.com') || window.location.hostname.includes('cliks.beta-softnet.com') ? 'production' : 'sandbox');
+            const cashfree = await load({ mode });
+            checkoutOpened = true;
+            const result = await cashfree.checkout({ paymentSessionId: session, redirectTarget: '_modal' });
+            if (result?.error) {
+                alert("Gateway Interrupted: " + (result.error.message || 'Checkout was interrupted.'));
                 return;
             }
-        }
-
-        const extraTeamMembers = tier.includedTeamMembers
-            ? Math.max(0, teamMemberCount - tier.includedTeamMembers)
-            : 0;
-        const amt = (tier.priceMonthly ?? tier.priceAnnually)
-            + extraTeamMembers * (tier.additionalMemberMonthlyPrice || 0);
-
-        try {
-            setIsProcessing(true);
-            const generatedOrderId = `SUB_${Date.now()}_${Math.floor(Math.random() * 999)}`;
-            let paymentSessionId = null;
-
-            const backendData = await apiClient.post('/payments/create-order', {
-                amount: amt,
-                orderId: generatedOrderId,
-                currency: currency?.code || 'INR'
-            });
-
-            if (backendData && backendData.data && backendData.data.payment_session_id) {
-                paymentSessionId = backendData.data.payment_session_id;
+            // The modal only reports checkout completion. Only the server can activate a plan.
+            setPendingCheckout(pending);
+            await refetch();
+        } catch {
+            if (checkoutOpened) {
+                setPendingCheckout(pending);
+                await refetch();
             } else {
-                throw new Error("Malformed session received from server cluster.");
+                alert('Cashfree checkout could not be started. Please try again.');
             }
-
-            const mode = backendData?.data?.mode || backendData?.data?.cf_environment || (window.location.hostname.includes('cliksbusiness.com') || window.location.hostname.includes('cliks.beta-softnet.com') ? 'production' : 'sandbox');
-            const cashfree = await load({ mode });
-
-            const result = await cashfree.checkout({
-                paymentSessionId: paymentSessionId,
-                redirectTarget: "_modal"
-            });
-
-            if (result.error) {
-                alert("Gateway Interrupted: " + result.error.message);
-            } else {
-                const duration = getPlanDuration(tier.name);
-                let cat = categoryKey === 'ca' ? 'fin_pro' : null;
-                if (!cat) {
-                    if (['Fin-Pro Solo', 'Fin-Pro Firm', 'FIN-PRO'].includes(tier.name)) cat = 'fin_pro';
-                    else if (['Basic Investor', 'Pro Investor', 'Investor Club'].includes(tier.name)) cat = 'investor';
-                    else if (['Monthly Innovator', 'Yearly Founder', 'Poster Plan'].includes(tier.name)) cat = 'poster';
-                    else cat = 'business';
-                }
-
-                const now = new Date();
-                const expiryDate = new Date(now.getTime() + duration * 24 * 60 * 60 * 1000).toISOString();
-                const existingSubs = user?.active_subscriptions || {};
-                const updatedSubs = {
-                    ...existingSubs,
-                    [cat]: {
-                        active: true,
-                        plan: tier.name,
-                        startDate: now.toISOString(),
-                        expiryDate,
-                        valid_until: expiryDate,
-                        updated_at: now.toISOString()
-                    }
-                };
-                const updatePayload = { active_subscriptions: updatedSubs };
-                if (cat === 'business') {
-                    updatePayload.tier = tier.name;
-                    updatePayload.subscription_days_remaining = duration;
-                }
-
-                try {
-                    await profileService.updateProfile(updatePayload);
-                } catch (e) {
-                    console.error('Failed to update active subscription after payment:', e);
-                    alert(`Payment completed, but the ${tier.name} subscription could not be activated. Please contact support or refresh and verify your subscription status before retrying.`);
-                    return;
-                }
-
-                queryClient.invalidateQueries();
-                setSelectedTier(tier.name);
-                if (isFinProTier || categoryKey === 'ca') {
-                    setActiveFinProPlan(tier.name);
-                    window.dispatchEvent(new Event('finpro:subscription-activated'));
-                }
-                alert(`Successfully upgraded to ${tier.name}!`);
-                window.location.reload();
-            }
-        } catch (err) {
-            console.warn("[CASHFREE GATEWAY LOGGER]:", err.message);
-            alert(`Cashfree checkout could not be started: ${err.message || 'Unable to create a payment session.'}`);
         } finally {
+            processing.current = false;
             setIsProcessing(false);
         }
     };
@@ -451,6 +402,12 @@ const Subscription = () => {
             {/* Scrollable Main Content Wrapper */}
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: '1.812rem' }}>
 
+                {awaitingVerification && (
+                    <p role="status">
+                        Payment is awaiting backend verification.{' '}
+                        <button type="button" onClick={() => refetch()}>Check subscription status</button>
+                    </p>
+                )}
                 {/* Current Tier Widget */}
                 <div className="sub-plan-status-card" style={{
                     background: renewal.gradient,
@@ -507,7 +464,7 @@ const Subscription = () => {
                         <div style={{ textAlign: 'left' }}>
                             <p style={{ fontSize: '0.589rem', fontWeight: '800', color: '#DCF2E4', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>Renewal Amount</p>
                             <p style={{ fontSize: '0.997rem', fontWeight: '900', margin: 0 }}>
-                                {renewal.price == null ? '—' : formatCurrency(renewal.price)}
+                                {formatCurrency(renewal.price ?? 0)}
                                 {renewal.price != null && (
                                     <span style={{ fontSize: '0.68rem', fontWeight: '500', opacity: 0.8 }}>
                                         {' '}+ GST / {renewal.billingPeriod}
@@ -519,7 +476,7 @@ const Subscription = () => {
                 </div>
 
                 {/* Custom Modern Tabs (temporarily hidden while only BOOKS is visible) */}
-                {false && (
+                {SHOW_SUBSCRIPTION_CATEGORY_TABS && (
                     <div className="sub-tabs-wrapper" style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.812rem' }}>
                         <div className="sub-tabs-inner" style={{
                             display: 'flex',
@@ -656,28 +613,18 @@ const Subscription = () => {
                             : tier.originalPrice + extraTeamMembers * (tier.additionalMemberMonthlyPrice || 0);
                         const billingPeriod = tier.priceMonthly ? 'month' : 'year';
                         const currentCategoryKey = activeCategory === 'betaclub' ? (betaSubCategory === 'investor' ? 'betaclub_investor' : 'betaclub_product') : activeCategory;
-                        const activeModulePlan =
-                            currentCategoryKey === 'business' ? (user?.active_subscriptions?.business?.plan || user?.tier || 'Starter Plan') :
-                                currentCategoryKey === 'ca' ? activeFinProPlan :
-                                    currentCategoryKey === 'betaclub_investor' ? (user?.active_subscriptions?.investor?.plan || user?.investor_plan || (localStorage.getItem('cliks_investor_active') === 'true' ? 'Basic Investor' : null)) :
-                                        currentCategoryKey === 'betaclub_product' ? (user?.active_subscriptions?.poster?.plan || user?.poster_plan || (localStorage.getItem('cliks_poster_active') === 'true' ? 'Monthly Innovator' : null)) : null;
-
-                        const isActive = tier.name === activeModulePlan || (tier.name === selectedTier && currentCategoryKey === 'business');
+                        const isActive = tier.name === getActiveModulePlan(currentCategoryKey);
                         const TierIcon = tier.icon;
                         return (
                             <div
                                 key={idx}
                                 className="plan-card"
-                                onClick={() => {
-                                    if (currentCategoryKey !== 'ca') setSelectedTier(tier.name);
-                                }}
                                 style={{
                                     background: 'white',
                                     borderRadius: '16px',
                                     border: isActive ? `3px solid #0f766e` : '1px solid #E2E8F0',
                                     padding: activeCategory === 'ca' ? '1.359rem' : '1.586rem 1.812rem',
                                     position: 'relative',
-                                    cursor: currentCategoryKey === 'ca' ? 'default' : 'pointer',
                                     transform: isActive ? 'translateY(-6px)' : 'none',
                                     boxShadow: isActive ? `0 20px 25px -5px rgba(15, 118, 110, 0.2)` : 'none'
                                 }}
@@ -850,7 +797,7 @@ const Subscription = () => {
                                             e.stopPropagation();
                                             handleUpgrade(tier, currentCategoryKey, firmTeamMembers);
                                         }}
-                                        disabled={isProcessing}
+                                        disabled={checkoutDisabled}
                                         style={{
                                             width: '100%',
                                             padding: '0.77rem',
@@ -859,7 +806,7 @@ const Subscription = () => {
                                             background: isProcessing ? '#94A3B8' : 'white',
                                             color: tier.color,
                                             fontWeight: '800',
-                                            cursor: isProcessing ? 'not-allowed' : 'pointer',
+                                            cursor: checkoutDisabled ? 'not-allowed' : 'pointer',
                                             marginBottom: '1.133rem'
                                         }}
                                     >

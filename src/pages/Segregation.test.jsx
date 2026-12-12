@@ -1,5 +1,6 @@
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { localDateKey, getWalletDeadline } from '../lib/walletDeadline';
 import Segregation from './Segregation';
@@ -9,9 +10,11 @@ vi.mock('../context', () => ({
     useCurrency: () => ({ currency: { symbol: '₹' }, formatCurrency: String }),
 }));
 
-function renderWallets() {
+vi.mock('../utils/customConfirm', () => ({ customConfirm: async () => true }));
+
+function renderWallets(initialEntries) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    return render(<QueryClientProvider client={client}><Segregation /></QueryClientProvider>);
+    return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={initialEntries}><Segregation /></MemoryRouter></QueryClientProvider>);
 }
 
 const dateOffset = days => {
@@ -97,4 +100,38 @@ it('counts calendar days and prioritizes Target Met over a passed deadline', () 
     expect(getWalletDeadline('2026-03-07', '2026-03-08', false).label).toBe('Overdue');
     expect(getWalletDeadline('2026-03-07', '2026-03-08', true).label).toBe('Target Met');
     expect(getWalletDeadline(null, '2026-03-08', false).date).toBe('');
+});
+
+it('opens the existing Add Goal form and reloads funded and deleted wallets from the API', async () => {
+    let wallets = [{ id: 'goal', name: 'Travel', target_amount: 500, current_amount: 0 }];
+    const fetch = vi.fn(async (url, { method, body }) => {
+        if (method === 'GET') return json({ wallets });
+        if (method === 'POST' && url.endsWith('/goal/add-money')) {
+            const { amount } = JSON.parse(body);
+            wallets = wallets.map(wallet => ({ ...wallet, current_amount: wallet.current_amount + amount }));
+            return json({ data: wallets[0] });
+        }
+        if (method === 'DELETE' && url.endsWith('/goal')) {
+            wallets = [];
+            return json({ success: true });
+        }
+        throw new Error('Unexpected wallet request');
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderWallets([{ pathname: '/payments/segregation', state: { createGoal: true } }]);
+    expect(screen.getByPlaceholderText(/office printer/i)).toBeInTheDocument();
+    const createForm = screen.getByPlaceholderText(/office printer/i).form;
+    fireEvent.click(within(createForm.parentElement).getAllByRole('button')[0]);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Cash' }));
+    fireEvent.change(screen.getByPlaceholderText('100'), { target: { value: '125' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Execute Push' }));
+    await screen.findByText('Funds allocated successfully!');
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/goal\/add-money$/), expect.objectContaining({ method: 'POST', body: '{"amount":125}' }));
+
+    const title = screen.getByRole('heading', { name: 'Travel' });
+    fireEvent.click(title.parentElement.parentElement.querySelector('[title="More actions"]'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Travel' })).not.toBeInTheDocument());
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/goal$/), expect.objectContaining({ method: 'DELETE' }));
 });

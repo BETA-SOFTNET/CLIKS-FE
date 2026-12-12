@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence, useScroll, useSpring } from 'framer-motion';
+import { motion as Motion, AnimatePresence, useScroll, useSpring } from 'framer-motion';
 import {
     Wallet, ArrowRight, ShieldCheck, TrendingUp, TrendingDown,
     PlayCircle, Users, Shield, Star, PieChart, CreditCard, LineChart,
@@ -70,7 +70,7 @@ function SpotlightCard({ children, style = {}, className = '', isHighlighted = f
     };
 
     return (
-        <motion.div
+        <Motion.div
             ref={cardRef}
             onMouseMove={handleMouseMove}
             onMouseEnter={() => setIsHovered(true)}
@@ -111,7 +111,7 @@ function SpotlightCard({ children, style = {}, className = '', isHighlighted = f
             <div style={{ position: 'relative', zIndex: 2, height: '100%', display: 'flex', flexDirection: 'column' }}>
                 {children}
             </div>
-        </motion.div>
+        </Motion.div>
     );
 }
 
@@ -281,7 +281,7 @@ export default function Landing() {
             overflowX: 'hidden'
         }}>
             {/* TOP SCROLL PROGRESS BAR */}
-            <motion.div
+            <Motion.div
                 style={{
                     scaleX,
                     position: 'fixed',
@@ -440,7 +440,7 @@ export default function Landing() {
                 {/* Mobile Drawer */}
                 <AnimatePresence>
                     {mobileMenuOpen && (
-                        <motion.div
+                        <Motion.div
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: 'auto' }}
                             exit={{ opacity: 0, height: 0 }}
@@ -474,7 +474,7 @@ export default function Landing() {
                             >
                                 Open Books Free
                             </button>
-                        </motion.div>
+                        </Motion.div>
                     )}
                 </AnimatePresence>
             </header>
@@ -488,7 +488,7 @@ export default function Landing() {
                 textAlign: 'center'
             }}>
                 {/* Floating Transaction Badge 1 (Left) */}
-                <motion.div
+                <Motion.div
                     animate={{ y: [0, -8, 0] }}
                     transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
                     style={{
@@ -514,10 +514,10 @@ export default function Landing() {
                         <div style={{ fontSize: '0.68rem', fontWeight: '800', color: '#0F172A' }}>Client Retainer Received</div>
                         <div style={{ fontSize: '0.616rem', color: '#059669', fontWeight: '700' }}>+₹1,25,000.00 • Reconciled</div>
                     </div>
-                </motion.div>
+                </Motion.div>
 
                 {/* Floating Transaction Badge 2 (Right) */}
-                <motion.div
+                <Motion.div
                     animate={{ y: [0, 8, 0] }}
                     transition={{ duration: 4.8, repeat: Infinity, ease: 'easeInOut' }}
                     style={{
@@ -543,10 +543,10 @@ export default function Landing() {
                         <div style={{ fontSize: '0.68rem', fontWeight: '800', color: '#0F172A' }}>Monthly Budget Cap</div>
                         <div style={{ fontSize: '0.616rem', color: '#D97706', fontWeight: '700' }}>62% Spent • ₹48.5k Remaining</div>
                     </div>
-                </motion.div>
+                </Motion.div>
 
                 {/* Hero Badge */}
-                <motion.div
+                <Motion.div
                     initial={{ opacity: 0, y: -10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.4 }}
@@ -566,10 +566,10 @@ export default function Landing() {
                 >
                     <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: '#22C55E' }} />
                     <span>PRECISION FINANCIAL LEDGER FOR PROFESSIONALS & GROWING BUSINESSES</span>
-                </motion.div>
+                </Motion.div>
 
                 {/* Main Hero Header */}
-                <motion.h1
+                <Motion.h1
                     initial={{ opacity: 0, y: 15 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5, delay: 0.1 }}
@@ -584,9 +584,9 @@ export default function Landing() {
                     }}
                 >
                     Clarity across your accounts, cashflow & assets in one ledger.
-                </motion.h1>
+                </Motion.h1>
 
-                <motion.p
+                <Motion.p
                     initial={{ opacity: 0, y: 15 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5, delay: 0.2 }}
@@ -600,10 +600,10 @@ export default function Landing() {
                     }}
                 >
                     No messy spreadsheets. Connect bank accounts, track debt repayment, automate category budgets, and preserve clean tax-ready financial statements in seconds.
-                </motion.p>
+                </Motion.p>
 
                 {/* Primary Action Buttons */}
-                <motion.div
+                <Motion.div
                     initial={{ opacity: 0, y: 15 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5, delay: 0.3 }}
@@ -663,7 +663,7 @@ export default function Landing() {
                         <PlayCircle size={17} color="#1B6B3A" />
                         <span>Interactive Dashboard Tour</span>
                     </button>
-                </motion.div>
+                </Motion.div>
 
                 {/* Trust Badges */}
                 <div style={{
@@ -1001,7 +1001,7 @@ export default function Landing() {
                                                 </div>
                                                 {/* Visual bar */}
                                                 <div style={{ height: '6px', background: '#F1F5F9', borderRadius: '4px', overflow: 'hidden' }}>
-                                                    <motion.div
+                                                    <Motion.div
                                                         initial={{ width: 0 }}
                                                         animate={{ width: `${tx.percent}%` }}
                                                         transition={{ duration: 0.8, ease: 'easeOut' }}
@@ -1592,16 +1592,16 @@ export default function Landing() {
                                     <span style={{ fontSize: '0.861rem', fontWeight: '800', color: '#0F172A' }}>
                                         {item.q}
                                     </span>
-                                    <motion.div
+                                    <Motion.div
                                         animate={{ rotate: isOpen ? 180 : 0 }}
                                         transition={{ duration: 0.2 }}
                                     >
                                         <ChevronDown size={18} color="#1B6B3A" />
-                                    </motion.div>
+                                    </Motion.div>
                                 </button>
                                 <AnimatePresence initial={false}>
                                     {isOpen && (
-                                        <motion.div
+                                        <Motion.div
                                             initial={{ height: 0, opacity: 0 }}
                                             animate={{ height: 'auto', opacity: 1 }}
                                             exit={{ height: 0, opacity: 0 }}
@@ -1617,7 +1617,7 @@ export default function Landing() {
                                             }}>
                                                 {item.a}
                                             </div>
-                                        </motion.div>
+                                        </Motion.div>
                                     )}
                                 </AnimatePresence>
                             </div>

@@ -1,18 +1,21 @@
-import React, { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { settingsService } from '../services/settingsService';
+import { mergeAccountProfiles } from '../lib/accountProfile';
 import { profileService } from '../services/profileService';
 import { useAuth } from '../context';
 import { getBooksSubscriptionDetails } from '../utils/subscriptionUtils';
 import { useAppearanceSettings } from '../lib/appearance';
 import { customConfirm } from '../utils/customConfirm';
 import { Toggle } from '../components/ui/toggle';
+import FinProSettingsTab from '../components/settings/FinProSettingsTab';
+import { useHorizontalTabScroll } from '../hooks/useHorizontalTabScroll';
+import { GENERAL_DEFAULTS, PROFILE_FIELDS, SESSION_TIMEOUT_OPTIONS, SETTING_KEYS, matchesSavedProfile, normalizeProfileField, readProfile, readProfileField, readSavedSettings, validateProfileField } from './settingsForm';
 import {
     Save, User, Settings2, Shield, Bell, Palette,
-    CreditCard, Zap, Terminal, ChevronLeft, Upload,
-    Check, RefreshCw, Download, UploadCloud, Code2,
-    Globe, Lock, Smartphone, Mail, AlertCircle, Eye, EyeOff
+    CreditCard, Zap, Terminal, Upload,
+    Check, Download, UploadCloud, AlertCircle, Eye, EyeOff
 } from 'lucide-react';
 
 /* ─── Dark mode helper ─────────────────────────────────────────── */
@@ -83,12 +86,19 @@ const ToggleRow = ({ label, description, checked, onChange }) => (
     </div>
 );
 
-const Field = ({ label, children }) => (
+const Field = ({ label, name, error, children }) => (
     <div style={{ marginBottom: '0.906rem' }}>
-        <label style={labelStyle}>{label}</label>
+        <label htmlFor={name} style={labelStyle}>{label}</label>
         {children}
+        {error && <div id={name + '-error'} role="alert" style={{ color: '#B91C1C', fontSize: '0.725rem', marginTop: 4 }}>{error}</div>}
     </div>
 );
+
+function discardSaved(draft, payload, normalize) {
+    return Object.fromEntries(Object.entries(draft).filter(([key, value]) =>
+        !Object.hasOwn(payload, key) || normalize(key, value) !== payload[key]
+    ));
+}
 
 /* ─── Tab definitions ──────────────────────────────────────────── */
 const TABS = [
@@ -100,105 +110,191 @@ const TABS = [
     { id: 'billing',       label: 'Billing',       icon: CreditCard },
     { id: 'integrations',  label: 'Integrations',  icon: Zap },
     { id: 'advanced',      label: 'Advanced',      icon: Terminal },
+    { id: 'finpro',        label: 'FIN-PRO',       icon: Zap },
 ];
 
 /* ══════════════════════════════════════════════════════════════════
    MAIN COMPONENT
 ══════════════════════════════════════════════════════════════════ */
 const Settings = () => {
+    const auth = useAuth();
+    if (auth.isSwitchingAccount) return <p role="status">Loading settings...</p>;
+    return <AccountSettings key={auth.token ?? auth.user?.id ?? auth.user?.email} auth={auth} />;
+};
+
+const AccountSettings = ({ auth }) => {
     const queryClient = useQueryClient();
     const navigate = useNavigate();
-    const { user } = useAuth();
+    const { user, token, syncProfile } = auth;
     const profileQuery = useQuery({
         queryKey: ['profile'],
         queryFn: profileService.getProfile,
         retry: false,
     });
     const [activeTab, setActiveTab] = useState('profile');
+    const { containerRef: tabsBarRef, registerTabRef } = useHorizontalTabScroll(activeTab);
     const [successMsg, setSuccessMsg] = useState('');
     const [advancedError, setAdvancedError] = useState('');
     const [advancedBusy, setAdvancedBusy] = useState(false);
     const avatarInputRef = useRef(null);
     const importFileInputRef = useRef(null);
 
-    /* ── Toggles / booleans ── */
-    const [toggles, setToggles] = useState({
-        darkMode:       localStorage.getItem('cliks_dark_mode') === 'true',
-        twoFactor:      true,
-        notifications:  true,
-        emailDigest:    false,
-        pushNotif:      true,
-        smsNotif:       false,
-        weeklyReports:  true,
-        compactMode:    false,
-        developerMode:  false,
-        emailNotif:     true,
-    });
-
-    /* ── Text / select fields ── */
-    const [profile, setProfile] = useState({
-        fullName: '', businessName: '', email: '', phone: '',
-        gstNumber: '', website: '', address: '', city: '',
-        state: '', country: 'India', postalCode: '',
-        businessCategory: '', businessType: '',
-    });
-    const [general, setGeneral] = useState({
-        appName: 'CLIKS Business', currency: 'INR', timezone: 'Asia/Kolkata',
-        language: 'English (US)', dateFormat: 'DD/MM/YYYY', numberFormat: '1,00,000.00',
-    });
-    const [security, setSecurity] = useState({
-        currentPassword: '', newPassword: '', confirmPassword: '', sessionTimeout: '30',
-    });
-
-    /* Password show and hide */
-    const [showPasswords, setShowPasswords] = useState({
-        currentPassword: false,
-        newPassword: false,
-        confirmPassword: false
-    });
-    const { data: savedSettings, isLoading, queryKey } = useAppearanceSettings();
-    const [fontSize, setFontSize] = useState(localStorage.getItem('cliks_font_size') || 'medium');
+    const [profileDraft, setProfileDraft] = useState({});
+    const [settingsDraft, setSettingsDraft] = useState({});
+    const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    const [showPasswords, setShowPasswords] = useState({});
     const [avatarPreview, setAvatarPreview] = useState(null);
+    const [avatarError, setAvatarError] = useState('');
+    const [localAppearance] = useState(() => ({
+        darkMode: localStorage.getItem('cliks_dark_mode') === 'true',
+        fontSize: localStorage.getItem('cliks_font_size') || 'medium',
+    }));
+    const saving = useRef(false);
+    const [passwordPending, setPasswordPending] = useState(false);
+    const [passwordError, setPasswordError] = useState('');
+    const settingsQuery = useAppearanceSettings();
+    const { data: savedSettings, isLoading } = settingsQuery;
+    const serverProfile = readProfile(profileQuery.data);
+    const sourceProfile = mergeAccountProfiles(user, serverProfile);
+    const profileValues = Object.fromEntries(PROFILE_FIELDS.map(([key]) => [key, String(readProfileField(sourceProfile, key) ?? '')]));
+    const profile = { ...profileValues, ...profileDraft };
+    const profilePayload = {};
+    const profileErrors = {};
+    for (const [key, , , readOnly] of PROFILE_FIELDS) {
+        if (readOnly || !Object.hasOwn(profileDraft, key)) continue;
+        const value = normalizeProfileField(key, profile[key]);
+        const oldValue = normalizeProfileField(key, profileValues[key]);
+        const error = validateProfileField(key, value, profile.country || 'India')
+            || (!value && oldValue ? 'Enter a value to replace the saved details.' : '');
+        if (error) profileErrors[key] = error;
+        if (value !== oldValue) profilePayload[key] = value;
+    }
 
-    /* ── API query / mutation ── */
-    React.useEffect(() => {
-        if (!savedSettings) return;
-        setToggles(prev => ({ ...prev, ...savedSettings }));
-        if (savedSettings.darkMode !== undefined) applyDarkMode(savedSettings.darkMode);
-        if (savedSettings.fontSize) {
-            setFontSize(savedSettings.fontSize);
-            applyFontSize(savedSettings.fontSize);
+    const settingDefaults = {
+        ...GENERAL_DEFAULTS, ...localAppearance,
+        twoFactor: true, notifications: true, emailDigest: false,
+        pushNotif: true, smsNotif: false, weeklyReports: true,
+        compactMode: false, developerMode: false, emailNotif: true,
+    };
+    const baseline = { ...settingDefaults, ...savedSettings };
+    const preferences = { ...baseline, ...settingsDraft };
+    const toggles = preferences;
+    const general = preferences;
+    const fontSize = preferences.fontSize;
+    const timeoutSupported = SESSION_TIMEOUT_OPTIONS.includes(String(savedSettings?.sessionTimeout));
+    const sessionTimeout = String(preferences.sessionTimeout ?? '30');
+    const passwordDirty = Object.values(passwords).some(Boolean);
+    const passwordErrors = {
+        currentPassword: !passwords.currentPassword.trim() ? 'Enter your current password.' : '',
+        newPassword: passwords.newPassword.trim().length < 4 ? 'Use at least 4 characters.'
+            : passwords.newPassword === passwords.currentPassword ? 'Choose a different password.' : '',
+        confirmPassword: !passwords.confirmPassword || passwords.confirmPassword !== passwords.newPassword
+            ? 'Confirm your new password exactly.' : '',
+    };
+    const settingsPayload = {};
+    for (const key of SETTING_KEYS[activeTab] ?? []) {
+        if (!Object.hasOwn(settingsDraft, key) || (key === 'sessionTimeout' && (!timeoutSupported || !SESSION_TIMEOUT_OPTIONS.includes(sessionTimeout)))) continue;
+        const value = key === 'appName' ? preferences[key].trim() : preferences[key];
+        if (value !== baseline[key]) settingsPayload[key] = value;
+    }
+    const invalidAppName = activeTab === 'general' && !general.appName.trim();
+    const saveType = activeTab === 'profile' ? 'profile' : activeTab === 'security' && passwordDirty ? 'password' : 'preferences';
+    const canSave = saveType === 'profile'
+        ? profileQuery.isSuccess && serverProfile && Object.keys(profilePayload).length > 0 && Object.keys(profileErrors).length === 0
+        : saveType === 'password'
+            ? !Object.values(passwordErrors).some(Boolean)
+            : settingsQuery.isSuccess && !invalidAppName && Object.keys(settingsPayload).length > 0;
+
+    useEffect(() => { applyDarkMode(preferences.darkMode); }, [preferences.darkMode]);
+    useEffect(() => { applyFontSize(fontSize); }, [fontSize]);
+    useEffect(() => () => { if (avatarPreview) URL.revokeObjectURL(avatarPreview); }, [avatarPreview]);
+
+    const savePreferences = async (payload) => {
+        await settingsService.updateSettings({ settings: payload });
+        await queryClient.invalidateQueries({ queryKey: ['settings'], refetchType: 'none' });
+        const result = await settingsQuery.refetch({ throwOnError: true });
+        if (!Object.entries(payload).every(([key, value]) =>
+            key === 'sessionTimeout' ? String(result.data?.[key]) === String(value) : result.data?.[key] === value
+        )) {
+            throw new Error('The server did not confirm the saved preferences.');
         }
-    }, [savedSettings]);
-
-    const mutation = useMutation({
-        mutationFn: (data) => settingsService.updateSettings({ settings: data }),
-        onSuccess: (_, data) => {
-            queryClient.setQueryData(queryKey, data);
-            setSuccessMsg('Settings saved successfully.');
-            setTimeout(() => setSuccessMsg(''), 3500);
-        },
-    });
-
-    const handleToggle = (key) => {
-        setToggles(prev => {
-            const next = { ...prev, [key]: !prev[key] };
-            if (key === 'darkMode') applyDarkMode(next.darkMode);
-            return next;
-        });
     };
 
-    const handleSave = () => {
-        applyDarkMode(toggles.darkMode);
-        applyFontSize(fontSize);
-        mutation.mutate({ ...toggles, ...general, fontSize });
+    const mutation = useMutation({
+        mutationFn: async ({ type, payload }) => {
+            if (type === 'profile') {
+                const ensureActiveAccount = () => {
+                    if (token && localStorage.getItem('books_auth_token') !== token) {
+                        throw new Error('The active account changed. Reopen settings to make changes.');
+                    }
+                };
+                ensureActiveAccount();
+                await profileService.updateProfile(payload);
+                ensureActiveAccount();
+                const refreshed = await profileQuery.refetch({ throwOnError: true });
+                ensureActiveAccount();
+                const confirmed = readProfile(refreshed.data);
+                if (!matchesSavedProfile(confirmed, payload)) {
+                    throw new Error('The server did not confirm the saved profile changes.');
+                }
+                syncProfile?.(confirmed, token);
+                await queryClient.invalidateQueries({ queryKey: ['businessProfile'] });
+            } else {
+                await savePreferences(payload);
+            }
+        },
+        onSuccess: (_, { type, payload }) => {
+            if (type === 'profile') setProfileDraft(previous => discardSaved(previous, payload, normalizeProfileField));
+            else setSettingsDraft(previous => discardSaved(previous, payload, (key, value) => key === 'appName' ? value?.trim() : value));
+            setSuccessMsg(type === 'profile' ? 'Profile saved successfully.' : 'Settings saved successfully.');
+        },
+        onSettled: () => { saving.current = false; },
+    });
+
+    const setPreference = (key, value) => {
+        if (key !== 'appName' && value === '') return;
+        setSuccessMsg('');
+        setSettingsDraft(previous => ({ ...previous, [key]: value }));
+    };
+    const handleToggle = (key) => setPreference(key, !preferences[key]);
+    const handleSave = async () => {
+        if (!canSave || saving.current || advancedBusy) return;
+        saving.current = true;
+        setSuccessMsg('');
+        const payload = saveType === 'profile' ? profilePayload : saveType === 'password'
+            ? { current_password: passwords.currentPassword, new_password: passwords.newPassword }
+            : settingsPayload;
+        if (saveType !== 'password') {
+            mutation.mutate({ type: saveType, payload, tab: activeTab });
+            return;
+        }
+        mutation.reset();
+        setPasswordPending(true);
+        setPasswordError('');
+        try {
+            await profileService.changePassword(payload);
+            setPasswords({ currentPassword: '', newPassword: '', confirmPassword: '' });
+            setShowPasswords({});
+            setSuccessMsg('Password changed successfully.');
+        } catch (error) {
+            setPasswordError(error?.message || 'Unable to change your password.');
+        } finally {
+            saving.current = false;
+            setPasswordPending(false);
+        }
     };
 
     const handleAvatarChange = (e) => {
         const file = e.target.files?.[0];
-        if (file) {
-            const url = URL.createObjectURL(file);
-            setAvatarPreview(url);
+        e.target.value = '';
+        if (!file) return;
+        if (!['image/jpeg', 'image/png', 'image/gif'].includes(file.type) || file.size === 0) {
+            setAvatarError('Choose a JPG, PNG, or GIF image.');
+        } else if (file.size > 2 * 1024 * 1024) {
+            setAvatarError('Choose an image that is 2 MB or smaller.');
+        } else {
+            setAvatarError('');
+            setAvatarPreview(URL.createObjectURL(file));
         }
     };
 
@@ -207,10 +303,8 @@ const Settings = () => {
         'pushNotif', 'smsNotif', 'weeklyReports', 'compactMode',
         'developerMode', 'emailNotif',
     ]);
-    const ALLOWED_STRING_KEYS = new Set([
-        'appName', 'currency', 'timezone', 'language',
-        'dateFormat', 'numberFormat', 'fontSize',
-    ]);
+    const ALLOWED_STRING_KEYS = new Set([...SETTING_KEYS.general, 'fontSize']);
+    const exportablePreferences = Object.fromEntries([...ALLOWED_TOGGLE_KEYS, ...ALLOWED_STRING_KEYS].map(key => [key, preferences[key]]));
 
     const handleExportSettings = async (isBackup = false) => {
         if (advancedBusy) return;
@@ -222,11 +316,13 @@ const Settings = () => {
             if (!response || typeof response !== 'object') {
                 throw new Error('Unable to fetch settings from the server.');
             }
-            const remoteSettings = response?.data?.settings ?? response?.settings ?? {};
+            const stored = readSavedSettings(response);
+            const remoteSettings = response?.data?.settings ?? response?.settings
+                ?? Object.fromEntries(Object.entries(stored).filter(([key]) => Object.hasOwn(exportablePreferences, key)));
             const exportPayload = {
                 exportedAt: new Date().toISOString(),
                 type: isBackup ? 'cliks-settings-backup' : 'cliks-settings-export',
-                settings: { ...toggles, ...general, fontSize, ...remoteSettings },
+                settings: { ...exportablePreferences, ...remoteSettings },
             };
             const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
@@ -241,7 +337,6 @@ const Settings = () => {
             link.remove();
             URL.revokeObjectURL(url);
             setSuccessMsg(isBackup ? 'Settings backup downloaded successfully.' : 'Settings exported successfully.');
-            setTimeout(() => setSuccessMsg(''), 3500);
         } catch (err) {
             setAdvancedError(err?.message || 'Failed to export settings.');
         } finally {
@@ -252,7 +347,7 @@ const Settings = () => {
     const handleImportFileChange = async (e) => {
         const file = e.target.files?.[0];
         e.target.value = '';
-        if (!file || advancedBusy) return;
+        if (!file || advancedBusy || saving.current) return;
         setAdvancedError('');
         setSuccessMsg('');
 
@@ -293,29 +388,9 @@ const Settings = () => {
             const confirmed = await customConfirm('Import settings from this file? Your current preferences will be updated.');
             if (!confirmed) return;
 
-            await settingsService.updateSettings({ settings: sanitized });
-            queryClient.setQueryData(queryKey, (prev) => ({ ...(prev || {}), ...sanitized }));
-            setToggles(prev => {
-                const next = { ...prev };
-                for (const k of ALLOWED_TOGGLE_KEYS) {
-                    if (k in sanitized) next[k] = sanitized[k];
-                }
-                if ('darkMode' in sanitized) applyDarkMode(sanitized.darkMode);
-                return next;
-            });
-            setGeneral(prev => {
-                const next = { ...prev };
-                for (const k of ALLOWED_STRING_KEYS) {
-                    if (k !== 'fontSize' && k in sanitized) next[k] = sanitized[k];
-                }
-                return next;
-            });
-            if (sanitized.fontSize) {
-                setFontSize(sanitized.fontSize);
-                applyFontSize(sanitized.fontSize);
-            }
+            await savePreferences(sanitized);
+            setSettingsDraft(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => !Object.hasOwn(sanitized, key))));
             setSuccessMsg('Settings imported and saved successfully.');
-            setTimeout(() => setSuccessMsg(''), 3500);
         } catch (err) {
             setAdvancedError(err?.message || 'Failed to import settings file.');
         } finally {
@@ -333,6 +408,7 @@ const Settings = () => {
 
     /* ══════════ TAB CONTENT ══════════ */
 
+    const avatarUrl = avatarPreview ?? sourceProfile.profile_picture_url ?? sourceProfile.profilePictureUrl ?? sourceProfile.profilePhoto;
     const renderProfile = () => (
         <>
             {/* Avatar upload */}
@@ -343,48 +419,45 @@ const Settings = () => {
                         style={{
                             width: 96, height: 96, borderRadius: '50%',
                             border: '2px dashed #CBD5E1',
-                            background: avatarPreview ? `url(${avatarPreview}) center/cover` : '#F8FAFC',
+                            background: avatarUrl ? `url(${avatarUrl}) center/cover` : '#F8FAFC',
                             display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                             cursor: 'pointer', overflow: 'hidden',
                         }}
                     >
-                        {!avatarPreview && <><Upload size={20} color="#94A3B8" /><span style={{ fontSize: '0.589rem', color: '#94A3B8', marginTop: 4 }}>Upload</span></>}
+                        {!avatarUrl && <><Upload size={20} color="#94A3B8" /><span style={{ fontSize: '0.589rem', color: '#94A3B8', marginTop: 4 }}>Upload</span></>}
                     </div>
                     <span style={{ fontSize: '0.68rem', color: '#64748B', fontWeight: 600 }}>Profile Image</span>
-                    <input ref={avatarInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleAvatarChange} />
+                    <input ref={avatarInputRef} type="file" aria-label="Profile image" accept="image/jpeg,image/png,image/gif" style={{ display: 'none' }} onChange={handleAvatarChange} />
                 </div>
                 <div>
                     <div style={{ fontWeight: 800, color: '#1E293B', fontSize: '0.906rem' }}>Upload Profile Image</div>
                     <div style={{ fontSize: '0.725rem', color: '#94A3B8', marginTop: 4 }}>JPG, PNG or GIF · Max 2MB</div>
+                    <div style={{ fontSize: '0.725rem', color: '#64748B' }}>Preview only. Profile image upload is unavailable.</div>
+                    {avatarError && <p role="alert">{avatarError}</p>}
                 </div>
             </div>
 
             {/* Profile fields */}
             <div style={card}>
                 <div style={sectionTitle}>Profile Information</div>
+                {profileQuery.isError && <p role="alert">Unable to load the profile from the server. <button type="button" onClick={() => profileQuery.refetch()}>Retry</button></p>}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.906rem' }}>
-                    {[
-                        ['fullName', 'Full Name', 'text'],
-                        ['businessName', 'Business Name', 'text'],
-                        ['email', 'Email Address', 'email'],
-                        ['phone', 'Phone Number', 'tel'],
-                        ['gstNumber', 'GST Number', 'text'],
-                        ['website', 'Website', 'url'],
-                        ['address', 'Company Address', 'text'],
-                        ['city', 'City', 'text'],
-                        ['state', 'State', 'text'],
-                        ['country', 'Country', 'text'],
-                        ['postalCode', 'Postal Code', 'text'],
-                        ['businessCategory', 'Business Category', 'text'],
-                        ['businessType', 'Business Type', 'text'],
-                    ].map(([key, lbl, type]) => (
-                        <Field key={key} label={lbl}>
+                    {PROFILE_FIELDS.map(([key, label, type, readOnly]) => (
+                        <Field key={key} label={label} name={key} error={profileErrors[key]}>
                             <input
+                                id={key}
                                 type={type}
                                 style={inputStyle}
                                 value={profile[key]}
-                                onChange={e => setProfile(prev => ({ ...prev, [key]: e.target.value }))}
-                                placeholder={lbl}
+                                readOnly={readOnly}
+                                title={readOnly ? 'Editing is unavailable for this profile field.' : undefined}
+                                aria-invalid={Boolean(profileErrors[key])}
+                                aria-describedby={profileErrors[key] ? key + '-error' : undefined}
+                                onChange={e => {
+                                    setSuccessMsg('');
+                                    setProfileDraft(previous => ({ ...previous, [key]: e.target.value }));
+                                }}
+                                placeholder={label}
                             />
                         </Field>
                     ))}
@@ -397,11 +470,11 @@ const Settings = () => {
         <div style={card}>
             <div style={sectionTitle}>Application Settings</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.906rem' }}>
-                <Field label="Application Name">
-                    <input style={inputStyle} value={general.appName} onChange={e => setGeneral(p => ({ ...p, appName: e.target.value }))} />
+                <Field label="Application Name" name="appName" error={invalidAppName ? 'Enter an application name.' : ''}>
+                    <input id="appName" style={inputStyle} value={general.appName} onChange={e => setPreference('appName', e.target.value)} />
                 </Field>
-                <Field label="Default Currency">
-                    <select style={selectStyle} value={general.currency} onChange={e => setGeneral(p => ({ ...p, currency: e.target.value }))}>
+                <Field label="Default Currency" name="currency">
+                    <select id="currency" style={selectStyle} value={general.currency} onChange={e => setPreference('currency', e.target.value)}>
                         <option value="INR">INR — Indian Rupee</option>
                         <option value="USD">USD — US Dollar</option>
                         <option value="EUR">EUR — Euro</option>
@@ -409,7 +482,7 @@ const Settings = () => {
                     </select>
                 </Field>
                 <Field label="Timezone">
-                    <select style={selectStyle} value={general.timezone} onChange={e => setGeneral(p => ({ ...p, timezone: e.target.value }))}>
+                    <select style={selectStyle} value={general.timezone} onChange={e => setPreference('timezone', e.target.value)}>
                         <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
                         <option value="UTC">UTC</option>
                         <option value="America/New_York">America/New_York (EST)</option>
@@ -417,7 +490,7 @@ const Settings = () => {
                     </select>
                 </Field>
                 <Field label="Language">
-                    <select style={selectStyle} value={general.language} onChange={e => setGeneral(p => ({ ...p, language: e.target.value }))}>
+                    <select style={selectStyle} value={general.language} onChange={e => setPreference('language', e.target.value)}>
                         <option>English (US)</option>
                         <option>English (UK)</option>
                         <option>Hindi</option>
@@ -425,14 +498,14 @@ const Settings = () => {
                     </select>
                 </Field>
                 <Field label="Date Format">
-                    <select style={selectStyle} value={general.dateFormat} onChange={e => setGeneral(p => ({ ...p, dateFormat: e.target.value }))}>
+                    <select style={selectStyle} value={general.dateFormat} onChange={e => setPreference('dateFormat', e.target.value)}>
                         <option>DD/MM/YYYY</option>
                         <option>MM/DD/YYYY</option>
                         <option>YYYY-MM-DD</option>
                     </select>
                 </Field>
                 <Field label="Number Format">
-                    <select style={selectStyle} value={general.numberFormat} onChange={e => setGeneral(p => ({ ...p, numberFormat: e.target.value }))}>
+                    <select style={selectStyle} value={general.numberFormat} onChange={e => setPreference('numberFormat', e.target.value)}>
                         <option>1,00,000.00</option>
                         <option>100,000.00</option>
                         <option>1.00.000,00</option>
@@ -458,7 +531,7 @@ const Settings = () => {
                     { key: 'newPassword', label: 'New Password' },
                     { key: 'confirmPassword', label: 'Confirm Password' }
                 ].map(({ key, label }) => (
-                    <Field key={key} label={label}>
+                    <Field key={key} label={label} name={key} error={passwordDirty ? passwordErrors[key] : undefined}>
                         <div style={{ position: 'relative' }}>
                             <input
                                 type={showPasswords[key] ? 'text' : 'password'}
@@ -466,13 +539,17 @@ const Settings = () => {
                                     ...inputStyle,
                                     paddingRight: '42px'
                                 }}
-                                value={security[key]}
-                                onChange={e =>
-                                    setSecurity(p => ({
-                                        ...p,
-                                        [key]: e.target.value
-                                    }))
-                                }
+                                id={key}
+                                autoComplete={key === 'currentPassword' ? 'current-password' : 'new-password'}
+                                disabled={passwordPending}
+                                value={passwords[key]}
+                                aria-invalid={passwordDirty && Boolean(passwordErrors[key])}
+                                aria-describedby={passwordDirty && passwordErrors[key] ? key + '-error' : undefined}
+                                onChange={e => {
+                                    setPasswordError('');
+                                    setSuccessMsg('');
+                                    setPasswords(previous => ({ ...previous, [key]: e.target.value }));
+                                }}
                                 placeholder="••••••••"
                             />
 
@@ -508,22 +585,26 @@ const Settings = () => {
                     </Field>
                 ))}
 
-                <Field label="Session Timeout (minutes)">
+                <Field label="Session Timeout (minutes)" name="sessionTimeout">
                     <select
+                        id="sessionTimeout"
                         style={selectStyle}
-                        value={security.sessionTimeout}
-                        onChange={e =>
-                            setSecurity(p => ({
-                                ...p,
-                                sessionTimeout: e.target.value
-                            }))
-                        }
+                        disabled={!timeoutSupported}
+                        value={timeoutSupported && SESSION_TIMEOUT_OPTIONS.includes(sessionTimeout) ? sessionTimeout : ''}
+                        onChange={e => {
+                            const value = e.target.value;
+                            if (SESSION_TIMEOUT_OPTIONS.includes(value)) {
+                                setPreference('sessionTimeout', typeof savedSettings.sessionTimeout === 'number' ? Number(value) : value);
+                            }
+                        }}
                     >
+                        {!timeoutSupported && <option value="">Unavailable</option>}
                         <option value="15">15 minutes</option>
                         <option value="30">30 minutes</option>
                         <option value="60">1 hour</option>
                         <option value="120">2 hours</option>
                     </select>
+                    {!timeoutSupported && <small>The server has not provided a supported session timeout setting.</small>}
                 </Field>
             </div>
 
@@ -555,7 +636,7 @@ const Settings = () => {
             <ToggleRow label="Compact Mode" description="Reduce padding for a denser layout." checked={toggles.compactMode} onChange={() => handleToggle('compactMode')} />
             <div style={{ marginTop: '1.133rem' }}>
                 <Field label="Font Size">
-                    <select style={selectStyle} value={fontSize} onChange={e => { setFontSize(e.target.value); applyFontSize(e.target.value); }}>
+                    <select style={selectStyle} value={fontSize} onChange={e => setPreference('fontSize', e.target.value)}>
                         <option value="small">Small</option>
                         <option value="medium">Medium</option>
                         <option value="large">Large</option>
@@ -566,7 +647,7 @@ const Settings = () => {
     );
 
     const renderBilling = () => {
-        const profileData = profileQuery.data?.data || profileQuery.data;
+        const profileData = serverProfile;
         const effectiveUser = profileData || user;
         const booksSub = effectiveUser ? getBooksSubscriptionDetails(effectiveUser) : null;
         const isLoadingSub = profileQuery.isLoading && !effectiveUser;
@@ -711,8 +792,14 @@ const Settings = () => {
         billing:       renderBilling(),
         integrations:  renderIntegrations(),
         advanced:      renderAdvanced(),
+        finpro:        <FinProSettingsTab />,
     };
 
+    const pending = mutation.isPending || passwordPending;
+    const saveError = (activeTab === 'security' && passwordError)
+        || (mutation.variables?.tab === activeTab && mutation.error?.message)
+        || ((SETTING_KEYS[activeTab] && settingsQuery.isError) && 'Unable to load preferences from the server.');
+    const canSaveActiveTab = canSave && !pending && !advancedBusy;
     /* ══════════════ RENDER ══════════════ */
     return (
         <div style={{ padding: '1.359rem 1.812rem', maxWidth: 1100, margin: '0 auto', fontFamily: "'Inter', sans-serif" }}>
@@ -728,19 +815,19 @@ const Settings = () => {
                 <button
                     className="accent-action"
                     onClick={handleSave}
-                    disabled={mutation.isPending}
+                    disabled={!canSaveActiveTab}
                     style={{
                         display: 'flex', alignItems: 'center', gap: '0.453rem',
                         padding: '0.634rem 1.586rem',
                         background: 'var(--primary-gradient)',
                         color: 'white', border: 'none', borderRadius: '10px',
-                        fontWeight: 700, cursor: mutation.isPending ? 'not-allowed' : 'pointer',
-                        fontSize: '0.793rem', opacity: mutation.isPending ? 0.7 : 1,
+                        fontWeight: 700, cursor: canSaveActiveTab ? 'pointer' : 'not-allowed',
+                        fontSize: '0.793rem', opacity: canSaveActiveTab ? 1 : 0.7,
                         boxShadow: '0 4px 12px var(--accent-shadow)',
                     }}
                 >
                     <Save size={16} />
-                    {mutation.isPending ? 'Saving…' : 'Save Changes'}
+                    {pending ? 'Saving…' : 'Save Changes'}
                 </button>
             </div>
 
@@ -751,22 +838,44 @@ const Settings = () => {
                     {successMsg}
                 </div>
             )}
-            {mutation.isError && (
+            {saveError && (
                 <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: '0.566rem', background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', padding: '0.793rem 1.133rem', borderRadius: '12px', marginBottom: '1.133rem', fontSize: '0.793rem', fontWeight: 600 }}>
                     <AlertCircle size={16} style={{ flexShrink: 0 }} />
-                    {mutation.error?.message || 'Unable to save settings. Please try again.'}
+                    {saveError}
+                    {SETTING_KEYS[activeTab] && settingsQuery.isError && (
+                        <button type="button" onClick={() => settingsQuery.refetch()}>Retry</button>
+                    )}
                 </div>
             )}
 
             {/* ── Tabs ── */}
-            <div style={{ display: 'flex', gap: '0.317rem', flexWrap: 'wrap', background: '#F1F5F9', borderRadius: '14px', padding: '0.317rem', marginBottom: '1.586rem' }}>
+            <div
+                ref={tabsBarRef}
+                className="hide-scrollbar"
+                style={{
+                    display: 'flex',
+                    gap: '0.317rem',
+                    flexWrap: 'nowrap',
+                    overflowX: 'auto',
+                    overflowY: 'hidden',
+                    scrollbarWidth: 'none',
+                    msOverflowStyle: 'none',
+                    WebkitOverflowScrolling: 'touch',
+                    maxWidth: '100%',
+                    background: '#F1F5F9',
+                    borderRadius: '14px',
+                    padding: '0.317rem',
+                    marginBottom: '1.586rem',
+                }}
+            >
                 {TABS.map(tab => {
                     const active = activeTab === tab.id;
                     const Icon = tab.icon;
                     return (
                         <button
                             key={tab.id}
-                            onClick={() => setActiveTab(tab.id)}
+                            ref={registerTabRef(tab.id)}
+                            onClick={() => { setActiveTab(tab.id); setSuccessMsg(''); }}
                             style={{
                                 display: 'flex', alignItems: 'center', gap: '0.408rem',
                                 padding: '0.498rem 0.906rem',

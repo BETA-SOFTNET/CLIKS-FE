@@ -44,10 +44,10 @@ export default function BetaClub({ openAuthModal = null }) {
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedSector, setSelectedSector] = useState('All Sectors');
     const [showCreateModal, setShowCreateModal] = useState(false);
-    const [showFounderAuthModal, setShowFounderAuthModal] = useState(openAuthModal === 'founder');
-    const [showInvestorAuthModal, setShowInvestorAuthModal] = useState(openAuthModal === 'investor');
+    const [, setShowFounderAuthModal] = useState(openAuthModal === 'founder');
+    const [, setShowInvestorAuthModal] = useState(openAuthModal === 'investor');
     const [showAdminAuthModal, setShowAdminAuthModal] = useState(openAuthModal === 'admin');
-    const [selectedConnectPitch, setSelectedConnectPitch] = useState(null);
+    const [, setSelectedConnectPitch] = useState(null);
     const [selectedPitchModal, setSelectedPitchModal] = useState(null);
 
     // Quota & Unlocked Pitches State
@@ -59,7 +59,7 @@ export default function BetaClub({ openAuthModal = null }) {
     const [showNotifDrawer, setShowNotifDrawer] = useState(false);
 
     // Form Errors & Validation State
-    const [formErrors, setFormErrors] = useState({});
+    const [, setFormErrors] = useState({});
     const [formData, setFormData] = useState({
         business_name: '',
         industry: 'Technology',
@@ -291,29 +291,6 @@ export default function BetaClub({ openAuthModal = null }) {
         createMutation.mutate(payload);
     };
 
-    const handleConnectTrigger = async (pitch) => {
-        setSelectedPitchModal(pitch);
-        if (unlockedMap[pitch.id]) {
-            const merged = { ...pitch, ...unlockedMap[pitch.id] };
-            setSelectedConnectPitch(merged);
-            setSelectedPitchModal(merged);
-            return;
-        }
-
-        try {
-            const res = await pitchesService.unlockPitch(pitch.id);
-            if (res.success && res.unlocked) {
-                setUnlockedMap(prev => ({ ...prev, [pitch.id]: res.data }));
-                refetchQuota();
-                const merged = { ...pitch, ...res.data };
-                setSelectedConnectPitch(merged);
-                setSelectedPitchModal(merged);
-            }
-        } catch (error) {
-            // Keep selectedPitchModal open with existing pitch details
-            setSelectedPitchModal(pitch);
-        }
-    };
 
     const industryOptions = [
         'All Sectors', 'Technology', 'Retail & Commerce', 'Healthcare', 'Finance & FinTech', 

@@ -47,7 +47,7 @@ const PeopleRecords = () => {
     const [filePreview, setFilePreview] = useState(null);
 
     // ── Queries ─────────────────────────────────────────────────────────────
-    const { data: recordsRes, isLoading } = useQuery({
+    const { data: recordsRes, isLoading, isError } = useQuery({
         queryKey: ['people-records-all', searchTerm],
         queryFn: () => peopleService.getAllRecords()
     });
@@ -129,17 +129,10 @@ const PeopleRecords = () => {
         return /^(https?:|blob:|data:|\/\/)/i.test(path) ? path : `${serverRoot}${path}`;
     };
 
-    if (isLoading) {
-        return (
-            <div className="loading-state-v2">
-                <div className="premium-loader" />
-                <p>Retrieving documents...</p>
-            </div>
-        );
-    }
-
     return (
         <div className="people-records-page">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading lending records...</p>}
+            {isError && <p role="alert" style={{ color: '#B91C1C', fontSize: '0.75rem' }}>Could not refresh lending records. Displayed zeros without loaded data are unconfirmed.</p>}
             <style>{premiumStyles}</style>
 
             <div className="p-header-v2">

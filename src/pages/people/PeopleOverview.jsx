@@ -29,7 +29,7 @@ const PeopleOverview = () => {
     const [newPerson, setNewPerson] = useState({ name: '', role_type: 'friend', phone: '', email: '', company: '', relationship: '' });
 
     // ── Queries ─────────────────────────────────────────────────────────────
-    const { data: response, isLoading } = useQuery({
+    const { data: response, isLoading, isError } = useQuery({
         queryKey: ['people-list', searchTerm],
         queryFn: () => peopleService.getPeople({ search: searchTerm }),
     });
@@ -87,17 +87,10 @@ const PeopleOverview = () => {
         }
     };
 
-    if (isLoading) {
-        return (
-            <div className="loading-state-v2">
-                <div className="premium-loader" />
-                <p>Syncing your network...</p>
-            </div>
-        );
-    }
-
     return (
         <div className="people-overview-page">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading contacts...</p>}
+            {isError && <p role="alert" style={{ color: '#B91C1C', fontSize: '0.75rem' }}>Could not refresh contacts. Displayed zeros without loaded data are unconfirmed.</p>}
             <style>{premiumStyles}</style>
 
             <div className="p-header-v2">

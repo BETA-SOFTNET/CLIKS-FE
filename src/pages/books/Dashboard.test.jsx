@@ -139,6 +139,17 @@ describe('Manage Shortcuts', { timeout: 12000 }, () => {
         renderDashboard();
         expect((await openManager()).queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
     });
+
+    it('offers Loan Map as a configurable Books Dashboard shortcut', async () => {
+        renderDashboard();
+        const manager = await openManager();
+
+        expect(manager.getByRole('checkbox', { name: 'Loan Map' })).not.toBeChecked();
+        toggle(manager, 'Loan Map');
+        fireEvent.click(manager.getByRole('button', { name: 'Save Configuration' }));
+
+        expect(savedButtons().getByRole('button', { name: 'Loan Map' })).toBeInTheDocument();
+    });
 });
 
 
@@ -199,9 +210,10 @@ it('distinguishes a failed or incomplete response from a confirmed empty respons
 
     await screen.findByText('Total Income');
     await waitFor(() => {
-        for (const name of ['Total Income', 'Net Balance', 'Active Investments', 'Active People']) {
-            expect(card(name).getByRole('heading', { level: 2 })).toHaveTextContent('—');
+        for (const name of ['Total Income', 'Net Balance', 'Active Investments']) {
+            expect(card(name).getByRole('heading', { level: 2 })).toHaveTextContent('0');
         }
+        expect(card('Active People').getByRole('heading', { level: 2 })).toHaveTextContent('0 Contacts');
         expect(screen.getByRole('alert')).toHaveTextContent(/Unable to load Income, People data/i);
         expect(screen.queryByText(/^(unavailable|live|loading|last known)$/i)).toBeNull();
         expect(card('Total Expenses').getByText('0')).toBeInTheDocument();

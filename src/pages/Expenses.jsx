@@ -1,7 +1,13 @@
+import { useCurrency } from '../context';
+import { isPostedActivity } from '../lib/financialActivity';
+import { useState } from 'react';
 import { TrendingDown, Plus, Calendar, Receipt } from 'lucide-react';
 import '../App.css';
 import BookEntryFilters, { useBookEntryFilters } from '../components/BookEntryFilters';
 import BookEntriesTable from '../components/BookEntriesTable';
+import SpendWisePanel from './books/components/SpendWisePanel';
+import SourceEntriesTabPanel from './books/components/SourceEntriesTabPanel';
+import { useHorizontalTabScroll } from '../hooks/useHorizontalTabScroll';
 import useBookEntries from '../hooks/useBookEntries';
 import { openBookEntry, formatBookEntryAmount } from '../lib/bookEntry';
 
@@ -24,11 +30,16 @@ const ExpenseStat = (props) => {
 };
 
 const Expenses = () => {
+    const [activeTab, setActiveTab] = useState('expenses');
+    const [isTabAddOpen, setIsTabAddOpen] = useState(false);
+    const { containerRef: tabsBarRef, registerTabRef } = useHorizontalTabScroll(activeTab);
+    const { currency } = useCurrency();
     const { data: expenseData, isLoading, isError, error, deleteEntry, isDeleting } = useBookEntries('expense');
     const entries = expenseData ?? [];
+    const postedEntries = entries.filter(isPostedActivity);
     const dataUnavailable = isError && expenseData === undefined;
 
-    const totalExpenses = dataUnavailable ? null : entries.reduce((sum, item) => sum + (item.amount ?? 0), 0);
+    const totalExpenses = dataUnavailable ? null : postedEntries.reduce((sum, item) => sum + (item.amount ?? 0), 0);
     const avgDaily = totalExpenses === null ? null : totalExpenses / 30;
 
     // Compute month-over-month change from real transaction dates if available
@@ -42,9 +53,9 @@ const Expenses = () => {
 
         let thisMonthSum = 0;
         let lastMonthSum = 0;
-        entries.forEach(item => {
+        postedEntries.forEach(item => {
             if (!item.date) return;
-            const d = new Date(item.date);
+            const d = new Date(`${item.date.slice(0, 10)}T00:00:00`);
             if (isNaN(d.getTime())) return;
             if (d.getFullYear() === thisYear && d.getMonth() === thisMonth) {
                 thisMonthSum += item.amount ?? 0;
@@ -69,16 +80,9 @@ const Expenses = () => {
     ).length;
     const filters = useBookEntryFilters(entries, item => item.title);
 
-    if (isLoading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '400px' }}>
-                <div className="animate-spin" style={{ width: '40px', height: '40px', border: '4px solid #DCF2E4', borderTopColor: '#F44336', borderRadius: '50%' }} />
-            </div>
-        );
-    }
-
     return (
         <div className="page-fade-in expenses-page">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading expenses...</p>}
             <div className="dashboard-header">
                 <div data-tour="expense-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.363rem' }}>
@@ -89,14 +93,33 @@ const Expenses = () => {
                     </div>
                     <p style={{ margin: 0, color: 'var(--text-muted, #64748B)', fontSize: '0.816rem', fontWeight: 500 }}>Monitor and control your spending habits</p>
                 </div>
-                <button type="button" className="btn-primary" data-tour="expense-add-button" onClick={() => openBookEntry('expense')}>
+                <button
+                    type="button"
+                    className="btn-primary"
+                    data-tour="expense-add-button"
+                    onClick={() => {
+                        if (activeTab === 'expenses') {
+                            openBookEntry('expense');
+                        } else {
+                            setIsTabAddOpen(true);
+                        }
+                    }}
+                >
                     <Plus size={18} />
-                    <span>Add Expense</span>
+                    <span>
+                        {activeTab === 'fixed-expense'
+                            ? 'Add Fixed Expense'
+                            : activeTab === 'additional-expense'
+                            ? 'Add Additional Expense'
+                            : activeTab === 'spendwise'
+                            ? 'Add SpendWise Product'
+                            : 'Add Expense'}
+                    </span>
                 </button>
             </div>
 
             <div className="content-wrapper">
-                {isError && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', marginBottom: '1rem' }}>{error?.message || 'Unable to load entries.'}</p>}
+                {isError && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', marginBottom: '1rem' }}>{error?.message || 'Unable to load entries.'}{dataUnavailable && ' Displayed totals are unconfirmed.'}</p>}
                 {incompleteCount > 0 && (
                     <p className="book-entries-notice" role="status">
                         {incompleteCount} expense {incompleteCount === 1 ? 'record has' : 'records have'} missing details.
@@ -107,22 +130,22 @@ const Expenses = () => {
                 <div className="expense-stats-grid">
                     <ExpenseStat
                         label="Total Spend"
-                        value={formatBookEntryAmount(dataUnavailable || (entries.length > 0 && missingAmounts === entries.length) ? null : totalExpenses)}
+                        value={formatBookEntryAmount(dataUnavailable || (entries.length > 0 && missingAmounts === entries.length) ? 0 : (totalExpenses ?? 0), currency.symbol)}
                         subtext={momExpenseChange}
                         icon={TrendingDown}
                         colorClass="icon-red"
                     />
                     <ExpenseStat
                         label="Daily Average"
-                        value={formatBookEntryAmount(dataUnavailable || (entries.length > 0 && missingAmounts === entries.length) ? null : avgDaily)}
+                        value={formatBookEntryAmount(dataUnavailable || (entries.length > 0 && missingAmounts === entries.length) ? 0 : (avgDaily ?? 0), currency.symbol)}
                         subtext="Per day analysis"
                         icon={Calendar}
                         colorClass="icon-orange"
                     />
                     <ExpenseStat
                         label="Total Transactions"
-                        value={dataUnavailable ? '—' : entries.length}
-                        subtext={dataUnavailable ? 'Unable to load categories' : `Across ${new Set(entries.map(e => e.category).filter(Boolean)).size} categories`}
+                        value={dataUnavailable ? 0 : postedEntries.length}
+                        subtext={dataUnavailable ? 'Unable to load categories' : `Across ${new Set(postedEntries.map(e => e.category).filter(Boolean)).size} categories`}
                         icon={Receipt}
                         colorClass="icon-blue"
                     />
@@ -131,8 +154,84 @@ const Expenses = () => {
                 {/* Controls */}
                 <BookEntryFilters label="Search expenses..." categoryLabel="All categories" filters={filters} />
 
-                {/* Detailed List */}
-                <BookEntriesTable type="expense" entries={filters.visibleRecords} onDelete={deleteEntry} isDeleting={isDeleting} isError={dataUnavailable} />
+                {/* Compact Left-Aligned Segmented Tabs: Expenses, Fixed Expense, Additional Expense, SpendWise */}
+                <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '1.1rem' }}>
+                    <div
+                        ref={tabsBarRef}
+                        className="hide-scrollbar"
+                        role="tablist"
+                        aria-label="Expenses Sections"
+                        style={{
+                            display: 'inline-flex',
+                            flexWrap: 'nowrap',
+                            gap: '4px',
+                            background: 'var(--bg-muted, #F1F5F9)',
+                            padding: '4px',
+                            borderRadius: '11px',
+                            border: '1px solid var(--border-color, #E2E8F0)',
+                            overflowX: 'auto',
+                            overflowY: 'hidden',
+                            scrollbarWidth: 'none',
+                            msOverflowStyle: 'none',
+                            maxWidth: '100%',
+                        }}
+                    >
+                        {[
+                            { id: 'expenses', label: 'Expenses' },
+                            { id: 'fixed-expense', label: 'Fixed Expense' },
+                            { id: 'additional-expense', label: 'Additional Expense' },
+                            { id: 'spendwise', label: 'SpendWise' },
+                        ].map((tab) => {
+                            const selected = activeTab === tab.id;
+                            return (
+                                <button
+                                    key={tab.id}
+                                    ref={registerTabRef(tab.id)}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={selected}
+                                    onClick={() => {
+                                        setActiveTab(tab.id);
+                                        setIsTabAddOpen(false);
+                                    }}
+                                    style={{
+                                        padding: '0.4rem 0.9rem',
+                                        borderRadius: '8px',
+                                        border: 'none',
+                                        background: selected ? '#1B6B3A' : 'transparent',
+                                        color: selected ? '#FFFFFF' : 'var(--text-muted, #64748B)',
+                                        fontWeight: 800,
+                                        fontSize: '0.78rem',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.15s ease',
+                                        whiteSpace: 'nowrap',
+                                        flexShrink: 0,
+                                    }}
+                                >
+                                    {tab.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {/* Tab Content */}
+                {activeTab === 'spendwise' ? (
+                    <SpendWisePanel
+                        isProductModalOpen={isTabAddOpen}
+                        onCloseProductModal={() => setIsTabAddOpen(false)}
+                        hideTopAddButton
+                    />
+                ) : activeTab === 'fixed-expense' || activeTab === 'additional-expense' ? (
+                    <SourceEntriesTabPanel
+                        mode={activeTab}
+                        externalSearch={filters.searchTerm}
+                        isAddModalOpen={isTabAddOpen}
+                        onCloseAddModal={() => setIsTabAddOpen(false)}
+                    />
+                ) : (
+                    <BookEntriesTable type="expense" entries={filters.visibleRecords} onDelete={deleteEntry} isDeleting={isDeleting} isError={dataUnavailable} />
+                )}
             </div>
 
             <style>{`

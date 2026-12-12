@@ -117,18 +117,19 @@ const Wallet = () => {
 
             let paymentSessionId = null;
             let actualOrderId = generatedOrderId;
+            let orderData;
 
             // PREFERENCE 1: Secure Production Backend Proxy (Bypasses CORS & Prevents Token Exposure)
             try {
-                const backendData = await apiClient.post('/payments/create-order', {
+                orderData = await apiClient.post('/payments/create-order', {
                     amount: amt,
                     orderId: generatedOrderId,
                     currency: currency?.code || 'INR'
                 });
                 
-                if (backendData && backendData.data && backendData.data.payment_session_id) {
-                    paymentSessionId = backendData.data.payment_session_id;
-                    actualOrderId = backendData.data.order_id || generatedOrderId;
+                if (orderData && orderData.data && orderData.data.payment_session_id) {
+                    paymentSessionId = orderData.data.payment_session_id;
+                    actualOrderId = orderData.data.order_id || generatedOrderId;
                     console.log("[WALLET PROD LOG]: Retrieved payment session securely from backend pipeline.");
                 } else {
                     throw new Error("Malformed session received from server cluster.");
@@ -143,7 +144,7 @@ const Wallet = () => {
             }
 
             // Step 2: Initialize Native Cashfree SDK for React Client
-            const mode = backendData?.data?.mode || backendData?.data?.cf_environment || (window.location.hostname.includes('cliksbusiness.com') || window.location.hostname.includes('cliks.beta-softnet.com') ? 'production' : 'sandbox');
+            const mode = orderData?.data?.mode || orderData?.data?.cf_environment || (window.location.hostname.includes('cliksbusiness.com') || window.location.hostname.includes('cliks.beta-softnet.com') ? 'production' : 'sandbox');
             const cashfree = await load({ mode });
 
             // Step 3: Launch the Native IFrame Checkout Modal inside Cliks UI

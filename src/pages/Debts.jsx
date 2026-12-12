@@ -18,7 +18,7 @@ import {
     Globe
 } from 'lucide-react';
 import '../App.css';
-import { formatCurrency } from '../lib/formatCurrency';
+import { useCurrency } from '../context';
 
 const ICON_MAP = {
     GraduationCap: GraduationCap,
@@ -48,7 +48,8 @@ const DebtStat = (props) => {
 
 const Debts = () => {
     // Fetch debts
-    const { data: debts = [], isLoading } = useQuery({
+    const { formatCurrency } = useCurrency();
+    const { data: debts = [], isLoading, isError } = useQuery({
         queryKey: ['debts'],
         queryFn: async () => {
             const data = await debtsService.getDebts();
@@ -72,16 +73,10 @@ const Debts = () => {
     const totalOriginal = debts.reduce((sum, d) => sum + d.totalAmount, 0);
     const overallProgress = totalOriginal > 0 ? (totalPaid / totalOriginal) * 100 : 0;
 
-    if (isLoading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '400px' }}>
-                <div className="animate-spin" style={{ width: '40px', height: '40px', border: '4px solid #DCF2E4', borderTopColor: '#EF4444', borderRadius: '50%' }} />
-            </div>
-        );
-    }
-
     return (
         <div className="page-fade-in">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading debts...</p>}
+            {isError && <p role="alert" style={{ color: '#B91C1C', fontSize: '0.75rem' }}>Could not refresh debts. Displayed zeros without loaded data are unconfirmed.</p>}
             <div className="dashboard-header">
                 <div>
 
@@ -112,7 +107,7 @@ const Debts = () => {
                     />
                     <DebtStat
                         label="Debt Paid Off"
-                        value={`${overallProgress.toFixed(1)}%`}
+                        value={`${(Number.isFinite(overallProgress) ? overallProgress : 0).toLocaleString('en-IN', { maximumFractionDigits: 1 })}%`}
                         subtext={`${formatCurrency(totalPaid)} cleared`}
                         icon={TrendingDown}
                         colorClass="icon-green"
@@ -126,7 +121,7 @@ const Debts = () => {
                         <h2 className="section-title">Active Liabilities</h2>
                         <div className="debt-cards-list">
                             {debts.map((debt) => {
-                                const progress = ((debt.totalAmount - debt.remaining) / debt.totalAmount) * 100;
+                                const progress = debt.totalAmount > 0 && Number.isFinite(debt.remaining) ? ((debt.totalAmount - debt.remaining) / debt.totalAmount) * 100 : 0;
                                 return (
                                     <div key={debt.id} className="debt-card-row">
                                         <div className="row-header">
@@ -180,16 +175,16 @@ const Debts = () => {
                         <div className="strategy-card bg-payoff">
                             <h3>Debt Free Countdown</h3>
                             <div className="countdown-circle">
-                                <span className="months-left">18</span>
+                                <span className="months-left">0</span>
                                 <span className="label">Months</span>
                             </div>
-                            <p>Estimated debt-free date: <strong>July 2027</strong> based on current payments.</p>
+                            <p>Estimated debt-free date: <strong>Not calculated</strong>.</p>
                             <button className="btn-white-outline">Adjust Strategy</button>
                         </div>
 
                         <div className="snowball-card">
                             <h4><Percent size={18} /> Highest Interest</h4>
-                            <p>Focusing on <strong>{debts.reduce((prev, current) => (prev.interestRate > current.interestRate) ? prev : current).name}</strong> could save you {formatCurrency(4500)} in interest.</p>
+                            <p><strong>{debts.reduce((prev, current) => (prev.interestRate > current.interestRate) ? prev : current).name}</strong> has the highest recorded interest rate.</p>
                         </div>
                     </div>
                 </div>

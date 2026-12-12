@@ -1,3 +1,4 @@
+import { useCurrency } from '../context';
 
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -60,13 +61,14 @@ const BudgetStat = (props) => {
 };
 
 const Budgets = () => {
+    const { formatCurrency } = useCurrency();
     const queryClient = useQueryClient();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [formData, setFormData] = useState(EMPTY_FORM);
     const [formError, setFormError] = useState('');
 
     // Fetch budgets
-    const { data: budgets = [], isLoading } = useQuery({
+    const { data: budgets = [], isLoading, isError } = useQuery({
         queryKey: ['budgets'],
         queryFn: async () => {
             const data = await budgetsService.getBudgets();
@@ -146,16 +148,10 @@ const Budgets = () => {
         return match ? match.Icon : Globe;
     };
 
-    if (isLoading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '400px' }}>
-                <div className="animate-spin" style={{ width: '40px', height: '40px', border: '4px solid #DCF2E4', borderTopColor: '#22C55E', borderRadius: '50%' }} />
-            </div>
-        );
-    }
-
     return (
         <div className="page-fade-in">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading budgets...</p>}
+            {isError && <p role="alert" style={{ color: '#B91C1C', fontSize: '0.75rem' }}>Could not refresh budgets. Displayed zeros without loaded data are unconfirmed.</p>}
             <div className="dashboard-header">
                 <div>
                     <p className="text-muted text-sm mt-1">Plan and track your monthly spending limits</p>
@@ -169,16 +165,16 @@ const Budgets = () => {
             <div className="content-wrapper">
                 {/* Stats Grid */}
                 <div className="budget-stats-grid">
-                    <BudgetStat label="Total Budget" value={`$${totalAllocated.toLocaleString()}`} subtext="Monthly Cap"                                          icon={Wallet}        colorClass="icon-blue"   />
-                    <BudgetStat label="Total Spent"  value={`$${totalSpent.toLocaleString()}`}     subtext={`${((totalSpent / (totalAllocated || 1)) * 100).toFixed(1)}% utilized`} icon={TrendingUp}    colorClass="icon-orange" />
-                    <BudgetStat label="Remaining"    value={`$${Math.abs(remaining).toLocaleString()}`} subtext={remaining >= 0 ? 'Safe margin' : 'Over budget'} icon={remaining >= 0 ? CheckCircle : AlertCircle} colorClass={remaining >= 0 ? 'icon-green' : 'icon-red'} />
+                    <BudgetStat label="Total Budget" value={formatCurrency(totalAllocated)} subtext="Monthly Cap"                                          icon={Wallet}        colorClass="icon-blue"   />
+                    <BudgetStat label="Total Spent"  value={formatCurrency(totalSpent)}     subtext={`${(totalAllocated > 0 && Number.isFinite(totalSpent) ? (totalSpent / totalAllocated) * 100 : 0).toLocaleString('en-IN', { maximumFractionDigits: 1 })}% utilized`} icon={TrendingUp}    colorClass="icon-orange" />
+                    <BudgetStat label="Remaining"    value={formatCurrency(remaining)} subtext={remaining >= 0 ? 'Safe margin' : 'Over budget'} icon={remaining >= 0 ? CheckCircle : AlertCircle} colorClass={remaining >= 0 ? 'icon-green' : 'icon-red'} />
                 </div>
 
                 {/* Budget Cards */}
                 <div className="budget-cards-container">
                     {budgets.map((budget) => {
                         const BudgetIcon = getIcon(budget.iconValue);
-                        const percentage = Math.min((budget.spent / budget.limit) * 100, 100);
+                        const percentage = budget.limit > 0 && Number.isFinite(budget.spent) ? Math.min((budget.spent / budget.limit) * 100, 100) : 0;
                         const isOver = budget.spent > budget.limit;
 
                         return (
@@ -200,8 +196,8 @@ const Budgets = () => {
 
                                 <div className="budget-values">
                                     <div>
-                                        <span className="text-xl font-bold text-main">${budget.spent}</span>
-                                        <span className="text-sm text-muted"> / ${budget.limit}</span>
+                                        <span className="text-xl font-bold text-main">{formatCurrency(budget.spent)}</span>
+                                        <span className="text-sm text-muted"> / {formatCurrency(budget.limit)}</span>
                                     </div>
                                     <div className={`text-percentage ${isOver ? 'text-red' : ''}`}>
                                         {Math.round((budget.spent / budget.limit) * 100)}%
@@ -218,10 +214,10 @@ const Budgets = () => {
                                 <div className="budget-footer text-sm">
                                     {isOver ? (
                                         <span className="text-red flex items-center gap-1 font-medium">
-                                            <AlertCircle size={14} /> Over by ${budget.spent - budget.limit}
+                                            <AlertCircle size={14} /> Over by {formatCurrency(budget.spent - budget.limit)}
                                         </span>
                                     ) : (
-                                        <span className="text-muted">${budget.limit - budget.spent} left</span>
+                                        <span className="text-muted">{formatCurrency(budget.limit - budget.spent)} left</span>
                                     )}
                                 </div>
                             </div>

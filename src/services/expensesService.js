@@ -1,3 +1,4 @@
+import { confirmApiResponse } from '../lib/apiResponse';
 import { apiClient } from '../api/client';
 import { extractBookEntries } from '../lib/bookEntry';
 
@@ -26,13 +27,13 @@ export const expensesService = {
         return extractBookEntries(await apiClient.get('/expenses'), 'expense');
     },
     createExpense: async (data) => {
-        return await apiClient.post('/expenses', toExpensePayload(data));
+        return confirmApiResponse(await apiClient.post('/expenses', toExpensePayload(data)));
     },
     updateExpense: async (id, data) => {
-        return await apiClient.put(`/expenses/${id}`, toExpensePayload(data));
+        return confirmApiResponse(await apiClient.put(`/expenses/${id}`, toExpensePayload(data)));
     },
     deleteExpense: async (id) => {
-        return await apiClient.delete(`/expenses/${id}`);
+        return confirmApiResponse(await apiClient.delete(`/expenses/${id}`));
     }
 };
 

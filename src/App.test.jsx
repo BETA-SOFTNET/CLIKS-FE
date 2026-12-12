@@ -68,13 +68,10 @@ describe('App Smoke Tests', () => {
 
         renderApp();
 
-        // MainLayout -> Sidebar -> "Accounts" link
-        // Suspense fallback might show first "Loading..."
-
+        // The authenticated shell and the initial route are loaded independently.
         await waitFor(() => {
-            // Check for books sidebar item
-            expect(screen.getByText('Accounts')).toBeInTheDocument();
-        });
+            expect(document.querySelector('[data-tour="sidebar-accounts"]')).toHaveTextContent('Accounts');
+        }, { timeout: 4000 });
     });
 
     it('redirects to landing when accessing protected route while unauthenticated', async () => {

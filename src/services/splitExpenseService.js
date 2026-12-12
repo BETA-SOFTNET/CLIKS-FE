@@ -1,5 +1,6 @@
 import { apiClient } from '../api/client';
 import { unwrapApiData } from '../lib/apiResponse';
+import { withStorageRefresh } from './storageService';
 
 /**
  * Split Expense / Split & Collect Service
@@ -35,7 +36,7 @@ export const splitExpenseService = {
             payload = new FormData();
             payload.append('file', fileData);
         }
-        return await apiClient.post('/split-expenses/upload', payload).then(unwrapApiData);
+        return await withStorageRefresh(() => apiClient.post('/split-expenses/upload', payload));
     },
 };
 

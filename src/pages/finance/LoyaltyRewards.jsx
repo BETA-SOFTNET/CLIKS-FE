@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
     Coins, 
     Star, 
@@ -27,7 +27,7 @@ import {
     Building2,
     ShieldCheck
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { customerLoyaltyService } from '../../services';
@@ -42,7 +42,7 @@ const formatDate = (dateStr) => {
         const d = new Date(dateStr);
         if (isNaN(d.getTime())) return String(dateStr).split('T')[0];
         return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-    } catch (e) {
+    } catch {
         return String(dateStr).split('T')[0];
     }
 };
@@ -59,7 +59,7 @@ const formatDateTime = (dateStr) => {
             hour: '2-digit',
             minute: '2-digit'
         });
-    } catch (e) {
+    } catch {
         return String(dateStr);
     }
 };
@@ -76,7 +76,7 @@ const parseItems = (rawItems) => {
         try {
             const parsed = JSON.parse(rawItems);
             if (Array.isArray(parsed)) return parsed;
-        } catch (e) {
+        } catch {
             return [];
         }
     }
@@ -264,7 +264,7 @@ const LoyaltyRewards = () => {
                 setSelectedInvoice(purchaseOrId);
             }
             setIsInvoiceModalOpen(true);
-        } catch (e) {
+        } catch {
             if (typeof purchaseOrId === 'object') {
                 setSelectedInvoice(purchaseOrId);
                 setIsInvoiceModalOpen(true);
@@ -811,7 +811,7 @@ const LoyaltyRewards = () => {
                                         const initial = (merchant.merchant_name || 'Store').charAt(0).toUpperCase();
 
                                         return (
-                                            <motion.div
+                                            <Motion.div
                                                 key={merchant.merchant_business_id || merchant.merchant_name}
                                                 whileHover={{ y: -3, boxShadow: '0 12px 24px rgba(0,0,0,0.06)' }}
                                                 transition={{ duration: 0.2 }}
@@ -975,7 +975,7 @@ const LoyaltyRewards = () => {
                                                 >
                                                     View Shop Invoices & Ledger →
                                                 </button>
-                                            </motion.div>
+                                            </Motion.div>
                                         );
                                     })}
                                 </div>
@@ -1545,7 +1545,7 @@ const LoyaltyRewards = () => {
             {/* INVOICE DETAIL & RECEIPT SLIP MODAL */}
             <AnimatePresence>
                 {isInvoiceModalOpen && selectedInvoice && (
-                    <motion.div
+                    <Motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
@@ -1561,7 +1561,7 @@ const LoyaltyRewards = () => {
                             padding: '1.359rem'
                         }}
                     >
-                        <motion.div
+                        <Motion.div
                             initial={{ scale: 0.95, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             exit={{ scale: 0.95, opacity: 0 }}
@@ -1807,15 +1807,15 @@ const LoyaltyRewards = () => {
                                     </button>
                                 </div>
                             </div>
-                        </motion.div>
-                    </motion.div>
+                        </Motion.div>
+                    </Motion.div>
                 )}
             </AnimatePresence>
 
             {/* POINTS RULES & CALCULATOR MODAL */}
             <AnimatePresence>
                 {showCalculatorModal && (
-                    <motion.div
+                    <Motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
@@ -1831,7 +1831,7 @@ const LoyaltyRewards = () => {
                             padding: '1.359rem'
                         }}
                     >
-                        <motion.div
+                        <Motion.div
                             initial={{ scale: 0.95, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             exit={{ scale: 0.95, opacity: 0 }}
@@ -1939,8 +1939,8 @@ const LoyaltyRewards = () => {
                                     Got It
                                 </button>
                             </div>
-                        </motion.div>
-                    </motion.div>
+                        </Motion.div>
+                    </Motion.div>
                 )}
             </AnimatePresence>
             <DownloadDocumentModal {...downloadModalProps} />

@@ -1,50 +1,50 @@
+import { formatFinancialReturn } from '../../lib/formatCurrency';
+import { getInvestmentPerformance, sumInvestmentValues } from '../../lib/investmentPerformance';
+import { extractFinancialRows } from '../../lib/bookEntry';
+import { useCurrency } from '../../context';
 import { useQuery } from '@tanstack/react-query';
 import { investmentsService } from '../../services';
 import { TrendingUp, ArrowUpRight, Shield, BarChart3, Wallet, Target } from 'lucide-react';
 
 const SIPView = () => {
+    const { formatCurrency } = useCurrency();
     // Fetch SIPs
-    const { data: sips = [], isLoading } = useQuery({
-        queryKey: ['investments-sip'],
-        queryFn: async () => {
-            const data = await investmentsService.getInvestments();
-            return data.filter(i => i.type === 'SIP').map(i => ({
-                id: i.id,
-                name: i.name,
-                returns: i.expected_returns || '12–15%',
-                risk: i.risk_level || 'Medium',
-                min: `₹${parseFloat(i.amount).toLocaleString()}`,
-                amount: parseFloat(i.amount)
-            }));
-        }
+    const { data: sips = [], isLoading, isError } = useQuery({
+        queryKey: ['investments'],
+        queryFn: async () => extractFinancialRows(await investmentsService.getInvestments(), 'investments'),
+        select: rows => extractFinancialRows(rows, 'investments').filter(item => item?.type === 'SIP'),
     });
 
     const activeCount = sips.length;
-    const monthlyTotal = sips.reduce((sum, s) => sum + s.amount, 0);
+    const monthlyTotal = sumInvestmentValues(sips, sip => sip.amount);
+    const invested = sumInvestmentValues(sips, sip => sip.amount_invested ?? sip.amount);
+    const portfolioValue = sumInvestmentValues(sips, sip => sip.current_value);
+    const { returnPct } = getInvestmentPerformance(invested, portfolioValue);
 
     const summaryCards = [
         { label: 'Active SIPs', value: activeCount.toString(), icon: Target, color: '#1B6B3A', bg: '#DBEAFE' },
-        { label: 'Monthly Investment', value: `₹${(monthlyTotal / 1000).toFixed(1)}K`, icon: Wallet, color: '#7C3AED', bg: '#EDE9FE' },
-        { label: 'Total Returns', value: '+18.5%', icon: TrendingUp, color: '#16A34A', bg: '#DCFCE7' },
-        { label: 'Portfolio Value', value: '₹8.2L', icon: BarChart3, color: '#EA580C', bg: '#FFF7ED' },
+        { label: 'Monthly Investment', value: formatCurrency(monthlyTotal), icon: Wallet, color: '#7C3AED', bg: '#EDE9FE' },
+        { label: 'Total Returns', value: formatFinancialReturn(returnPct), icon: TrendingUp, color: '#16A34A', bg: '#DCFCE7' },
+        { label: 'Portfolio Value', value: formatCurrency(portfolioValue), icon: BarChart3, color: '#EA580C', bg: '#FFF7ED' },
     ];
 
-    const plans = sips.length > 0 ? sips : [
-        { name: 'Conservative Plan', returns: '12–15%', risk: 'Low', riskColor: '#16A34A', riskBg: '#DCFCE7', min: '₹500', icon: Shield },
-        { name: 'Balanced Plan', returns: '12–15%', risk: 'Medium', riskColor: '#CA8A04', riskBg: '#FEF9C3', min: '₹500', icon: BarChart3 },
-        { name: 'Aggressive Plan', returns: '12–15%', risk: 'High', riskColor: '#DC2626', riskBg: '#FEE2E2', min: '₹500', icon: TrendingUp },
-    ];
-
-    if (isLoading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '300px' }}>
-                <div className="animate-spin" style={{ width: '30px', height: '30px', border: '3px solid #DCF2E4', borderTopColor: '#1B6B3A', borderRadius: '50%' }} />
-            </div>
-        );
-    }
+    const riskStyles = {
+        Low: { riskColor: '#16A34A', riskBg: '#DCFCE7', icon: Shield },
+        Medium: { riskColor: '#CA8A04', riskBg: '#FEF9C3', icon: BarChart3 },
+        High: { riskColor: '#DC2626', riskBg: '#FEE2E2', icon: TrendingUp },
+    };
+    const plans = sips.map(plan => ({
+        ...plan,
+        ...(riskStyles[plan.risk_level] ?? riskStyles.Medium),
+        risk: plan.risk_level || 'Not set',
+        returns: plan.expected_returns || '0%',
+        min: formatCurrency(plan.amount),
+    }));
 
     return (
         <div className="view-fade-in">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading SIPs...</p>}
+            {isError && <p role="alert" style={{ color: '#B91C1C', fontSize: '0.75rem' }}>Could not refresh SIPs. Displayed zeros without loaded data are unconfirmed.</p>}
             <div className="inv-view-header">
                 <h2 className="inv-view-title">SIP Investment</h2>
                 <p className="inv-view-subtitle">Systematic Investment Plans for steady wealth building</p>
@@ -68,6 +68,7 @@ const SIPView = () => {
 
             <h3 className="inv-section-title">Investment Plans</h3>
             <div className="sip-plans-grid">
+                {plans.length === 0 && <p className="text-muted">No investment plans to display.</p>}
                 {plans.map((plan, i) => (
                     <div key={i} className="sip-plan-card">
                         <div className="sip-plan-icon-wrap">

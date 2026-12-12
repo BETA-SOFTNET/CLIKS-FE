@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { useCurrency } from '../../context';
+import React, { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { 
     ShoppingCart, Star, ExternalLink, RefreshCcw, History, ArrowRight, Package, 
@@ -8,7 +9,7 @@ import {
     Shield, ShieldCheck, Search, ArrowUpRight, ArrowDownRight, Store, Wallet
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { financePlusService, customerLoyaltyService } from '../../services';
 import { useAuth } from '../../context';
 
@@ -20,14 +21,14 @@ const MOCK_INVOICE_ITEMS = [
 ];
 
 const formatInvoiceDate = (inv) => {
-    if (!inv) return 'N/A';
+    if (!inv) return 'Not set';
     const dateVal = inv.invoice_date || inv.invoiceDate || inv.date || inv.purchase_date || inv.purchaseDate || inv.timestamp || inv.created_at;
-    if (!dateVal) return 'N/A';
+    if (!dateVal) return 'Not set';
     try {
         const d = new Date(dateVal);
         if (isNaN(d.getTime())) return String(dateVal).split('T')[0];
         return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-    } catch (e) {
+    } catch {
         return String(dateVal).split('T')[0];
     }
 };
@@ -80,6 +81,7 @@ const invoiceHasWarranty = (inv) => {
 };
 
 const PurchaseDetails = () => {
+    const { currency, formatCurrency } = useCurrency();
     const { user } = useAuth();
     const queryClient = useQueryClient();
     const [searchParams] = useSearchParams();
@@ -99,13 +101,13 @@ const PurchaseDetails = () => {
 
     // Points Breakdown & Calculator Modal state
     const [showPointsModal, setShowPointsModal] = useState(false);
-    const [calcAmountInput, setCalcAmountInput] = useState('10000');
+    const [calcAmountInput, setCalcAmountInput] = useState('');
     const [isShopModalOpen, setIsShopModalOpen] = useState(false);
     const [isSyncing, setIsSyncing] = useState(false);
     const [syncError, setSyncError] = useState('');
 
     // Supplier Request Modal states
-    const [isAddSupplierModalOpen, setIsAddSupplierModalOpen] = useState(false);
+    const [, setIsAddSupplierModalOpen] = useState(false);
     const [newSupplierForm, setNewSupplierForm] = useState({
         supplier_name: '',
         company: '',
@@ -113,24 +115,9 @@ const PurchaseDetails = () => {
         notes: ''
     });
 
-    const handleCreateSupplierRequest = async (e) => {
-        e.preventDefault();
-        try {
-            if (financePlusService.respondSupplierConnectionRequest) {
-                await financePlusService.respondSupplierConnectionRequest(newSupplierForm);
-            }
-            alert('Supplier connection request sent successfully!');
-            setIsAddSupplierModalOpen(false);
-            setNewSupplierForm({ supplier_name: '', company: '', dealer_email: '', notes: '' });
-            queryClient.invalidateQueries(['active-integrations']);
-        } catch (err) {
-            console.error(err);
-            alert(err?.response?.data?.message || err.message || 'Failed to send supplier connection request.');
-        }
-    };
 
     // --- Queries for Purchases & Loyalty ---
-    const { data: rawPurchases = [], isLoading: loadingPurchases } = useQuery({
+    const { data: rawPurchases = [], isLoading: loadingPurchases, isError: errorPurchases } = useQuery({
         queryKey: ['customer-purchases'],
         queryFn: async () => {
             const res = await financePlusService.getPurchases();
@@ -144,7 +131,7 @@ const PurchaseDetails = () => {
 
     const purchases = useMemo(() => Array.isArray(rawPurchases) ? rawPurchases : [], [rawPurchases]);
 
-    const { data: rawIntegrations = [], isLoading: loadingIntegrations } = useQuery({
+    const { data: rawIntegrations = [], isLoading: loadingIntegrations, isError: errorIntegrations } = useQuery({
         queryKey: ['active-integrations'],
         queryFn: async () => {
             try {
@@ -164,7 +151,7 @@ const PurchaseDetails = () => {
     const integrations = useMemo(() => Array.isArray(rawIntegrations) ? rawIntegrations : [], [rawIntegrations]);
 
     // Shop-wise balances & rewards
-    const { data: rawMerchants = [], isLoading: loadingMerchants } = useQuery({
+    const { data: rawMerchants = [], isLoading: loadingMerchants, isError: errorMerchants } = useQuery({
         queryKey: ['customer-merchants-loyalty'],
         queryFn: async () => {
             try {
@@ -178,7 +165,7 @@ const PurchaseDetails = () => {
     });
 
     // Customer overall loyalty wallet & transaction ledger
-    const { data: walletData = { total_points: 0, total_value: 0, shop_count: 0, transactions: [] }, isLoading: loadingWallet } = useQuery({
+    const { data: walletData = { total_points: 0, total_value: 0, shop_count: 0, transactions: [] }, isLoading: loadingWallet, isError: errorWallet } = useQuery({
         queryKey: ['customer-loyalty-wallet'],
         queryFn: async () => {
             try {
@@ -208,13 +195,13 @@ const PurchaseDetails = () => {
         }
     };
 
-    const { data: loyalty = { available_points: 0, lifetime_earned: 0, total_redeemed: 0 }, isLoading: loadingLoyalty } = useQuery({
+    const { data: loyalty = { available_points: 0, lifetime_earned: 0, total_redeemed: 0 }, isLoading: loadingLoyalty, isError: errorLoyalty } = useQuery({
         queryKey: ['loyalty-stats'],
         queryFn: async () => {
             try {
                 const res = await financePlusService.getLoyaltyStats();
                 return res || { available_points: 0, lifetime_earned: 0, total_redeemed: 0 };
-            } catch (e) {
+            } catch {
                 return { available_points: 0, lifetime_earned: 0, total_redeemed: 0 };
             }
         }
@@ -420,8 +407,12 @@ const PurchaseDetails = () => {
         return rawMerchants[0];
     }, [rawMerchants, selectedShop]);
 
-    const rsPer1Point = activeMerchant?.rs_per_point || 100;
-    const pointsToMoneyRatio = Number(activeMerchant?.point_value_currency !== undefined ? activeMerchant.point_value_currency : 1.0);
+    const rsPer1Point = Number(activeMerchant?.rs_per_point) || 0;
+    const pointsToMoneyRatio = Number(activeMerchant?.point_value_currency) || 0;
+    const tierMultiplier = activeMerchant?.enable_tiers && activeMerchant?.current_tier?.multiplier
+        ? Number(activeMerchant.current_tier.multiplier) : 1;
+    const calculatedPoints = rsPer1Point > 0 ? Math.floor(Number(calcAmountInput) / rsPer1Point * tierMultiplier) : 0;
+    const pointsEarned = Number.isFinite(calculatedPoints) ? calculatedPoints : 0;
     const currentPoints = walletData?.total_points || walletData?.points_balance || loyalty?.available_points || 0;
 
     const currentMoneyValue = useMemo(() => {
@@ -433,8 +424,8 @@ const PurchaseDetails = () => {
             }, 0);
             if (total > 0) return total.toFixed(2);
         }
-        return (currentPoints * pointsToMoneyRatio).toFixed(2);
-    }, [rawMerchants, currentPoints, pointsToMoneyRatio]);
+        return walletData?.total_value ?? currentPoints * pointsToMoneyRatio;
+    }, [rawMerchants, currentPoints, pointsToMoneyRatio, walletData?.total_value]);
 
     // Active modal invoice
     const activeModalInvoice = useMemo(() => {
@@ -446,6 +437,7 @@ const PurchaseDetails = () => {
 
     return (
         <div className="content-wrapper">
+            {(errorPurchases || errorIntegrations || errorMerchants || errorWallet || errorLoyalty) && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', fontSize: '0.75rem' }}>Could not refresh purchases. Values may be from the last successful load or unconfirmed zeros.</p>}
             {/* Page Header */}
             <div style={{ padding: '1.812rem 0 0.906rem 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.906rem' }}>
                 <div data-tour="purchases-header">
@@ -556,7 +548,7 @@ const PurchaseDetails = () => {
                                 <Star size={18} color="var(--accent-ink)" /> Overall Loyalty Points Wallet
                             </h3>
                             <button 
-                                onClick={() => setShowPointsModal(true)}
+                                onClick={() => { setCalcAmountInput(''); setShowPointsModal(true); }}
                                 style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', color: '#1D4ED8', fontSize: '0.68rem', fontWeight: '800', padding: '0.227rem 0.589rem', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
                             >
                                 <Calculator size={14} /> Points Rules
@@ -570,7 +562,7 @@ const PurchaseDetails = () => {
                                     {Number(currentPoints).toLocaleString()} <span style={{ fontSize: '0.816rem', fontWeight: 800 }}>pts</span>
                                 </div>
                                 <div style={{ fontSize: '0.707rem', color: '#15803D', fontWeight: '700' }}>
-                                    ≈ ₹{Number(currentMoneyValue).toLocaleString('en-IN', { minimumFractionDigits: 2 })} Cashback Value
+                                    ≈ {formatCurrency(currentMoneyValue)} Cashback Value
                                 </div>
                             </div>
                             <div style={{ width: 48, height: 48, borderRadius: '14px', background: '#DCFCE7', color: '#15803D', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -583,9 +575,9 @@ const PurchaseDetails = () => {
                     <div style={{ background: '#F8FAFC', padding: '0.68rem 0.906rem', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.707rem', flexWrap: 'wrap', gap: '6px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
                             <span style={{ fontWeight: '800', color: '#334155' }}>Points Ratio: </span>
-                            <span style={{ color: '#059669', fontWeight: '800' }}>₹{rsPer1Point} Spent = 1 Pt</span>
+                            <span style={{ color: '#059669', fontWeight: '800' }}>{formatCurrency(rsPer1Point)} Spent = 1 Pt</span>
                             <span style={{ color: '#64748B', margin: '0 4px' }}>|</span>
-                            <span style={{ color: '#7C3AED', fontWeight: '800' }}>1 Pt = ₹{pointsToMoneyRatio.toFixed(2)} Value</span>
+                            <span style={{ color: '#7C3AED', fontWeight: '800' }}>1 Pt = {formatCurrency(pointsToMoneyRatio)} Value</span>
                             {activeMerchant?.enable_tiers && activeMerchant?.current_tier && (
                                 <>
                                     <span style={{ color: '#64748B', margin: '0 4px' }}>|</span>
@@ -596,7 +588,7 @@ const PurchaseDetails = () => {
                             )}
                         </div>
                         <button 
-                            onClick={() => setShowPointsModal(true)} 
+                            onClick={() => { setCalcAmountInput(''); setShowPointsModal(true); }}
                             style={{ background: 'none', border: 'none', color: '#2563EB', fontWeight: '800', fontSize: '0.68rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '2px' }}
                         >
                             Calculator <ChevronRight size={12} />
@@ -726,7 +718,7 @@ const PurchaseDetails = () => {
                                                     {Number(pts).toLocaleString()} <span style={{ fontSize: '0.725rem' }}>pts</span>
                                                 </div>
                                                 <span style={{ fontSize: '0.652rem', color: '#166534', fontWeight: 700 }}>
-                                                    ≈ ₹{Number(val).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                                    ≈ {formatCurrency(val)}
                                                 </span>
                                             </div>
                                         </div>
@@ -742,7 +734,7 @@ const PurchaseDetails = () => {
                                             </div>
                                             <div style={{ textAlign: 'right' }}>
                                                 <span style={{ fontSize: '0.562rem', color: '#64748B', fontWeight: 700, textTransform: 'uppercase', display: 'block' }}>Total Spend</span>
-                                                <span style={{ fontSize: '0.743rem', fontWeight: 850, color: '#0F172A' }}>₹{Number(totalSpent).toLocaleString('en-IN')}</span>
+                                                <span style={{ fontSize: '0.743rem', fontWeight: 850, color: '#0F172A' }}>{formatCurrency(totalSpent)}</span>
                                             </div>
                                         </div>
 
@@ -964,7 +956,7 @@ const PurchaseDetails = () => {
                                                     </span>
                                                 </div>
                                                 <div style={{ textAlign: 'right' }}>
-                                                    <div style={{ fontSize: '1.042rem', fontWeight: 900, color: 'var(--accent-ink)' }}>₹{(inv?.grand_total || inv?.total_amount || 0).toLocaleString()}</div>
+                                                    <div style={{ fontSize: '1.042rem', fontWeight: 900, color: 'var(--accent-ink)' }}>{formatCurrency(inv?.grand_total ?? inv?.total_amount)}</div>
                                                     <span style={{ fontSize: '0.589rem', fontWeight: 850, textTransform: 'uppercase', padding: '0.181rem 0.453rem', borderRadius: '6px', ...getStatusStyle(inv?.payment_status) }}>{inv?.payment_status || 'Paid'}</span>
                                                 </div>
                                             </div>
@@ -972,7 +964,7 @@ const PurchaseDetails = () => {
                                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.906rem', borderTop: '1px dashed #E2E8F0', paddingTop: '0.906rem' }}>
                                                 <div>
                                                     <div style={{ fontSize: '0.544rem', color: '#94A3B8', fontWeight: 700, textTransform: 'uppercase' }}>GST Tax</div>
-                                                    <div style={{ fontSize: '0.725rem', fontWeight: 700, color: '#475569' }}>₹{(inv?.tax_amount || 0).toLocaleString()}</div>
+                                                    <div style={{ fontSize: '0.725rem', fontWeight: 700, color: '#475569' }}>{formatCurrency(inv?.tax_amount)}</div>
                                                 </div>
                                                 <div>
                                                     <div style={{ fontSize: '0.544rem', color: '#94A3B8', fontWeight: 700, textTransform: 'uppercase' }}>Points Earned</div>
@@ -993,7 +985,7 @@ const PurchaseDetails = () => {
 
                                             {/* Inline Purchased Items List View */}
                                             {isInlineExpanded && (
-                                                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} style={{ marginTop: '0.906rem', borderTop: '1px solid #F1F5F9', paddingTop: '0.906rem' }}>
+                                                <Motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} style={{ marginTop: '0.906rem', borderTop: '1px solid #F1F5F9', paddingTop: '0.906rem' }}>
                                                     <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#475569', marginBottom: '0.453rem', textTransform: 'uppercase' }}>Purchased Line Items:</div>
                                                     <div className="cliks-table-scroll" style={{ border: '1px solid #E2E8F0', borderRadius: '12px' }}>
                                                         <table className="cliks-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.725rem' }}>
@@ -1017,14 +1009,14 @@ const PurchaseDetails = () => {
                                                                             )}
                                                                         </td>
                                                                         <td className="cell-nowrap" style={{ padding: '0.5rem 0.68rem', textAlign: 'center', fontWeight: 800, color: 'var(--accent-ink)', whiteSpace: 'nowrap' }}>{it.quantity || 1} {it.unit || 'Pcs'}</td>
-                                                                        <td className="cell-num" style={{ padding: '0.5rem 0.68rem', textAlign: 'right', color: '#475569', whiteSpace: 'nowrap' }}>₹{(it.price || 0).toLocaleString()}</td>
-                                                                        <td className="cell-num" style={{ padding: '0.5rem 0.68rem', textAlign: 'right', fontWeight: 850, color: '#1E293B', whiteSpace: 'nowrap' }}>₹{(it.amount || ((it.quantity || 1) * (it.price || 0))).toLocaleString()}</td>
+                                                                        <td className="cell-num" style={{ padding: '0.5rem 0.68rem', textAlign: 'right', color: '#475569', whiteSpace: 'nowrap' }}>{formatCurrency(it.price)}</td>
+                                                                        <td className="cell-num" style={{ padding: '0.5rem 0.68rem', textAlign: 'right', fontWeight: 850, color: '#1E293B', whiteSpace: 'nowrap' }}>{formatCurrency(it.amount ?? ((it.quantity || 1) * (it.price || 0)))}</td>
                                                                     </tr>
                                                                 ))}
                                                             </tbody>
                                                         </table>
                                                     </div>
-                                                </motion.div>
+                                                </Motion.div>
                                             )}
                                         </div>
                                     );
@@ -1096,7 +1088,7 @@ const PurchaseDetails = () => {
                                             </span>
                                         </div>
                                         <div style={{ textAlign: 'right' }}>
-                                            <div style={{ fontSize: '1.042rem', fontWeight: 900, color: 'var(--accent-ink)' }}>₹{wItem.amount.toLocaleString()}</div>
+                                            <div style={{ fontSize: '1.042rem', fontWeight: 900, color: 'var(--accent-ink)' }}>{formatCurrency(wItem.amount)}</div>
                                             <button
                                                 onClick={() => setViewingInvoiceId(wItem.invoice_id)}
                                                 style={{ marginTop: '4px', background: '#EFF6FF', border: '1px solid #BFDBFE', color: '#2563EB', fontSize: '0.68rem', fontWeight: 800, padding: '0.227rem 0.589rem', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
@@ -1116,8 +1108,8 @@ const PurchaseDetails = () => {
             <AnimatePresence>
                 {viewingInvoiceId && (
                     <div style={{ position: 'fixed', inset: 0, zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0.906rem' }}>
-                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setViewingInvoiceId(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(15, 23, 42, 0.5)', backdropFilter: 'blur(4px)' }} />
-                        <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} style={{ position: 'relative', width: '100%', maxWidth: '750px', maxHeight: '90vh', background: '#fff', borderRadius: '16px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                        <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setViewingInvoiceId(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(15, 23, 42, 0.5)', backdropFilter: 'blur(4px)' }} />
+                        <Motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} style={{ position: 'relative', width: '100%', maxWidth: '750px', maxHeight: '90vh', background: '#fff', borderRadius: '16px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                             <div style={{ padding: '1.133rem 1.586rem', borderBottom: '1px solid #F1F5F9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#F8FAFC' }}>
                                 <div>
                                     <h3 style={{ fontSize: '1.087rem', fontWeight: 850, color: '#1E293B', margin: 0 }}>
@@ -1153,8 +1145,8 @@ const PurchaseDetails = () => {
                                                         )}
                                                     </td>
                                                     <td className="cell-nowrap" style={{ padding: '0.56rem 0.78rem', textAlign: 'center', fontWeight: 800, whiteSpace: 'nowrap' }}>{it.quantity || 1} {it.unit || 'Pcs'}</td>
-                                                    <td className="cell-num" style={{ padding: '0.56rem 0.78rem', textAlign: 'right', color: '#475569', whiteSpace: 'nowrap' }}>₹{(it.price || 0).toLocaleString()}</td>
-                                                    <td className="cell-num" style={{ padding: '0.56rem 0.78rem', textAlign: 'right', fontWeight: 850, color: '#1E293B', whiteSpace: 'nowrap' }}>₹{(it.amount || ((it.quantity || 1) * (it.price || 0))).toLocaleString()}</td>
+                                                    <td className="cell-num" style={{ padding: '0.56rem 0.78rem', textAlign: 'right', color: '#475569', whiteSpace: 'nowrap' }}>{formatCurrency(it.price)}</td>
+                                                    <td className="cell-num" style={{ padding: '0.56rem 0.78rem', textAlign: 'right', fontWeight: 850, color: '#1E293B', whiteSpace: 'nowrap' }}>{formatCurrency(it.amount ?? ((it.quantity || 1) * (it.price || 0)))}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -1169,12 +1161,12 @@ const PurchaseDetails = () => {
                                     <div style={{ textAlign: 'right' }}>
                                         <div style={{ fontSize: '0.68rem', color: '#64748B', fontWeight: 700, textTransform: 'uppercase' }}>Grand Total</div>
                                         <div style={{ fontSize: '1.359rem', fontWeight: 900, color: 'var(--accent-ink)' }}>
-                                            ₹{(activeModalInvoice?.grand_total || activeModalInvoice?.total_amount || 0).toLocaleString()}
+                                            {formatCurrency(activeModalInvoice?.grand_total ?? activeModalInvoice?.total_amount)}
                                         </div>
                                     </div>
                                 </div>
                             </div>
-                        </motion.div>
+                        </Motion.div>
                     </div>
                 )}
             </AnimatePresence>
@@ -1183,8 +1175,8 @@ const PurchaseDetails = () => {
             <AnimatePresence>
                 {showPointsModal && (
                     <div style={{ position: 'fixed', inset: 0, zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0.906rem' }}>
-                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowPointsModal(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(15, 23, 42, 0.5)', backdropFilter: 'blur(4px)' }} />
-                        <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} style={{ position: 'relative', width: '100%', maxWidth: '540px', background: '#fff', borderRadius: '16px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', overflow: 'hidden' }}>
+                        <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowPointsModal(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(15, 23, 42, 0.5)', backdropFilter: 'blur(4px)' }} />
+                        <Motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} style={{ position: 'relative', width: '100%', maxWidth: '540px', background: '#fff', borderRadius: '16px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', overflow: 'hidden' }}>
                             <div style={{ padding: '1.359rem 1.586rem', borderBottom: '1px solid #F1F5F9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#F8FAFC' }}>
                                 <div>
                                     <h3 style={{ fontSize: '1.087rem', fontWeight: 850, color: '#1E293B', margin: 0, display: 'flex', alignItems: 'center', gap: '0.453rem' }}>
@@ -1199,19 +1191,19 @@ const PurchaseDetails = () => {
                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.906rem' }}>
                                     <div style={{ background: '#F0FDF4', padding: '0.906rem', borderRadius: '14px', border: '1px solid #BBF7D0' }}>
                                         <div style={{ fontSize: '0.652rem', fontWeight: 800, color: '#166534', textTransform: 'uppercase' }}>1. Earning Ratio</div>
-                                     <div style={{ fontSize: '1.133rem', fontWeight: 900, color: 'var(--accent-ink)', margin: '4px 0' }}>₹{rsPer1Point} = 1 Pt</div>
+                                     <div style={{ fontSize: '1.133rem', fontWeight: 900, color: 'var(--accent-ink)', margin: '4px 0' }}>{formatCurrency(rsPer1Point)} = 1 Pt</div>
                                      <div style={{ fontSize: '0.68rem', color: '#15803D' }}>Dynamic store earning rate configured in CLIKS Business.</div>
                                     </div>
                                     <div style={{ background: '#FAF5FF', padding: '0.906rem', borderRadius: '14px', border: '1px solid #E9D5FF' }}>
                                         <div style={{ fontSize: '0.652rem', fontWeight: 800, color: '#6B21A8', textTransform: 'uppercase' }}>2. Redemption Ratio</div>
-                                        <div style={{ fontSize: '1.133rem', fontWeight: 900, color: '#7C3AED', margin: '4px 0' }}>1 Pt = ₹{pointsToMoneyRatio.toFixed(2)}</div>
+                                        <div style={{ fontSize: '1.133rem', fontWeight: 900, color: '#7C3AED', margin: '4px 0' }}>1 Pt = {formatCurrency(pointsToMoneyRatio)}</div>
                                         <div style={{ fontSize: '0.68rem', color: '#7E22CE' }}>Points convert into cash discounts at checkout.</div>
                                     </div>
                                 </div>
 
                                 <div style={{ background: '#F8FAFC', padding: '1.133rem', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
                                     <label style={{ fontSize: '0.725rem', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '0.453rem' }}>
-                                        Calculate for a Purchase Amount (₹):
+                                        Calculate for a Purchase Amount ({currency.symbol}):
                                     </label>
                                     <input
                                         type="number"
@@ -1222,18 +1214,18 @@ const PurchaseDetails = () => {
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.68rem', paddingTop: '0.68rem', borderTop: '1px dashed #CBD5E1' }}>
                                         <span style={{ fontSize: '0.743rem', color: '#64748B', fontWeight: 700 }}>Points Earned:</span>
                                         <span style={{ fontSize: '0.997rem', fontWeight: 900, color: '#059669' }}>
-                                            +{Math.floor(((Number(calcAmountInput) || 0) / rsPer1Point) * (activeMerchant?.enable_tiers && activeMerchant?.current_tier?.multiplier ? Number(activeMerchant.current_tier.multiplier) : 1))} pts
+                                            {pointsEarned > 0 ? '+' : ''}{pointsEarned} pts
                                         </span>
                                     </div>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.317rem' }}>
                                         <span style={{ fontSize: '0.743rem', color: '#64748B', fontWeight: 700 }}>Redemption Cash Value:</span>
                                         <span style={{ fontSize: '0.997rem', fontWeight: 900, color: '#7C3AED' }}>
-                                            ₹{((Math.floor(((Number(calcAmountInput) || 0) / rsPer1Point) * (activeMerchant?.enable_tiers && activeMerchant?.current_tier?.multiplier ? Number(activeMerchant.current_tier.multiplier) : 1))) * pointsToMoneyRatio).toFixed(2)}
+                                            {formatCurrency(pointsEarned * pointsToMoneyRatio)}
                                         </span>
                                     </div>
                                 </div>
                             </div>
-                        </motion.div>
+                        </Motion.div>
                     </div>
                 )}
             </AnimatePresence>
@@ -1242,8 +1234,8 @@ const PurchaseDetails = () => {
             <AnimatePresence>
                 {isShopModalOpen && (
                     <div style={{ position: 'fixed', inset: 0, zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0.906rem' }}>
-                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsShopModalOpen(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(15, 23, 42, 0.5)', backdropFilter: 'blur(4px)' }} />
-                        <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} style={{ position: 'relative', width: '100%', maxWidth: '600px', maxHeight: '85vh', background: '#fff', borderRadius: '16px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.2)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                        <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsShopModalOpen(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(15, 23, 42, 0.5)', backdropFilter: 'blur(4px)' }} />
+                        <Motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} style={{ position: 'relative', width: '100%', maxWidth: '600px', maxHeight: '85vh', background: '#fff', borderRadius: '16px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.2)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                             <div style={{ padding: '1.359rem 1.586rem', borderBottom: '1px solid #F1F5F9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#F8FAFC' }}>
                                 <div>
                                     <h3 style={{ fontSize: '1.087rem', fontWeight: 850, color: '#1E293B', margin: 0 }}>Select Connected Store</h3>
@@ -1304,7 +1296,7 @@ const PurchaseDetails = () => {
                                     </div>
                                 ))}
                             </div>
-                        </motion.div>
+                        </Motion.div>
                     </div>
                 )}
             </AnimatePresence>

@@ -1,87 +1,54 @@
+import { financialPeriodRows, sumFinancialActivity } from '../../../lib/financialActivity';
+import { normalizeEntryDate } from '../../../lib/bookEntry';
+import { formatFinancialCurrency } from '../../../lib/formatCurrency';
+import { exportReportCsv, exportReportExcel } from '../reports/reportExportUtils';
 import React, { useState } from 'react';
-import { FileText, Download, Printer, Calendar } from 'lucide-react';
+import { FileText, Download, Calendar } from 'lucide-react';
 import './analytics-responsive.css';
 import DownloadDocumentModal from '../../../components/common/DownloadDocumentModal';
 import { useProtectedPdfDownload } from '../../../hooks/useProtectedPdfDownload';
 import { generateFinanceReportPdfBytes } from '../../../lib/pdfGenerator';
 
-const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' }) => {
+const FinanceReports = ({ transactions = [], budget = null, currencySymbol = '₹', incomeAvailable = true, expensesAvailable = true }) => {
     const { requestPdfDownload, downloadModalProps } = useProtectedPdfDownload();
     const [reportType, setReportType] = useState('Monthly');
-    const [selectedMonth, setSelectedMonth] = useState('Jun');
-    const [selectedYear, setSelectedYear] = useState('2026');
-
+    const currentPeriod = normalizeEntryDate(new Date());
+    const [selectedMonth, setSelectedMonth] = useState(currentPeriod.slice(5, 7));
+    const [selectedYear, setSelectedYear] = useState(currentPeriod.slice(0, 4));
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    
-    // Filter matching transactions
-    const filteredReportTransactions = (Array.isArray(transactions) ? transactions : []).filter(t => {
-        const dateStr = t?.date ? String(t.date).trim() : '';
-        if (!dateStr) return false;
-        
-        let monthName = '';
-        let yearName = '';
-        
-        if (dateStr.includes('-')) {
-            // YYYY-MM-DD or ISO timestamp
-            const parts = dateStr.split('T')[0].split('-');
-            const monthIdx = parseInt(parts[1], 10) - 1;
-            monthName = months[monthIdx] || '';
-            yearName = parts[0];
-        } else {
-            // "24 Jun 2026"
-            const parts = dateStr.split(' ');
-            if (parts.length === 3) {
-                monthName = parts[1];
-                yearName = parts[2];
-            }
-        }
-
-        if (reportType === 'Monthly') {
-            return monthName === selectedMonth && yearName === selectedYear;
-        }
-        return yearName === selectedYear;
+    const years = [...new Set([
+        currentPeriod.slice(0, 4), String(Number(currentPeriod.slice(0, 4)) - 1), selectedYear,
+        ...transactions.map(row => normalizeEntryDate(row.date).slice(0, 4)).filter(Boolean),
+    ])].sort().reverse();
+    const period = reportType === 'Monthly' ? `${selectedYear}-${selectedMonth}` : selectedYear;
+    const periodLabel = reportType === 'Monthly' ? `${months[Number(selectedMonth) - 1]} ${selectedYear}` : `Year ${selectedYear}`;
+    const filteredReportTransactions = financialPeriodRows(transactions, period).map(row => ({
+        ...row,
+        type: row.type.toLowerCase() === 'income' ? 'Income' : 'Expense',
+    }));
+    const incomeSum = incomeAvailable ? sumFinancialActivity(filteredReportTransactions.filter(t => t.type === 'Income')) : null;
+    const expenseSum = expensesAvailable ? sumFinancialActivity(filteredReportTransactions.filter(t => t.type === 'Expense')) : null;
+    const canExport = filteredReportTransactions.length > 0 && incomeSum !== null && expenseSum !== null;
+    const netSavings = incomeSum === null || expenseSum === null ? null : incomeSum - expenseSum;
+    const reportBudget = reportType === 'Monthly' ? budget : null;
+    const formatAmount = value => formatFinancialCurrency(value, currencySymbol, { maximumFractionDigits: 2 });
+    const summaryItems = [
+        { label: 'Income Summary', value: formatAmount(incomeSum) },
+        { label: 'Expense Summary', value: formatAmount(expenseSum) },
+        { label: 'Savings Summary', value: formatAmount(netSavings) },
+        { label: 'Budget Summary', value: formatAmount(reportBudget) },
+    ];
+    const exportTable = (exporter) => exporter({
+        title: `Finance Report ${reportType}`,
+        periodLabel,
+        columns: ['Date', 'Type', 'Title', 'Description', 'Category', 'Amount'].map(label => ({ label, key: label.toLowerCase() })),
+        rows: filteredReportTransactions.map(row => ({
+            ...row, title: row.name || row.title, category: row.category || 'Other',
+        })),
+        summaryItems,
     });
 
-    const incomeSum = filteredReportTransactions
-        .filter(t => (t.type || '').toLowerCase() === 'income')
-        .reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
-
-    const expenseSum = filteredReportTransactions
-        .filter(t => (t.type || '').toLowerCase() === 'expense')
-        .reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
-
-    const netSavings = incomeSum - expenseSum;
-
-    // Export Handler
-    const exportCSV = (fileExtension = 'csv') => {
-        if (filteredReportTransactions.length === 0) return alert("No records available to export.");
-        
-        const headers = ['Date', 'Type', 'Title', 'Description', 'Category', 'Amount'];
-        const rows = filteredReportTransactions.map(t => {
-            const amt = t.amount === null || t.amount === undefined || t.amount === '' ? NaN : Number(t.amount);
-            return [
-                t.date || '—',
-                t.type || '',
-                t.name || t.title || '',
-                t.description || '',
-                t.category || '',
-                Number.isFinite(amt) ? `${currencySymbol}${amt.toLocaleString('en-IN')}` : '—'
-            ];
-        });
-
-        const content = [headers, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-        const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.setAttribute("href", url);
-        link.setAttribute("download", `Finance_Report_${reportType}_${selectedMonth}_${selectedYear}.${fileExtension}`);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-    };
-
     const handleExportPDF = () => {
-        const periodLabel = reportType === 'Monthly' ? `${selectedMonth} ${selectedYear}` : `Year ${selectedYear}`;
         requestPdfDownload({
             filename: `Finance_Report_${reportType}_${selectedMonth}_${selectedYear}.pdf`,
             source: () => generateFinanceReportPdfBytes({
@@ -91,6 +58,7 @@ const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' 
                 totalIncome: incomeSum,
                 totalExpense: expenseSum,
                 netSavings,
+                budget: reportBudget,
                 transactions: filteredReportTransactions,
             }),
         });
@@ -105,7 +73,7 @@ const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' 
                 </h3>
 
                 <div className="reports-select-group">
-                    <select 
+                    <select aria-label="Report type"
                         value={reportType} 
                         onChange={e => setReportType(e.target.value)}
                         style={{ padding: '0.363rem 0.589rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.725rem', fontWeight: 700, outline: 'none' }}
@@ -115,22 +83,21 @@ const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' 
                     </select>
 
                     {reportType === 'Monthly' && (
-                        <select 
+                        <select aria-label="Report month"
                             value={selectedMonth} 
                             onChange={e => setSelectedMonth(e.target.value)}
                             style={{ padding: '0.363rem 0.589rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.725rem', fontWeight: 700, outline: 'none' }}
                         >
-                            {months.map(m => <option key={m} value={m}>{m}</option>)}
+                            {months.map((month, index) => <option key={month} value={String(index + 1).padStart(2, '0')}>{month}</option>)}
                         </select>
                     )}
 
-                    <select 
+                    <select aria-label="Report year"
                         value={selectedYear} 
                         onChange={e => setSelectedYear(e.target.value)}
                         style={{ padding: '0.363rem 0.589rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.725rem', fontWeight: 700, outline: 'none' }}
                     >
-                        <option value="2026">2026</option>
-                        <option value="2025">2025</option>
+                        {years.map(year => <option key={year} value={year}>{year}</option>)}
                     </select>
                 </div>
             </div>
@@ -143,7 +110,7 @@ const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' 
                             {reportType} Statement Summary
                         </h4>
                         <span style={{ fontSize: '0.68rem', color: '#64748B', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '3px' }}>
-                            <Calendar size={12} /> {reportType === 'Monthly' ? `${selectedMonth} ${selectedYear}` : selectedYear}
+                            <Calendar size={12} /> {periodLabel}
                         </span>
                     </div>
                     <div style={{ textAlign: 'right', fontSize: '0.652rem', color: '#94A3B8', fontWeight: 600 }}>
@@ -155,24 +122,20 @@ const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' 
                 <div className="reports-metrics-grid">
                     <div style={{ background: 'white', border: '1px solid #E2E8F0', padding: '0.77rem', borderRadius: '8px' }}>
                         <span style={{ fontSize: '0.616rem', color: '#64748B', fontWeight: 750, textTransform: 'uppercase' }}>Income Summary</span>
-                        <h5 style={{ margin: '0.227rem 0 0 0', fontSize: '0.997rem', fontWeight: 850, color: '#10B981' }}>{currencySymbol}{incomeSum.toLocaleString('en-IN')}</h5>
+                        <h5 style={{ margin: '0.227rem 0 0 0', fontSize: '0.997rem', fontWeight: 850, color: '#10B981' }}>{formatAmount(incomeSum)}</h5>
                     </div>
                     <div style={{ background: 'white', border: '1px solid #E2E8F0', padding: '0.77rem', borderRadius: '8px' }}>
                         <span style={{ fontSize: '0.616rem', color: '#64748B', fontWeight: 750, textTransform: 'uppercase' }}>Expense Summary</span>
-                        <h5 style={{ margin: '0.227rem 0 0 0', fontSize: '0.997rem', fontWeight: 850, color: '#EF4444' }}>{currencySymbol}{expenseSum.toLocaleString('en-IN')}</h5>
+                        <h5 style={{ margin: '0.227rem 0 0 0', fontSize: '0.997rem', fontWeight: 850, color: '#EF4444' }}>{formatAmount(expenseSum)}</h5>
                     </div>
                     <div style={{ background: 'white', border: '1px solid #E2E8F0', padding: '0.77rem', borderRadius: '8px' }}>
                         <span style={{ fontSize: '0.616rem', color: '#64748B', fontWeight: 750, textTransform: 'uppercase' }}>Savings Summary</span>
-                        <h5 style={{ margin: '0.227rem 0 0 0', fontSize: '0.997rem', fontWeight: 850, color: '#7C3AED' }}>{currencySymbol}{netSavings.toLocaleString('en-IN')}</h5>
+                        <h5 style={{ margin: '0.227rem 0 0 0', fontSize: '0.997rem', fontWeight: 850, color: '#7C3AED' }}>{formatAmount(netSavings)}</h5>
                     </div>
                     <div style={{ background: 'white', border: '1px solid #E2E8F0', padding: '0.77rem', borderRadius: '8px' }}>
                         <span style={{ fontSize: '0.616rem', color: '#64748B', fontWeight: 750, textTransform: 'uppercase' }}>Budget Summary</span>
                         <h5 style={{ margin: '0.227rem 0 0 0', fontSize: '0.997rem', fontWeight: 850, color: '#475569' }}>
-                            {reportType === 'Monthly'
-                                ? (budget !== null && budget !== undefined && Number.isFinite(Number(budget))
-                                    ? `${currencySymbol}${Number(budget).toLocaleString('en-IN')}`
-                                    : 'Not Set')
-                                : 'N/A'}
+                            {formatAmount(reportBudget)}
                         </h5>
                     </div>
                 </div>
@@ -194,15 +157,14 @@ const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' 
                             </thead>
                             <tbody>
                                 {filteredReportTransactions.map((t, idx) => {
-                                    const parsedAmt = t.amount === null || t.amount === undefined || t.amount === '' ? NaN : Number(t.amount);
                                     return (
                                         <tr key={t.id || idx} style={{ borderBottom: '1px solid #F1F5F9', color: '#334155', fontWeight: 600 }}>
-                                            <td style={{ padding: '0.453rem' }}>{t.date || '—'}</td>
+                                            <td style={{ padding: '0.453rem' }}>{t.date || 'Not set'}</td>
                                             <td style={{ padding: '0.453rem', color: (t.type || '').toLowerCase() === 'income' ? '#10B981' : '#EF4444' }}>{t.type || '—'}</td>
                                             <td style={{ padding: '0.453rem', color: '#0F172A', fontWeight: 700 }}>{t.name || t.title || '—'}</td>
                                             <td style={{ padding: '0.453rem' }}>{t.category || 'Other'}</td>
                                             <td style={{ padding: '0.453rem', textAlign: 'right', fontWeight: 750 }}>
-                                                {Number.isFinite(parsedAmt) ? `${currencySymbol}${parsedAmt.toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '—'}
+                                                {formatAmount(t.amount)}
                                             </td>
                                         </tr>
                                     );
@@ -216,18 +178,21 @@ const FinanceReports = ({ transactions = [], budget = 0, currencySymbol = '₹' 
             {/* Export Toolbar */}
             <div className="reports-export-toolbar">
                 <button 
-                    onClick={() => exportCSV('csv')} 
+                    disabled={!canExport}
+                    onClick={() => exportTable(exportReportCsv)}
                     style={{ padding: '0.453rem 0.906rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#475569', fontSize: '0.725rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
                 >
                     <Download size={14} /> Export CSV
                 </button>
                 <button 
-                    onClick={() => exportCSV('xls')} 
+                    disabled={!canExport}
+                    onClick={() => exportTable(exportReportExcel)}
                     style={{ padding: '0.453rem 0.906rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#475569', fontSize: '0.725rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
                 >
                     <Download size={14} /> Export Excel
                 </button>
                 <button 
+                    disabled={!canExport}
                     onClick={handleExportPDF}
                     style={{ padding: '0.453rem 0.906rem', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', color: 'white', fontSize: '0.725rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
                 >

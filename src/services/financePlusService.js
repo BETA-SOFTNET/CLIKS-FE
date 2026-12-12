@@ -1,3 +1,4 @@
+import { confirmApiResponse } from '../lib/apiResponse';
 import { apiClient } from '../api/client';
 
 export const financePlusService = {
@@ -21,8 +22,10 @@ export const financePlusService = {
   recordPension: (data) => apiClient.post('/finance-plus/pension', data).then(res => res.data),
 
   // Tax
-  getTaxRecords: () => apiClient.get('/finance-plus/tax').then(res => res.data),
+  getTaxRecords: () => apiClient.get('/finance-plus/tax').then(res => confirmApiResponse(res)?.data ?? res),
   saveTaxRecord: (data) => apiClient.post('/finance-plus/tax', data).then(res => res.data),
+  updateTaxRecord: (id, data) => apiClient.put(`/finance-plus/tax/${id}`, data).then(res => res.data),
+  deleteTaxRecord: (id) => apiClient.delete(`/finance-plus/tax/${id}`).then(res => res.data),
 
   // Notifications
   getNotifications: () => apiClient.get('/finance-plus/notifications').then(res => res.data),

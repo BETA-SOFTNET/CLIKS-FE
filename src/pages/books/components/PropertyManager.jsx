@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Home, Plus, Users, IndianRupee, MapPin, Receipt, Trash2, X } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 
 const PropertyManager = ({ properties = [], onAddProperty, onRecordRent, wallets = [], currencySymbol }) => {
   const [showModal, setShowModal] = useState(false);
@@ -67,7 +67,7 @@ const PropertyManager = ({ properties = [], onAddProperty, onRecordRent, wallets
       <AnimatePresence>
         {showModal && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(8px)' }}>
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} style={{ width: '95%', maxWidth: '450px', background: '#fff', borderRadius: '16px', padding: '1.812rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
+            <Motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} style={{ width: '95%', maxWidth: '450px', background: '#fff', borderRadius: '16px', padding: '1.812rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
               <button onClick={() => setShowModal(false)} style={{ position: 'absolute', top: '1.359rem', right: '1.359rem', background: '#F1F5F9', border: 'none', borderRadius: '50%', padding: '0.453rem', cursor: 'pointer' }}><X size={20} /></button>
               <h2 style={{ fontSize: '1.133rem', fontWeight: 900, color: '#1E293B', marginBottom: '1.359rem' }}>Add New Rental Property</h2>
 
@@ -98,7 +98,7 @@ const PropertyManager = ({ properties = [], onAddProperty, onRecordRent, wallets
                   Save Property
                 </button>
               </div>
-            </motion.div>
+            </Motion.div>
           </div>
         )}
       </AnimatePresence>

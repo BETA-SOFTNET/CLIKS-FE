@@ -4,9 +4,9 @@ import { OnboardingProvider } from './context/OnboardingContext';
 import OnboardingManager from './components/onboarding/OnboardingManager';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 import { ErrorBoundary } from './components/common';
-import MainLayout from './layouts/MainLayout';
 import AuditorLayout from './layouts/AuditorLayout';
 import Landing from './pages/Landing';
+import { STORAGE_PATH } from './components/StorageCard';
 
 
 // Lazy Load Pages to optimize bundle size
@@ -49,9 +49,11 @@ const Referral = React.lazy(() => import('./pages/Referral'));
 const Profile = React.lazy(() => import('./pages/Profile'));
 const Settings = React.lazy(() => import('./pages/Settings'));
 const FAQ = React.lazy(() => import('./pages/FAQ'));
+const StorageManagement = React.lazy(() => import('./pages/StorageManagement'));
 const Subscription = React.lazy(() => import('./pages/Subscription'));
 const FinancePage = React.lazy(() => import('./pages/books/FinancePage'));
 const TaxDeductions = React.lazy(() => import('./pages/books/TaxDeductions'));
+const FinancialCalculators = React.lazy(() => import('./pages/books/calculators/FinancialCalculators'));
 const MoneyTracker = React.lazy(() => import('./pages/books/MoneyTracker'));
 const SimpleBilling = React.lazy(() => import('./pages/books/SimpleBilling'));
 const BillingRecords = React.lazy(() => import('./pages/books/BillingRecords'));
@@ -64,6 +66,8 @@ const PermissionManager = React.lazy(() => import('./components/PermissionManage
 const BusinessCustomization = React.lazy(() => import('./pages/BusinessCustomization'));
 
 import './App.css';
+
+const MainLayout = React.lazy(() => import('./layouts/MainLayout'));
 
 // Apply persisted dark mode before first render
 const savedDarkMode = localStorage.getItem('cliks_dark_mode');
@@ -92,14 +96,18 @@ const PageLoader = () => (
 
 function AuthenticatedApp() {
   const location = useLocation();
+  const storageOpen = location.pathname === STORAGE_PATH;
+  const contentLocation = storageOpen ? location.state?.storageBackground ?? '/books/dashboard' : location;
+  const contentPath = typeof contentLocation === 'string' ? contentLocation : contentLocation.pathname;
 
   return (
     <ProtectedRoute>
       <ErrorBoundary>
+        <Suspense fallback={<PageLoader />}>
         <MainLayout>
-            <div key={location.pathname} className="main-content-wrapper" style={{ height: '100%', width: '100%', minHeight: 0 }}>
+            <div key={contentPath} className="main-content-wrapper" style={{ height: '100%', width: '100%', minHeight: 0 }}>
               <Suspense fallback={<PageLoader />}>
-                <Routes location={location}>
+                <Routes location={contentLocation}>
                 {/* Root Redirect */}
                 <Route path="/" element={<Navigate to="/books/dashboard" replace />} />
                 <Route path="/payments" element={<Navigate to="/payments/people" replace />} />
@@ -145,6 +153,8 @@ function AuthenticatedApp() {
                 {/* Books Section */}
                 <Route path="/books/finance" element={<Navigate to="/books/accounting" replace />} />
                 <Route path="/books/tax-deductions" element={<TaxDeductions />} />
+                <Route path="/books/financial-calculators" element={<FinancialCalculators />} />
+                <Route path="/books/calculators" element={<Navigate to="/books/financial-calculators" replace />} />
                 <Route path="/books" element={<Books />} />
                 <Route path="/books/report" element={<Books />} />
                 <Route path="/books/reports" element={<Books />} />
@@ -191,7 +201,13 @@ function AuthenticatedApp() {
                 </Routes>
               </Suspense>
             </div>
+            {storageOpen && (
+              <Suspense fallback={<PageLoader />}>
+                <Routes><Route path={STORAGE_PATH} element={<StorageManagement />} /></Routes>
+              </Suspense>
+            )}
           </MainLayout>
+        </Suspense>
       </ErrorBoundary>
     </ProtectedRoute>
   );

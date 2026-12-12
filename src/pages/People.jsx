@@ -213,7 +213,7 @@ const BusinessPeople = () => {
     };
 
     // ── Queries ─────────────────────────────────────────────────────────────
-    const { data: peopleRes = [], isLoading: isPeopleLoading } = useQuery({
+    const { data: peopleRes = [], isLoading: isPeopleLoading, isError: peopleError } = useQuery({
         queryKey: ['people-list', searchTerm],
         queryFn: () => peopleService.getPeople({ search: searchTerm }),
     });
@@ -346,7 +346,7 @@ const BusinessPeople = () => {
         }
     });
 
-    const { data: transactionsRes = [], isLoading: isTxLoading } = useQuery({
+    const { data: transactionsRes = [], isLoading: isTxLoading, isError: peopleTransactionsError } = useQuery({
         queryKey: ['people-transactions-all'],
         queryFn: () => peopleService.getAllTransactions(),
     });
@@ -1008,9 +1008,7 @@ const BusinessPeople = () => {
         );
     };
 
-    const formatCurr = (val) => {
-        return formatCurrency(val);
-    };
+    const formatCurr = formatCurrency;
 
     const uniqueGroups = useMemo(() => {
         const groups = new Set(['Family', 'Friends', 'Clients', 'Vendors', 'Staff']);
@@ -1047,6 +1045,7 @@ const BusinessPeople = () => {
 
     return (
         <div className="people-page" style={{ fontFamily: "'Inter', sans-serif" }}>
+            {(peopleError || peopleTransactionsError) && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', fontSize: '0.75rem' }}>Could not refresh lending data. Values may be from the last successful load or unconfirmed zeros.</p>}
             {/* Header */}
             <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.042rem', flexWrap: 'wrap', gap: '0.68rem' }}>
                 <div data-tour="people-header">
@@ -3129,7 +3128,7 @@ const BusinessPeople = () => {
                                                                     <div key={i} style={{ padding: '0.997rem 1.133rem', background: 'white', border: '1px solid #E2E8F0', borderLeft: '4px solid #F59E0B', borderRadius: '16px', display: 'flex', flexDirection: 'column', gap: '0.453rem', boxShadow: '0 2px 4px rgba(0,0,0,0.01)' }}>
                                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                                                                             <span style={{ fontSize: '0.77rem', fontWeight: '800', color: '#334155' }}>{rem.title}</span>
-                                                                            <span style={{ fontSize: '0.861rem', fontWeight: '900', color: '#1E293B' }}>{(rem.amount !== undefined && rem.amount !== null && rem.amount !== '') ? formatCurr(rem.amount) : ''}</span>
+                                                                            <span style={{ fontSize: '0.861rem', fontWeight: '900', color: '#1E293B' }}>{formatCurr(rem.amount)}</span>
                                                                         </div>
                                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.68rem', color: '#E11D48', fontWeight: '800' }}>

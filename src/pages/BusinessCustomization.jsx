@@ -11,7 +11,6 @@ import { useQueryClient, useQuery, useMutation } from '@tanstack/react-query';
 import '../App.css';
 import { Toggle } from '../components/ui/toggle';
 import { settingsService, profileService, caService } from '../services';
-import { customPrompt } from '../utils/customConfirm';
 import { useCurrency, useLanguage } from '../context';
 
 export const GSTIN_REGEX = /^[0-9]{2}[A-Z0-9]{13}$/i;

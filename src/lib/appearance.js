@@ -11,7 +11,8 @@ export function useAppearanceSettings() {
         queryKey,
         queryFn: async () => {
             const response = await settingsService.getSettings();
-            return response?.data?.settings ?? response?.settings ?? {};
+            const data = response?.data ?? response;
+            return data?.settings ?? data ?? {};
         },
         enabled: Boolean(owner),
         staleTime: 60_000,

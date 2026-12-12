@@ -126,7 +126,7 @@ export const referralService = {
                     return c;
                 }
             }
-        } catch (e) {}
+        } catch {}
 
         let code = localStorage.getItem(STORAGE_KEYS.REFERRAL_CODE);
         if (!code) {

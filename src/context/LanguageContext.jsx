@@ -584,7 +584,7 @@ export const LanguageProvider = ({ children }) => {
                 try {
                     const parsed = JSON.parse(storedConfigRaw);
                     if (parsed && parsed.language) return parsed.language;
-                } catch (e) {}
+                } catch {}
             }
         }
         return 'EN-US';
@@ -603,7 +603,7 @@ export const LanguageProvider = ({ children }) => {
             currentConfig.language = langCode;
             localStorage.setItem('cliks_business_config', JSON.stringify(currentConfig));
             localStorage.setItem('cliks_active_config', JSON.stringify(currentConfig));
-        } catch (e) {}
+        } catch {}
         window.dispatchEvent(new CustomEvent('cliksConfigUpdated', { detail: { language: langCode } }));
     }, []);
 

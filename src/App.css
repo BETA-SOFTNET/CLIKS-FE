@@ -3597,14 +3597,16 @@ html:not([data-theme='dark']):not(.dark):not(.dark-theme) .renewals-page .dashbo
 }
 
 .book-entries-table th,
-.book-entries-table td {
+.book-entries-table td,
+.book-entries-table-header th {
     padding: 0.625rem 0.906rem;
     border-bottom: 1px solid var(--border-color);
     text-align: left;
     vertical-align: middle;
 }
 
-.book-entries-table th {
+.book-entries-table th,
+.book-entries-table-header th {
     background: var(--table-header-bg, #F8FAFC);
     color: var(--table-header-color, #64748B);
     font-size: 0.68rem;

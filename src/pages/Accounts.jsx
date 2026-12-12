@@ -1,3 +1,5 @@
+import { useCurrency } from '../context';
+import { parseEntryAmount } from '../lib/bookEntry';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { accountsService } from '../services';
 import '../App.css';
@@ -36,6 +38,7 @@ const AccountStat = (props) => {
 };
 
 const Accounts = () => {
+    const { currency, formatCurrency } = useCurrency();
     const queryClient = useQueryClient();
     const [showBalances, setShowBalances] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -43,7 +46,7 @@ const Accounts = () => {
     const [formError, setFormError] = useState('');
 
     // Fetch account data
-    const { data: accounts = [] } = useQuery({
+    const { data: accounts = [], isError } = useQuery({
         queryKey: ['accounts'],
         queryFn: async () => {
             const data = await accountsService.getAccounts();
@@ -53,7 +56,7 @@ const Accounts = () => {
                 name: acc.name || `${acc.bank} ${acc.type}`,
                 type: acc.type,
                 bank: acc.bank,
-                balance: parseFloat(acc.balance),
+                balance: parseEntryAmount(acc.balance),
                 accountNumber: acc.account_number || acc.accountNumber,
                 theme: acc.theme || THEMES[acc.type] || 'dark-blue',
                 network: acc.network || (acc.type === 'Investment' ? 'Invest' : acc.type === 'Credit Card' ? 'Card' : 'Bank'),
@@ -107,9 +110,9 @@ const Accounts = () => {
         createMutation.mutate(newAccount);
     };
 
-    const totalBalance  = accounts.reduce((s, a) => s + a.balance, 0);
-    const totalAssets   = accounts.filter(a => a.balance > 0).reduce((s, a) => s + a.balance, 0);
-    const totalLiab     = Math.abs(accounts.filter(a => a.balance < 0).reduce((s, a) => s + a.balance, 0));
+    const totalBalance  = accounts.reduce((s, a) => s + (a.balance ?? 0), 0);
+    const totalAssets   = accounts.filter(a => a.balance > 0).reduce((s, a) => s + (a.balance ?? 0), 0);
+    const totalLiab     = Math.abs(accounts.filter(a => a.balance < 0).reduce((s, a) => s + (a.balance ?? 0), 0));
 
     return (
         <div className="page-fade-in">
@@ -130,11 +133,12 @@ const Accounts = () => {
             </div>
 
             <div className="content-wrapper">
+                {(isError) && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', fontSize: '0.75rem' }}>Could not refresh accounts. Values may be from the last successful load or unconfirmed zeros.</p>}
                 {/* Stats */}
                 <div className="account-stats-grid">
-                    <AccountStat label="Net Worth"     value={showBalances ? `$${totalBalance.toLocaleString()}` : '••••••••'} subtext="Total cumulative value"  icon={Wallet}      colorClass="icon-blue"  />
-                    <AccountStat label="Total Assets"  value={showBalances ? `$${totalAssets.toLocaleString()}`  : '••••••••'} subtext="Liquid & fixed assets"   icon={TrendingUp}  colorClass="icon-green" />
-                    <AccountStat label="Liabilities"   value={showBalances ? `$${totalLiab.toLocaleString()}`   : '••••••••'} subtext="Outstanding debt"         icon={TrendingDown} colorClass="icon-red"   />
+                    <AccountStat label="Net Worth"     value={showBalances ? formatCurrency(totalBalance) : '••••••••'} subtext="Total cumulative value"  icon={Wallet}      colorClass="icon-blue"  />
+                    <AccountStat label="Total Assets"  value={showBalances ? formatCurrency(totalAssets)  : '••••••••'} subtext="Liquid & fixed assets"   icon={TrendingUp}  colorClass="icon-green" />
+                    <AccountStat label="Liabilities"   value={showBalances ? formatCurrency(totalLiab)   : '••••••••'} subtext="Outstanding debt"         icon={TrendingDown} colorClass="icon-red"   />
                 </div>
 
                 {/* Cards */}
@@ -148,7 +152,7 @@ const Accounts = () => {
                             <div className="card-balance-section">
                                 <span className="card-label">Current Balance</span>
                                 <h3 className="card-balance">
-                                    {showBalances ? `$${Math.abs(account.balance).toLocaleString()}` : '•••• •••• ••••'}
+                                    {showBalances ? formatCurrency(account.balance) : '•••• •••• ••••'}
                                 </h3>
                             </div>
                             <div className="card-details">
@@ -229,7 +233,7 @@ const Accounts = () => {
                                 </div>
 
                                 <div className="modal-field">
-                                    <label className="modal-label">Current Balance ($)</label>
+                                    <label className="modal-label">Current Balance ({currency.symbol})</label>
                                     <input
                                         type="number"
                                         className="modal-input"

@@ -1,3 +1,4 @@
+import { useCurrency } from '../context';
 import { useRef, useState } from 'react';
 import { CreditCard, Edit2, FileText, Trash2 } from 'lucide-react';
 import { formatBookEntryAmount, formatEntryDisplayDate, openBookEntry } from '../lib/bookEntry';
@@ -6,6 +7,7 @@ import BookEntryDialog from './BookEntryDialog';
 const MISSING = '\u2014';
 
 export default function BookEntriesTable({ type, entries, onDelete, isDeleting, isError = false }) {
+    const { currency } = useCurrency();
     const [viewing, setViewing] = useState(null);
     const pendingEdit = useRef(null);
     const isIncome = type === 'income';
@@ -48,7 +50,7 @@ export default function BookEntriesTable({ type, entries, onDelete, isDeleting, 
                                 <td className="entry-cell-category">
                                     <span className="entry-category" title={entry.category || undefined}>{entry.category || MISSING}</span>
                                 </td>
-                                <td className="entry-cell-date">{formatEntryDisplayDate(entry.date)}</td>
+                                <td className="entry-cell-date">{entry.date ? formatEntryDisplayDate(entry.date) : 'Not set'}</td>
                                 <td className="entry-cell-method">
                                     <div className="entry-method-inner">
                                         {entry.paymentMethod && <CreditCard size={14} aria-hidden="true" />}
@@ -56,9 +58,7 @@ export default function BookEntriesTable({ type, entries, onDelete, isDeleting, 
                                     </div>
                                 </td>
                                 <td className="entry-cell-amount">
-                                    {entry.amount == null
-                                        ? MISSING
-                                        : `${isIncome && entry.amount > 0 ? '+' : ''}${formatBookEntryAmount(isIncome ? entry.amount : -Math.abs(entry.amount))}`}
+                                    {`${isIncome && entry.amount > 0 ? '+' : ''}${formatBookEntryAmount(isIncome ? entry.amount : -Math.abs(entry.amount), currency.symbol)}`}
                                 </td>
                                 <td className="entry-cell-actions" onClick={event => event.stopPropagation()}>
                                     <div className="entry-actions-inner">
@@ -102,7 +102,7 @@ export default function BookEntriesTable({ type, entries, onDelete, isDeleting, 
                             <div className="book-entry-grid">
                                 <div>
                                     <dt className="book-entry-label">Amount</dt>
-                                    <dd>{formatBookEntryAmount(viewing.amount)}</dd>
+                                    <dd>{formatBookEntryAmount(viewing.amount, currency.symbol)}</dd>
                                 </div>
                                 <div>
                                     <dt className="book-entry-label">Date</dt>

@@ -1,3 +1,4 @@
+import { useCurrency } from '../../context';
 import React, { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { calculatorService } from '../../services';
@@ -10,6 +11,7 @@ import {
 } from "lucide-react";
 
 export function CalcPopover({ autoOpen = false, onPanelClose } = {}) {
+    const { formatCurrency } = useCurrency();
     const [open, setOpen] = useState(autoOpen);
 
     const closeCalc = () => {
@@ -989,12 +991,10 @@ export function CalcPopover({ autoOpen = false, onPanelClose } = {}) {
                                                 </div>
 
                                                 {/* Total bar */}
-                                                {state.entries.length > 0 && (
                                                     <div style={{ borderTop: `1.5px dashed ${borderCol}`, margin: '0 8px', padding: '5px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                         <span style={{ fontSize: '9px', fontWeight: '900', color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Total</span>
-                                                        <span style={{ fontSize: '14px', fontWeight: '950', color: accentColor, fontFamily: 'monospace' }}>₹{cmpTotal(state.entries).toLocaleString('en-IN')}</span>
+                                                        <span style={{ fontSize: '14px', fontWeight: '950', color: accentColor, fontFamily: 'monospace' }}>{formatCurrency(cmpTotal(state.entries))}</span>
                                                     </div>
-                                                )}
 
                                                 {/* Input row */}
                                                 <div style={{ display: 'flex', gap: '4px', padding: '6px 8px', borderTop: `1px solid ${borderCol}`, background: '#FAFAFE' }}>
@@ -1059,16 +1059,14 @@ export function CalcPopover({ autoOpen = false, onPanelClose } = {}) {
                                             </div>
 
                                             {/* Summary pills */}
-                                            {hasData && (
                                                 <div style={{ marginTop: '10px', display: 'flex', gap: '6px' }}>
                                                     <div style={{ flex: 1, background: 'white', borderRadius: '10px', padding: '6px 10px', fontSize: '10px', fontWeight: '700', color: '#475569', border: '1px solid #E0E7FF', textAlign: 'center', boxShadow: '0 1px 3px rgba(99,102,241,0.06)' }}>
-                                                        Diff&nbsp;<span style={{ color: '#6366F1', fontWeight: '900' }}>₹{diff.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                                                        Diff&nbsp;<span style={{ color: '#6366F1', fontWeight: '900' }}>{formatCurrency(diff)}</span>
                                                     </div>
                                                     <div style={{ flex: 1, background: 'white', borderRadius: '10px', padding: '6px 10px', fontSize: '10px', fontWeight: '700', color: '#475569', border: '1px solid #E0E7FF', textAlign: 'center', boxShadow: '0 1px 3px rgba(99,102,241,0.06)' }}>
-                                                        Ratio&nbsp;<span style={{ color: '#6366F1', fontWeight: '900' }}>{rightTotal ? (leftTotal / rightTotal).toFixed(2) : '-'}x</span>
+                                                        Ratio&nbsp;<span style={{ color: '#6366F1', fontWeight: '900' }}>{rightTotal && Number.isFinite(leftTotal / rightTotal) ? (leftTotal / rightTotal).toFixed(2) : '0'}x</span>
                                                     </div>
                                                 </div>
-                                            )}
                                         </motion.div>
                                     );
                                 })()}

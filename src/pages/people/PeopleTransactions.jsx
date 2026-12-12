@@ -150,17 +150,9 @@ const PeopleTransactions = () => {
         totalBorrowed: transactions.filter(t => t.type === 'borrowed').reduce((s, t) => s + Number(t.amount || 0), 0),
     };
 
-    if (isLoading) {
-        return (
-            <div className="loading-state-v2">
-                <div className="premium-loader" />
-                <p>Curating transactions...</p>
-            </div>
-        );
-    }
-
     return (
         <div className="people-transactions-page">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading lending transactions...</p>}
             <style>{premiumStyles}</style>
 
             <div className="p-header-v2">

@@ -13,16 +13,14 @@ import {
     EyeOff,
     AlertCircle
 } from 'lucide-react';
-import { apiClient } from '../api/client';
 import { useAuth } from '../context';
-import { referralService } from '../services/referralService';
 import logoPng from '../assets/cliks.png';
 import '../App.css';
 
 const Join = () => {
     const navigate = useNavigate();
     const location = useLocation();
-    const { isAuthenticated, user, mockLogin } = useAuth();
+    const { isAuthenticated, user, register } = useAuth();
 
     // 1. Capture referral parameter from URL
     const urlParams = new URLSearchParams(location.search);
@@ -56,10 +54,10 @@ const Join = () => {
 
     // c) If user clicking the link is already logged in on that browser, navigate cleanly to dashboard
     useEffect(() => {
-        if (isAuthenticated || user) {
+        if ((isAuthenticated || user) && !isSubmitting) {
             navigate('/books/dashboard', { replace: true });
         }
-    }, [isAuthenticated, user, navigate]);
+    }, [isAuthenticated, user, isSubmitting, navigate]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -84,37 +82,21 @@ const Join = () => {
         try {
             const payload = {
                 fullName: fullName.trim(),
-                businessName: companyName?.trim() || '',
+                ...(companyName.trim() ? { businessName: companyName.trim() } : {}),
                 email: email.trim().toLowerCase(),
-                password: password,
-                referralCode: referralCode?.trim() || refFromUrl || '',
+                password,
+                ...((referralCode.trim() || refFromUrl) ? { referralCode: referralCode.trim() || refFromUrl } : {}),
             };
 
-            const res = await apiClient.post('/auth/register', payload);
-            if (res && (res.status === 200 || res.status === 201 || res.data?.success)) {
-                const token = res.data?.token || res.data?.data?.token;
-                if (token) {
-                    localStorage.setItem('books_auth_token', token);
-                    localStorage.setItem('token', token);
-                    if (res.data?.user || res.data?.data?.user) {
-                        localStorage.setItem('user', JSON.stringify(res.data.user || res.data.data.user));
-                    }
-                }
-                try {
-                    sessionStorage.setItem('cliks_just_registered_email', email.trim().toLowerCase());
-                } catch {
-                    // ignore sessionStorage issues
-                }
-                setSuccessMsg('Account created successfully! Welcome to Cliks.');
-                setTimeout(() => {
-                    navigate('/books/dashboard', { replace: true });
-                }, 800);
+            const { authenticated } = await register(payload);
+            if (authenticated) {
+                navigate('/books/dashboard', { replace: true });
             } else {
-                setErrorMsg(res?.data?.message || 'Registration failed. Please check your details.');
-                setIsSubmitting(false);
+                setSuccessMsg('Account created successfully. Sign in to open your profile.');
             }
+            setIsSubmitting(false);
         } catch (err) {
-            console.error('[Join] Registration error:', err);
+            console.error('[Join] Registration failed:', err?.message);
             const msg = err.response?.data?.message || err.message || 'Registration failed. Please try again.';
             setErrorMsg(msg);
             setIsSubmitting(false);
@@ -360,6 +342,23 @@ const Join = () => {
                             >
                                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                             </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label htmlFor="registration-business-name" style={{ display: 'block', fontSize: '0.725rem', fontWeight: '750', color: '#334155', marginBottom: '0.363rem' }}>
+                            Business Name (optional)
+                        </label>
+                        <div style={{ position: 'relative' }}>
+                            <Building2 size={18} style={{ position: 'absolute', left: '0.906rem', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
+                            <input
+                                id="registration-business-name"
+                                type="text"
+                                autoComplete="organization"
+                                value={companyName}
+                                onChange={(e) => setCompanyName(e.target.value)}
+                                style={{ width: '100%', padding: '0.725rem 0.906rem 0.725rem 2.492rem', borderRadius: '14px', border: '1.5px solid #E2E8F0', fontSize: '0.816rem', boxSizing: 'border-box' }}
+                            />
                         </div>
                     </div>
 

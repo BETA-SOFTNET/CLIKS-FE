@@ -14,6 +14,7 @@ const CALC_W    = 400;  // Docked drawer width
 
 const MainLayout = ({ children }) => {
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+    const [isReferralOpen, setIsReferralOpen] = useState(false);
     const wasMobileRef = useRef(typeof window !== 'undefined' ? window.innerWidth <= 768 : false);
 
     useEffect(() => {
@@ -40,7 +41,6 @@ const MainLayout = ({ children }) => {
         };
     }, []);
     const [isAuditOpen,   setIsAuditOpen]   = useState(false);
-    const [isReferralOpen, setIsReferralOpen] = useState(false);
     const [isToolbarOpen, setIsToolbarOpen] = useState(false);
     const [isCalcOpen,    setIsCalcOpen]    = useState(false); // lifted here
     const [isLauncherOpen, setIsLauncherOpen] = useState(false);

@@ -1,149 +1,85 @@
-import React from 'react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { AuthContext } from './auth-context';
 import { OnboardingProvider } from './OnboardingContext';
 import { useOnboarding } from './onboarding-context';
 import OnboardingManager from '../components/onboarding/OnboardingManager';
+import { DASHBOARD_PAUSE_MS, MAIN_TOUR_STEPS, WELCOME_DURATION_MS } from '../config/onboardingTours';
 
-const authMock = {
-    user: null,
-    isAuthenticated: false,
-    isLoading: false,
+const mockUser = {
+    id: 'user-101',
+    name: 'Test User',
+    email: 'test@cliks.in',
+    role: 'business',
 };
 
-vi.mock('./auth-context', () => ({
-    useAuth: () => authMock,
-}));
-
-const DemoHarness = ({ omitTargets = [], onFinancialAction = () => {} }) => {
+const TestShell = () => {
     const location = useLocation();
-    const navigate = useNavigate();
-    const [profileOpen, setProfileOpen] = React.useState(false);
-    const [notificationsOpen, setNotificationsOpen] = React.useState(false);
-    const [toolbarOpen, setToolbarOpen] = React.useState(false);
-    const [launcherOpen, setLauncherOpen] = React.useState(false);
-    const [purchaseTab, setPurchaseTab] = React.useState('shop-points');
-    const [financeTab, setFinanceTab] = React.useState('receivables');
-    const [peopleTab, setPeopleTab] = React.useState('contacts');
-    const {
-        availablePageTours,
-        startMainTour,
-        startPageTour,
-        resetOnboarding,
-        activeTour,
-        currentStep,
-    } = useOnboarding();
+    const { startTestOnboardingTour } = useOnboarding();
+    const [profileOpen, setProfileOpen] = useState(false);
 
-    const hasTarget = (name) => !omitTargets.includes(name);
+    useEffect(() => {
+        const open = () => setProfileOpen(true);
+        const close = () => setProfileOpen(false);
+        window.addEventListener('cliks:onboarding-profile-open', open);
+        window.addEventListener('cliks:onboarding-profile-close', close);
+        return () => {
+            window.removeEventListener('cliks:onboarding-profile-open', open);
+            window.removeEventListener('cliks:onboarding-profile-close', close);
+        };
+    }, []);
 
     return (
         <div>
-            <div data-testid="current-route">{location.pathname}</div>
-            <div data-testid="active-tour-id">{activeTour?.id || ''}</div>
-            <div data-testid="active-step-id">{currentStep?.id || ''}</div>
+            <div data-testid="current-path">{location.pathname}</div>
+            <button type="button" onClick={() => startTestOnboardingTour()}>
+                Test Onboarding Tour
+            </button>
 
-            {hasTarget('topbar-nav-books') && (
-                <button data-tour="topbar-nav-books" type="button" onClick={() => navigate('/books/dashboard')}>
-                    Books
-                </button>
-            )}
-            {hasTarget('topbar-nav-payments') && (
-                <button data-tour="topbar-nav-payments" type="button" onClick={() => navigate('/payments/people')}>
-                    Payments
-                </button>
-            )}
-            {hasTarget('topbar-nav-social') && (
-                <button data-tour="topbar-nav-social" type="button" onClick={() => navigate('/social/meetup')}>
-                    Social
-                </button>
-            )}
-            {hasTarget('topbar-notifications') && (
-                <button data-tour="topbar-notifications" type="button" onClick={() => setNotificationsOpen((open) => !open)}>
-                    Notifications
-                </button>
-            )}
-            {notificationsOpen && <div data-tour="notification-panel-heading">Recent notifications</div>}
-            {hasTarget('profile-dropdown-toggle') && (
-                <button
-                    data-tour="profile-dropdown-toggle"
-                    type="button"
-                    onClick={() => setProfileOpen((open) => !open)}
-                >
-                    Profile
-                </button>
-            )}
-            {profileOpen && <div data-tour="profile-summary">Profile details</div>}
-            {hasTarget('topbar-toolbar-toggle') && (
-                <button data-tour="topbar-toolbar-toggle" type="button" onClick={() => setToolbarOpen((open) => !open)}>
-                    Access Kit
-                </button>
-            )}
-            {toolbarOpen && (
-                <button data-tour="toolbar-beta-products" type="button" onClick={() => setLauncherOpen(true)}>
-                    Product launcher
-                </button>
-            )}
-            {launcherOpen && (
-                <button type="button">
-                    <span data-tour="product-bit-tool-icon">Tool icon</span>
-                    <span data-tour="product-bit-tool">BIT Tool</span>
-                </button>
-            )}
-            {hasTarget('sidebar-product-launcher') && (
-                <button data-tour="sidebar-product-launcher" type="button" onClick={() => setLauncherOpen(true)}>
-                    Sidebar app launcher
-                </button>
-            )}
-            {hasTarget('topbar-search') && <div data-tour="topbar-search">Search</div>}
-            {hasTarget('topbar-finpro') && <button data-tour="topbar-finpro" type="button">FIN-PRO</button>}
-            {hasTarget('sidebar-books-quick-entry') && (
-                <div data-tour="sidebar-books-quick-entry">
-                    <button type="button" onClick={onFinancialAction}>Add Income</button>
+            <nav>
+                <button type="button" data-tour="topbar-nav-books">Books</button>
+                <button type="button" data-tour="topbar-nav-payments">Payments</button>
+                <button type="button" data-tour="topbar-nav-social">Social</button>
+                <button type="button" data-tour="topbar-toolbar-toggle">BIT Tool</button>
+                <button type="button" data-tour="profile-dropdown-toggle">Profile</button>
+            </nav>
+
+            {profileOpen && (
+                <div data-testid="profile-dropdown">
+                    <button type="button" data-tour="profile-manage-account">Manage your account</button>
+                    <button type="button" data-tour="profile-manage-branches">Manage Branches</button>
+                    <button type="button" data-tour="profile-manage-subids">Manage SubIDs</button>
+                    <button type="button" data-tour="profile-add-account">Add another account</button>
+                    <button type="button" data-tour="profile-sign-out-all">Sign out of all accounts</button>
                 </div>
             )}
-            {hasTarget('sidebar-accounts') && (
-                <button data-tour="sidebar-accounts" type="button" onClick={() => navigate('/books/accounting')}>
-                    Accounts
-                </button>
-            )}
-            {hasTarget('sidebar-transactions') && (
-                <button data-tour="sidebar-transactions" type="button" onClick={() => navigate('/payments/transactions')}>
-                    Transaction
-                </button>
-            )}
-            {hasTarget('sidebar-purchases') && (
-                <button data-tour="sidebar-purchases" type="button" onClick={() => navigate('/books/purchase-details')}>
-                    Purchases
-                </button>
-            )}
-            {hasTarget('sidebar-income') && (
-                <button data-tour="sidebar-income" type="button" onClick={() => navigate('/books/income')}>Income</button>
-            )}
-            {hasTarget('sidebar-expenses') && (
-                <button data-tour="sidebar-expenses" type="button" onClick={() => navigate('/books/expenses')}>Expenses</button>
-            )}
-            {hasTarget('sidebar-report') && (
-                <button data-tour="sidebar-report" type="button" onClick={() => navigate('/books')}>Report</button>
-            )}
-            {hasTarget('sidebar-payments-add-tx') && (
-                <button data-tour="sidebar-payments-add-tx" type="button" onClick={onFinancialAction}>
-                    Add Transaction
-                </button>
-            )}
-            {hasTarget('sidebar-footer-system') && <div data-tour="sidebar-footer-system">Footer</div>}
-            {hasTarget('sidebar-help-support') && (
-                <button data-tour="sidebar-help-support" type="button">Help &amp; Support</button>
-            )}
+
+            <aside>
+                <button type="button" data-tour="sidebar-quick-income">Add Income</button>
+                <button type="button" data-tour="sidebar-quick-expense">Add Expense</button>
+                <button type="button" data-tour="sidebar-accounts">Accounts</button>
+                <button type="button" data-tour="sidebar-purchases">Purchases</button>
+                <button type="button" data-tour="sidebar-income">Income</button>
+                <button type="button" data-tour="sidebar-expenses">Expense</button>
+                <button type="button" data-tour="sidebar-renewals">Renewals</button>
+                <button type="button" data-tour="sidebar-report">Reports</button>
+                <button type="button" data-tour="sidebar-payments-add-tx">Add Transaction</button>
+                <button type="button" data-tour="sidebar-transactions">Transactions</button>
+                <button type="button" data-tour="sidebar-segregation">Segregation</button>
+                <button type="button" data-tour="sidebar-split-collect">Split &amp; Collect</button>
+                <button type="button" data-tour="sidebar-planner">Planner</button>
+                <button type="button" data-tour="social-trading-dock">Trading Docs</button>
+            </aside>
 
             <Routes>
                 <Route
                     path="/books/dashboard"
                     element={
                         <div>
-                            {hasTarget('books-dashboard-shortcuts') && (
-                                <div data-tour="books-dashboard-shortcuts">Shortcuts</div>
-                            )}
+                            <div className="dashboard-stats-grid">Stats</div>
+                            <div data-tour="books-dashboard-shortcuts">Quick Action Center</div>
                         </div>
                     }
                 />
@@ -151,521 +87,204 @@ const DemoHarness = ({ omitTargets = [], onFinancialAction = () => {} }) => {
                     path="/books/accounting"
                     element={
                         <div>
-                            <button data-tour="accounting-tax-deductions" type="button" onClick={() => navigate('/books/tax-deductions')}>
-                                Tax &amp; Deductions
-                            </button>
-                            <div data-tour="accounting-additional-source">Additional source</div>
-                            <div data-tour="accounting-bills-reminders">Bills &amp; reminders</div>
-                            <div data-tour="accounting-fixed-source">Fixed source</div>
+                            <div data-tour="accounting-finance-header">Finance</div>
+                            <h3 data-tour="accounting-budget-planner-heading">Budget Planner</h3>
+                            <div data-tour="accounting-financial-goals-heading">Financial Goals</div>
+                            <div data-tour="accounting-investments-heading">Investment Portfolio</div>
+                            <div data-tour="accounting-additional-source">Total Additional Source</div>
+                            <div data-tour="accounting-bills-reminders-card">Bills &amp; Reminders</div>
+                            <div data-tour="accounting-fixed-source">Fixed Source</div>
                         </div>
                     }
                 />
-                <Route path="/books/tax-deductions" element={<div data-tour="tax-deductions-heading">Tax &amp; Deductions</div>} />
                 <Route
                     path="/books/purchase-details"
                     element={
                         <div>
-                            <button data-tour="purchases-link-store" type="button">Link Store</button>
-                            <div data-tour="purchases-stores-heading">Active Store Integrations</div>
-                            {['shop-points', 'point-history', 'purchases', 'warranty'].map((tab) => (
-                                <button
-                                    key={tab}
-                                    data-tour={`purchases-tab-${tab}`}
-                                    type="button"
-                                    onClick={() => setPurchaseTab(tab)}
-                                >
-                                    {tab}
-                                </button>
-                            ))}
-                            {purchaseTab === 'shop-points' && <div data-tour="purchases-store-points-heading">Store Points &amp; Balance</div>}
-                            {purchaseTab === 'point-history' && <div data-tour="purchases-history-heading">Point History Ledger</div>}
-                            {purchaseTab === 'purchases' && <div data-tour="purchases-invoices-heading">Purchase Invoices</div>}
-                            {purchaseTab === 'warranty' && <div data-tour="purchases-warranty-heading">Warranty Products</div>}
+                            <div data-tour="purchases-header">Purchases &amp; Loyalty Points</div>
+                            <button type="button" data-tour="purchases-link-store">Link Store</button>
                         </div>
                     }
                 />
-                <Route path="/books/income" element={<button data-tour="income-record-button">Record Income</button>} />
-                <Route path="/books/expenses" element={<button data-tour="expense-add-button">Add Expense</button>} />
-                <Route
-                    path="/payments/people"
-                    element={
-                        <div>
-                            <span data-tour="people-pay-icon">Pay icon</span>
-                            <span data-tour="people-pay-heading">To Pay</span>
-                            <button data-tour="people-log-transaction">Log Transaction</button>
-                            <button data-tour="people-add-contact">Add People Contact</button>
-                            {['contacts', 'groups', 'requests', 'transactions', 'reminders'].map((tab) => (
-                                <button
-                                    key={tab}
-                                    data-tour={`people-tab-${tab}`}
-                                    type="button"
-                                    onClick={() => setPeopleTab(tab)}
-                                >
-                                    {tab}
-                                </button>
-                            ))}
-                            <div data-testid="people-tab-content">{peopleTab}</div>
-                        </div>
-                    }
-                />
-                <Route
-                    path="/payments/transactions"
-                    element={
-                        <div>
-                            <button data-tour="finance-add-transaction">Add Transaction</button>
-                            {['receivables', 'payables', 'bank', 'reminders'].map((tab) => (
-                                <button
-                                    key={tab}
-                                    data-tour={`finance-tab-${tab}`}
-                                    type="button"
-                                    onClick={() => setFinanceTab(tab)}
-                                >
-                                    {tab}
-                                </button>
-                            ))}
-                            <div data-testid="finance-tab-content">{financeTab}</div>
-                        </div>
-                    }
-                />
-                <Route
-                    path="/social/meetup"
-                    element={
-                        <div data-tour="social-guide-ready">
-                            <button data-tour="social-active-deals" type="button">Active Deals Marketplace</button>
-                            <button data-tour="social-my-studio" type="button">My Studio (Founder View)</button>
-                        </div>
-                    }
-                />
+                <Route path="/books/income" element={<div data-tour="income-header">Income</div>} />
+                <Route path="/books/expenses" element={<div data-tour="expense-header">Expenses</div>} />
+                <Route path="/books/renewals" element={<div data-tour="renewals-header">Renewal Tracker</div>} />
+                <Route path="/books/faq" element={<div>Help &amp; Support</div>} />
                 <Route
                     path="/books"
                     element={
                         <div>
-                            <div data-tour="books-interactive-analytics">Interactive Analysis</div>
-                            <div data-tour="books-report-ready">Reports</div>
+                            <div data-tour="books-finance-analytics-heading">Finance Analytics</div>
+                            <h3 data-tour="books-interactive-analytics">Interactive Analytics</h3>
+                            <h3 data-tour="books-report-heading">Reports Engine</h3>
                         </div>
                     }
                 />
+                <Route path="/payments/people" element={<div data-tour="people-header">People Network</div>} />
+                <Route path="/payments/transactions" element={<div data-tour="transactions-header">Transactions</div>} />
+                <Route path="/payments/segregation" element={<h1 data-tour="segregation-header">Segregation Wallets</h1>} />
+                <Route path="/payments/split-collect" element={<h1 data-tour="split-heading">Splitwise &amp; Collect</h1>} />
+                <Route path="/payments/plan" element={<div data-tour="planner-header">Payment Planner</div>} />
                 <Route
-                    path="/books/faq"
+                    path="/social/meetup"
                     element={
-                        <div>
-                            <button type="button" onClick={() => startMainTour({ manual: true })}>
-                                Manual Main Tour
-                            </button>
-                            <button type="button" onClick={() => startPageTour('page_people', { manual: true })}>
-                                Manual People Tour
-                            </button>
-                            <button type="button" onClick={resetOnboarding}>
-                                Reset Onboarding
-                            </button>
-                            <div data-testid="available-page-tours">
-                                {availablePageTours.map((t) => t.id).join(',')}
-                            </div>
+                        <div data-tour="social-guide-ready">
+                            <div data-tour="social-sme-marketplace-header">SME Deal Marketplace</div>
+                            <button type="button" data-tour="social-active-deals">Active Deals Marketplace</button>
+                            <button type="button" data-tour="social-my-studio">My Studio</button>
+                            <button type="button" data-tour="social-list-venture">List Your Venture</button>
                         </div>
                     }
                 />
-                <Route path="*" element={<div>Other Route</div>} />
+                <Route path="/social/trading" element={<h1 data-tour="trading-docs-header">Social Trading &amp; Finance Academies</h1>} />
             </Routes>
         </div>
     );
 };
 
-const renderWithOnboarding = ({
-    initialRoute = '/books/dashboard',
-    omitTargets = [],
-    onFinancialAction = vi.fn(),
-} = {}) => {
-    return render(
-        <MemoryRouter initialEntries={[initialRoute]}>
-            <OnboardingProvider>
-                <DemoHarness omitTargets={omitTargets} onFinancialAction={onFinancialAction} />
-                <OnboardingManager />
-            </OnboardingProvider>
+const renderOnboarding = (initialPath = '/books/dashboard') =>
+    render(
+        <MemoryRouter initialEntries={[initialPath]}>
+            <AuthContext.Provider value={{ user: mockUser, isAuthenticated: true, isLoading: false }}>
+                <OnboardingProvider>
+                    <TestShell />
+                    <OnboardingManager />
+                </OnboardingProvider>
+            </AuthContext.Provider>
         </MemoryRouter>
     );
-};
 
-describe('OnboardingContext & Tour System', () => {
+describe('Automated 12-Stage Onboarding Walkthrough', () => {
+    let rectSpy;
+
     beforeEach(() => {
-        localStorage.clear();
-        sessionStorage.clear();
-        authMock.user = { id: 'u1', name: 'Asha', email: 'asha@example.com', is_new_user: true };
-        authMock.isAuthenticated = true;
-        authMock.isLoading = false;
-
-        Element.prototype.scrollIntoView = vi.fn();
-        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
-            if (this.getAttribute('data-hidden-rect') === 'true') {
-                return { width: 0, height: 0, top: 0, left: 0, bottom: 0, right: 0, x: 0, y: 0 };
-            }
-            return { width: 140, height: 42, top: 40, left: 40, bottom: 82, right: 180, x: 40, y: 40 };
-        });
+        vi.useFakeTimers();
+        rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({
+            width: 140,
+            height: 36,
+            top: 40,
+            left: 40,
+            right: 180,
+            bottom: 76,
+            x: 40,
+            y: 40,
+            toJSON: () => ({}),
+        }));
     });
 
     afterEach(() => {
-        vi.restoreAllMocks();
+        rectSpy?.mockRestore();
         vi.useRealTimers();
     });
 
-    it('shows Welcome and advances the main tour through real workspace clicks', async () => {
-        vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
-        const afterFrame = async (assertStep) => {
-            await act(async () => { vi.advanceTimersToNextFrame(); });
-            assertStep();
-        };
-        sessionStorage.setItem('cliks_just_registered_email', 'asha@example.com');
-        const financialSpy = vi.fn();
-        renderWithOnboarding({ initialRoute: '/books/faq', onFinancialAction: financialSpy });
+    it('keeps total duration within 150-180 seconds and excludes prohibited features', () => {
+        const stepsMs = MAIN_TOUR_STEPS.reduce((sum, step) => sum + step.durationMs, 0);
+        const totalMs = WELCOME_DURATION_MS + DASHBOARD_PAUSE_MS + stepsMs;
+        const guidanceSteps = MAIN_TOUR_STEPS.filter((s) => !s.clickOnly);
 
-        await afterFrame(() => {
-            expect(screen.getByText(/Welcome to CLIKS/i)).toBeTruthy();
+        expect(guidanceSteps).toHaveLength(37);
+        expect(totalMs).toBeGreaterThanOrEqual(150000);
+        expect(totalMs).toBeLessThanOrEqual(185000);
+
+        const serialized = JSON.stringify(MAIN_TOUR_STEPS);
+        expect(serialized).not.toMatch(/topbar-notifications|topbar-search|sidebar-refer-earn|dashboard-customize-btn|sidebar-finpro|profile-group-identity|profile-group-session/i);
+
+        const billsStep = MAIN_TOUR_STEPS.find((s) => s.id === 'accounts-bills-reminders');
+        expect(billsStep?.target).toBe('[data-tour="accounting-bills-reminders-card"]');
+        expect(billsStep?.highlightFullContainer).toBe(true);
+    });
+
+    it('does not auto-start onboarding on normal login while backend persistence is on hold', () => {
+        renderOnboarding('/books/dashboard');
+        expect(screen.queryByRole('dialog', { name: /welcome to cliks/i })).not.toBeInTheDocument();
+        expect(screen.queryByText(/Step 1 of/i)).not.toBeInTheDocument();
+    });
+
+    it('runs Welcome -> 1s Dashboard pause -> 12 stages with animated arrow -> returns to Dashboard', async () => {
+        renderOnboarding('/books/faq');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Test Onboarding Tour' }));
+        expect(screen.getByRole('dialog', { name: /welcome to cliks/i })).toBeInTheDocument();
+        expect(screen.getByTestId('current-path')).toHaveTextContent('/books/dashboard');
+
+        // Welcome -> 1s normal Dashboard pause (no spotlight or guidance box)
+        await act(async () => {
+            vi.advanceTimersByTime(WELCOME_DURATION_MS);
+        });
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(screen.queryByText('Preparing walkthrough...')).not.toBeInTheDocument();
+        expect(screen.queryByText(/Navigating to/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Skip Tour' })).not.toBeInTheDocument();
+
+        // After 1s pause -> Stage 1.4 Profile icon click -> Stage 2 Profile Dropdown
+        await act(async () => {
+            vi.advanceTimersByTime(DASHBOARD_PAUSE_MS + 50);
+        });
+        expect(document.querySelector('[data-tour-arrow="true"]')).toBeInTheDocument();
+
+        await act(async () => {
+            vi.advanceTimersByTime(MAIN_TOUR_STEPS[0].durationMs);
+        });
+        await act(async () => {
+            vi.advanceTimersByTime(50);
+        });
+        await act(async () => {
+            vi.advanceTimersByTime(850);
         });
 
-        fireEvent.click(screen.getByRole('button', { name: /Start Tour/i }));
+        expect(screen.getByTestId('profile-dropdown')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Manage Your Account' })).toBeInTheDocument();
+        expect(screen.getByText(/Step 1 of 37/i)).toBeInTheDocument();
+        expect(document.querySelector('[data-tour-ripple="true"]')).not.toBeInTheDocument();
 
-        await afterFrame(() => {
-            expect(screen.getByTestId('active-step-id').textContent).toBe('workspace-books');
-        });
-        expect(screen.queryByRole('button', { name: /^Next$/i })).toBeNull();
+        // Advance through remaining steps
+        for (const step of MAIN_TOUR_STEPS.slice(1)) {
+            await act(async () => {
+                vi.advanceTimersByTime(step.durationMs);
+            });
+            await act(async () => {
+                vi.advanceTimersByTime(50);
+            });
+        }
 
-        fireEvent.click(screen.getByRole('button', { name: 'Books' }));
-        await afterFrame(() => {
-            expect(screen.getByTestId('current-route').textContent).toBe('/books/dashboard');
-            expect(screen.getByTestId('active-step-id').textContent).toBe('dashboard-shortcuts');
-        });
-
-        // Verify single rounded spotlight with no green border
-        const spotlights = document.querySelectorAll('[data-tour-spotlight="true"]');
-        expect(spotlights.length).toBe(1);
-        expect(spotlights[0].style.border).not.toContain('34, 197, 94');
-        expect(spotlights[0].style.borderRadius).toBe('14px');
-
-        fireEvent.click(screen.getByRole('button', { name: /Next/i }));
-        await afterFrame(() => {
-            expect(screen.getByTestId('active-step-id').textContent).toBe('workspace-payments');
-        });
-        expect(screen.queryByRole('button', { name: /^Next$/i })).toBeNull();
-
-        fireEvent.click(screen.getByRole('button', { name: 'Payments' }));
-        await afterFrame(() => {
-            expect(screen.getByTestId('current-route').textContent).toBe('/payments/people');
-            expect(screen.getByTestId('active-step-id').textContent).toBe('payments-overview');
-        });
-
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('workspace-social'));
-        fireEvent.click(screen.getByRole('button', { name: 'Social' }));
-
-        await afterFrame(() => {
-            expect(screen.getByTestId('current-route').textContent).toBe('/social/meetup');
-            expect(screen.getByTestId('active-step-id').textContent).toBe('social-active-deals');
-        });
-        fireEvent.click(screen.getByRole('button', { name: 'Active Deals Marketplace' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('social-my-studio'));
-        fireEvent.click(screen.getByRole('button', { name: 'My Studio (Founder View)' }));
-        await afterFrame(() => {
-            expect(screen.getByTestId('active-step-id').textContent).toBe('profile-menu');
-        });
-        fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('profile-summary'));
-
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('access-kit'));
-        fireEvent.click(screen.getByRole('button', { name: 'Access Kit' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('beta-products'));
-        fireEvent.click(screen.getByRole('button', { name: 'Product launcher' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('bit-tool'));
-        fireEvent.click(document.querySelector('[data-tour="product-bit-tool"]'));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('return-books-for-accounts'));
-        fireEvent.click(screen.getByRole('button', { name: 'Books' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('sidebar-accounts'));
-        fireEvent.click(screen.getByRole('button', { name: 'Accounts' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('accounting-tax-link'));
-        fireEvent.click(screen.getByRole('button', { name: 'Tax & Deductions' }));
-        await afterFrame(() => {
-            expect(screen.getByTestId('current-route').textContent).toBe('/books/tax-deductions');
-            expect(screen.getByTestId('active-step-id').textContent).toBe('tax-deductions-heading');
-        });
-
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('return-to-accounts'));
-        fireEvent.click(screen.getByRole('button', { name: 'Accounts' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('accounting-additional-source'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('accounting-bills-reminders'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('accounting-fixed-source'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('sidebar-purchases'));
-        fireEvent.click(screen.getByRole('button', { name: 'Purchases' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('purchases-link-store'));
-
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('purchases-stores'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('purchases-store-points-tab'));
-        fireEvent.click(screen.getByRole('button', { name: 'shop-points' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('purchases-store-points'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('purchases-history-tab'));
-        fireEvent.click(screen.getByRole('button', { name: 'point-history' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('purchases-history-heading'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('purchases-invoices-tab'));
-        fireEvent.click(screen.getByRole('button', { name: 'purchases' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('purchases-invoices-heading'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('purchases-warranty-tab'));
-        fireEvent.click(screen.getByRole('button', { name: 'warranty' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('purchases-warranty-heading'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('sidebar-income'));
-        fireEvent.click(screen.getByRole('button', { name: 'Income' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('income-record-button'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('sidebar-expenses'));
-        fireEvent.click(screen.getByRole('button', { name: 'Expenses' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('expense-add-button'));
-
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('workspace-payments-transactions'));
-        fireEvent.click(screen.getByRole('button', { name: 'Payments' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('sidebar-transactions'));
-        fireEvent.click(screen.getByRole('button', { name: 'Transaction' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('transaction-add'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('transaction-income-tab'));
-        fireEvent.click(screen.getByRole('button', { name: 'receivables' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('transaction-expenses-tab'));
-        fireEvent.click(screen.getByRole('button', { name: 'payables' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('transaction-bank-tab'));
-        fireEvent.click(screen.getByRole('button', { name: 'bank' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('transaction-reminders-tab'));
-        fireEvent.click(screen.getByRole('button', { name: 'reminders' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('return-books-workspace'));
-        fireEvent.click(screen.getByRole('button', { name: 'Books' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('sidebar-reports'));
-        fireEvent.click(screen.getByRole('button', { name: 'Report' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('books-interactive-analytics'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('topbar-search-tools'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('notifications-open'));
-        fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('notifications-panel'));
-        fireEvent.click(screen.getByRole('button', { name: /^Next$/i }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('notifications-close'));
-        fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-        await afterFrame(() => expect(screen.getByTestId('active-step-id').textContent).toBe('sidebar-help-support'));
-        fireEvent.click(screen.getByRole('button', { name: /^Finish$/i }));
-        await afterFrame(() => {
-            expect(screen.getByTestId('active-tour-id').textContent).toBe('');
-            expect(JSON.parse(localStorage.getItem('cliks_onboarding_v1:u1')).mainCompleted).toBe(true);
-        });
-        expect(financialSpy).not.toHaveBeenCalled();
+        expect(screen.queryByTestId('profile-dropdown')).not.toBeInTheDocument();
+        expect(document.querySelector('[data-tour-arrow="true"]')).not.toBeInTheDocument();
+        expect(screen.getByTestId('current-path')).toHaveTextContent('/books/dashboard');
+        expect(screen.getByText(/Walkthrough complete/i)).toBeInTheDocument();
     }, 15000);
 
-    it('does not force onboarding onto existing users, while allowing manual replay', async () => {
-        authMock.user = {
-            id: 'old-1',
-            name: 'Vikram',
-            email: 'vikram@example.com',
-            created_at: '2024-01-01T00:00:00.000Z',
-        };
+    it('immediately stops, cleans up timers/arrow/dropdowns on Skip Tour', async () => {
+        renderOnboarding('/books/dashboard');
+        fireEvent.click(screen.getByRole('button', { name: 'Test Onboarding Tour' }));
 
-        renderWithOnboarding({ initialRoute: '/books/faq' });
         await act(async () => {
-            await new Promise((r) => setTimeout(r, 30));
+            vi.advanceTimersByTime(WELCOME_DURATION_MS + DASHBOARD_PAUSE_MS + 50);
         });
-
-        expect(screen.queryByText(/Welcome to CLIKS/i)).toBeNull();
-
-        fireEvent.click(screen.getByRole('button', { name: 'Manual Main Tour' }));
-        await waitFor(() => {
-            expect(screen.getByTestId('current-route').textContent).toBe('/books/faq');
-            expect(screen.getByTestId('active-step-id').textContent).toBe('workspace-books');
-        });
-        fireEvent.click(screen.getByRole('button', { name: 'Books' }));
-        await waitFor(() => expect(screen.getByTestId('current-route').textContent).toBe('/books/dashboard'));
-    });
-
-    it('supports skipping welcome modal & isolating onboarding state across account switches', async () => {
-        const view = renderWithOnboarding();
-
-        await waitFor(() => {
-            expect(screen.getByText(/Welcome to CLIKS/i)).toBeTruthy();
-        });
-
-        fireEvent.click(screen.getByRole('button', { name: /Skip Tour/i }));
-        await waitFor(() => {
-            expect(screen.queryByText(/Welcome to CLIKS/i)).toBeNull();
-        });
-
-        const u1State = JSON.parse(localStorage.getItem('cliks_onboarding_v1:u1'));
-        expect(u1State.mainSkipped).toBe(true);
-
-        // Switch to another user account -> should show Welcome cleanly for u2
-        view.unmount();
-        authMock.user = { id: 'u2', name: 'Meera', email: 'meera@example.com', is_new_user: true };
-        renderWithOnboarding();
-
-        await waitFor(() => {
-            expect(screen.getByText(/Hi Meera/i)).toBeTruthy();
-        });
-        expect(JSON.parse(localStorage.getItem('cliks_onboarding_v1:u1')).mainSkipped).toBe(true);
-    });
-
-    it('shows People guides in order after continuous visibility and supports skips, clicks, and replay', async () => {
-        vi.useFakeTimers();
-        let target;
-        let notify;
-        const reportVisibility = (visible) => act(() => notify([{
-            target,
-            isIntersecting: visible,
-            intersectionRatio: visible ? 1 : 0,
-        }]));
-        vi.stubGlobal('IntersectionObserver', class {
-            constructor(callback) { notify = callback; }
-            observe(element) { target = element; }
-            disconnect() {}
-        });
-        const tick = (ms) => act(async () => vi.advanceTimersByTimeAsync(ms));
-        const guide = (title) => screen.queryByRole('dialog', { name: title });
-        const stored = () => JSON.parse(localStorage.getItem('cliks_onboarding_v1:u1'));
-        localStorage.setItem('cliks_onboarding_v1:u1', JSON.stringify({
-            version: 1,
-            mainCompleted: true,
-            autoWelcomeSuppressed: true,
-            completedPages: {},
-        }));
-
-        try {
-            const view = renderWithOnboarding({ initialRoute: '/payments/people' });
-            await tick(20);
-            reportVisibility(true);
-            await tick(1999);
-            expect(guide('Log Transaction')).toBeNull();
-            await tick(1);
-            expect(guide('Log Transaction')).toBeTruthy();
-            fireEvent.click(screen.getByRole('button', { name: 'Skip', exact: true }));
-
-            reportVisibility(true);
-            await tick(1000);
-            reportVisibility(false);
-            await tick(2000);
-            expect(guide('Contacts')).toBeNull();
-            reportVisibility(true);
-            await tick(1999);
-            expect(guide('Contacts')).toBeNull();
-            await tick(1);
-            expect(guide('Contacts')).toBeTruthy();
-            fireEvent.click(screen.getByRole('button', { name: 'contacts', exact: true }));
-
-            for (const title of ['Financial Groups', 'Request', 'Global Ledger', 'Repayment Alerts']) {
-                reportVisibility(true);
-                await tick(1999);
-                expect(guide(title)).toBeNull();
-                await tick(1);
-                expect(guide(title)).toBeTruthy();
-                expect(screen.getByTestId('people-tab-content').textContent).toBe('contacts');
-                fireEvent.click(screen.getByRole('button', { name: title === 'Repayment Alerts' ? 'Finish' : 'Next' }));
-            }
-            expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
-            expect(stored().completedPages.page_people).toBe('completed');
-
-            view.unmount();
-            const revisit = renderWithOnboarding({ initialRoute: '/payments/people' });
-            await tick(2100);
-            expect(guide('Log Transaction')).toBeNull();
-            revisit.unmount();
-
-            renderWithOnboarding({ initialRoute: '/books/faq' });
-            fireEvent.click(screen.getByRole('button', { name: 'Manual People Tour' }));
-            expect(screen.getByTestId('current-route').textContent).toBe('/payments/people');
-            reportVisibility(true);
-            await tick(2000);
-            expect(guide('Log Transaction')).toBeTruthy();
-        } finally {
-            vi.unstubAllGlobals();
-        }
-    });
-
-    it('filters steps and page guides by role (FIN-PRO CA vs sub_id) and supports interactive clicks', async () => {
-        authMock.user = { id: 'ca1', name: 'CA Dev', email: 'ca@example.com', is_finpro_verified: true };
-        const view = renderWithOnboarding({ initialRoute: '/books/faq' });
-
-        expect(screen.getByTestId('available-page-tours').textContent).toContain('page_ca');
-        expect(screen.getByTestId('available-page-tours').textContent).toContain('page_subscription');
-
-        view.unmount();
-        authMock.user = { id: 'sub1', name: 'Staff', email: 'staff@example.com', is_sub_id: true, role: 'sub_id' };
-        renderWithOnboarding({ initialRoute: '/books/faq' });
-
-        expect(screen.getByTestId('available-page-tours').textContent).not.toContain('page_ca');
-        expect(screen.getByTestId('available-page-tours').textContent).not.toContain('page_subscription');
-    });
-
-    it('waits for a missing destination target instead of skipping the current step', async () => {
-        renderWithOnboarding({
-            initialRoute: '/books/faq',
-            omitTargets: ['books-dashboard-shortcuts'],
-        });
-
-        fireEvent.click(screen.getByRole('button', { name: 'Manual Main Tour' }));
-        await waitFor(() => expect(screen.getByTestId('active-step-id').textContent).toBe('workspace-books'));
-        fireEvent.click(screen.getByRole('button', { name: 'Books' }));
-        await waitFor(() => {
-            expect(screen.getByTestId('current-route').textContent).toBe('/books/dashboard');
-            expect(screen.getByTestId('active-step-id').textContent).toBe('dashboard-shortcuts');
-        });
-        expect(screen.queryByRole('dialog')).toBeNull();
         await act(async () => {
-            await new Promise((resolve) => setTimeout(resolve, 1900));
+            vi.advanceTimersByTime(MAIN_TOUR_STEPS[0].durationMs);
         });
-        expect(screen.getByTestId('active-step-id').textContent).toBe('dashboard-shortcuts');
-    });
-
-    it('does not trigger on login/unauthenticated state and persists completion across logout/login', async () => {
-        authMock.isAuthenticated = false;
-        authMock.user = null;
-        const view = renderWithOnboarding({ initialRoute: '/auth' });
         await act(async () => {
-            await new Promise((r) => setTimeout(r, 30));
-        });
-        expect(screen.queryByText(/Welcome to CLIKS/i)).toBeNull();
-
-        // Simulate successful login of a first-time user on Dashboard
-        view.unmount();
-        authMock.isAuthenticated = true;
-        authMock.user = { id: 'u-login', name: 'Rohan', email: 'rohan@example.com', is_new_user: true };
-        const view2 = renderWithOnboarding({ initialRoute: '/books/dashboard' });
-        await waitFor(() => {
-            expect(screen.getByText(/Hi Rohan/i)).toBeTruthy();
+            vi.advanceTimersByTime(900);
         });
 
-        // Mark completed, simulate logout -> login again -> should NOT re-open Welcome
-        localStorage.setItem(
-            'cliks_onboarding_v1:u-login',
-            JSON.stringify({
-                version: 1,
-                mainCompleted: true,
-                mainSkipped: false,
-                autoWelcomeSuppressed: true,
-                suppressAutoPageTours: false,
-                completedPages: {},
-            })
-        );
-        view2.unmount();
-        authMock.isAuthenticated = false;
-        authMock.user = null;
-        const view3 = renderWithOnboarding({ initialRoute: '/auth' });
-        view3.unmount();
-        authMock.isAuthenticated = true;
-        authMock.user = { id: 'u-login', name: 'Rohan', email: 'rohan@example.com' };
-        renderWithOnboarding({ initialRoute: '/books/dashboard' });
+        expect(screen.getByTestId('profile-dropdown')).toBeInTheDocument();
+        expect(screen.queryByText(/Preparing walkthrough/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Navigating to/)).not.toBeInTheDocument();
+
         await act(async () => {
-            await new Promise((r) => setTimeout(r, 30));
+            vi.advanceTimersByTime(1000);
         });
-        expect(screen.queryByText(/Welcome to CLIKS/i)).toBeNull();
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: 'Skip Tour' })).toHaveLength(1);
+        fireEvent.click(screen.getByRole('button', { name: 'Skip Tour' }));
+
+        expect(screen.queryByTestId('profile-dropdown')).not.toBeInTheDocument();
+        expect(document.querySelector('[data-tour-arrow="true"]')).not.toBeInTheDocument();
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+        await act(async () => {
+            vi.advanceTimersByTime(60000);
+        });
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 });

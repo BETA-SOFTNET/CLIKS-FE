@@ -105,7 +105,7 @@ const BusinessPayments = () => {
     const queryClient = useQueryClient();
 
     // Unified query loading both ledgers and accounts
-    const { data: reportsData = { receivables: [], payables: [], accounts: [] }, isLoading: isReportsLoading } = useQuery({
+    const { data: reportsData = { receivables: [], payables: [], accounts: [] }, isLoading: isReportsLoading, isError: reportsError } = useQuery({
         queryKey: ['paymentReports'],
         queryFn: () => paymentService.getReports()
     });
@@ -415,6 +415,7 @@ const BusinessPayments = () => {
                 </div>
             </div>
 
+            {reportsError && <p role="alert" style={{ color: '#B91C1C', fontSize: '0.75rem' }}>Could not refresh finance data. Values may be from the last successful load or unconfirmed zeros.</p>}
             {/* Quick Metrics Cards */}
             <div className="transactions-summary">
                 {[

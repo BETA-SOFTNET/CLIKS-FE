@@ -53,7 +53,7 @@ const resolveCurrentUserEmail = (authContextUser) => {
                     : `${parsed.username.toLowerCase().trim()}@bnxmail.com`;
             }
         }
-    } catch (e) {}
+    } catch {}
 
     // 3. From JWT token payload (books_auth_token or bnx_auth_token)
     try {
@@ -77,7 +77,7 @@ const resolveCurrentUserEmail = (authContextUser) => {
                 }
             }
         }
-    } catch (e) {}
+    } catch {}
 
     // 4. From direct localStorage keys
     try {
@@ -89,7 +89,7 @@ const resolveCurrentUserEmail = (authContextUser) => {
                 ? directUsername.toLowerCase().trim() 
                 : `${directUsername.toLowerCase().trim()}@bnxmail.com`;
         }
-    } catch (e) {}
+    } catch {}
 
     // Fallback default
     return 'vincent1182003@bnxmail.com';
@@ -161,7 +161,7 @@ export const StaffDetails = () => {
                     return p.business_name || p.companyName || p.legal_name || p.businessName;
                 }
             }
-        } catch (e) {}
+        } catch {}
 
         try {
             const configStr = localStorage.getItem('customizationConfig') || localStorage.getItem('invoice_settings');
@@ -171,7 +171,7 @@ export const StaffDetails = () => {
                     return c.companyName || c.business_name || c.businessName;
                 }
             }
-        } catch (e) {}
+        } catch {}
 
         return localStorage.getItem('business_name') || 'Welton Consignor';
     });
@@ -184,7 +184,7 @@ export const StaffDetails = () => {
                 const parsed = JSON.parse(cached);
                 if (Array.isArray(parsed) && parsed.length > 0) return parsed;
             }
-        } catch (e) {}
+        } catch {}
         return INITIAL_STAFF_LIST;
     });
 
@@ -208,12 +208,12 @@ export const StaffDetails = () => {
     const [invitationStatus, setInvitationStatus] = useState(() => {
         try {
             return localStorage.getItem(statusStorageKey) || 'pending';
-        } catch (e) {
+        } catch {
             return 'pending';
         }
     });
 
-    const [isLoading, setIsLoading] = useState(false);
+    const [, setIsLoading] = useState(false);
     const [isActionLoading, setIsActionLoading] = useState(false);
     const [notification, setNotification] = useState(null);
 
@@ -287,7 +287,7 @@ export const StaffDetails = () => {
                     }
                     return;
                 }
-            } catch (err) {
+            } catch {
                 // Ignore API offline, fallback to matched record
             } finally {
                 if (isMounted) setIsLoading(false);
@@ -303,7 +303,7 @@ export const StaffDetails = () => {
         try {
             const saved = localStorage.getItem(statusStorageKey);
             setInvitationStatus(saved || 'pending');
-        } catch (e) {
+        } catch {
             setInvitationStatus('pending');
         }
     }, [statusStorageKey]);

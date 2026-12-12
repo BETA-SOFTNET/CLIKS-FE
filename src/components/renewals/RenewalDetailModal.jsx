@@ -44,7 +44,7 @@ export default function RenewalDetailModal({
                     </div>
                     <div className="renewal-detail-cell">
                         <span className="modal-label">Renewal Cost</span>
-                        <strong>{renewal.renewalCost > 0 ? formatCurrency(renewal.renewalCost) : 'None / Free'}</strong>
+                        <strong>{formatCurrency(renewal.renewalCost)}</strong>
                     </div>
                     <div className="renewal-detail-cell">
                         <span className="modal-label">Reminder Window</span>

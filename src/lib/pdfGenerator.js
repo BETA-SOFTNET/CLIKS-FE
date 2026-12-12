@@ -349,6 +349,7 @@ export async function generateFinanceReportPdfBytes({
     totalIncome,
     totalExpense,
     netSavings,
+    budget,
     transactions = [],
 }) {
     const b = createPdfBuilder(
@@ -358,10 +359,13 @@ export async function generateFinanceReportPdfBytes({
     );
     await b.init();
 
+    const formatAmount = amount => amount == null ? '—' : formatPdfCurrency(amount, currencySymbol);
     b.drawSectionTitle('Financial Summary');
-    b.drawKeyValueRow('Total Income', formatPdfCurrency(totalIncome, currencySymbol), b.colors.accent);
-    b.drawKeyValueRow('Total Expenses', formatPdfCurrency(totalExpense, currencySymbol), b.colors.danger);
-    b.drawKeyValueRow('Net Balance / Savings', formatPdfCurrency(netSavings, currencySymbol), netSavings >= 0 ? b.colors.primary : b.colors.danger);
+    b.drawKeyValueRow('Total Income', formatAmount(totalIncome), b.colors.accent);
+    b.drawKeyValueRow('Total Expenses', formatAmount(totalExpense), b.colors.danger);
+    b.drawKeyValueRow('Net Balance / Savings', formatAmount(netSavings), netSavings >= 0 ? b.colors.primary : b.colors.danger);
+
+    if (budget !== undefined) b.drawKeyValueRow('Budget Summary', formatAmount(budget));
 
     b.drawSectionTitle(`Transactions (${transactions.length})`);
     b.drawTable(
@@ -377,7 +381,7 @@ export async function generateFinanceReportPdfBytes({
             t.title || t.name || t.description || '-',
             t.category || 'General',
             t.type || '-',
-            formatPdfCurrency(t.amount, currencySymbol),
+            formatAmount(t.amount),
         ]),
         'No transactions recorded for this period.',
     );
@@ -544,4 +548,50 @@ export async function generateInvoicePdfBytes({ invoice }) {
     }
 
     return await b.finalize();
+}
+
+export async function generateTabularReportPdfBytes({
+    title,
+    subtitle = '',
+    periodLabel = 'All Dates',
+    summaryItems = [],
+    columns = [],
+    rows = [],
+}) {
+    const b = createPdfBuilder(
+        title || 'Financial Report',
+        `${subtitle ? `${subtitle} | ` : ''}Period: ${periodLabel}`,
+        'CLIKS Personal Finance - Financial Reports',
+    );
+    await b.init();
+
+    if (Array.isArray(summaryItems) && summaryItems.length > 0) {
+        b.drawSectionTitle('Summary');
+        summaryItems.forEach((item) => {
+            b.drawKeyValueRow(item.label, String(item.value ?? '—'), b.colors.primary);
+        });
+    }
+
+    b.drawSectionTitle('Report Details');
+    const colCount = Math.max(1, columns.length);
+    const colWidth = Math.floor(CONTENT_WIDTH / colCount);
+    const tableCols = columns.map((col, idx) => ({
+        label: col.label,
+        width: idx === colCount - 1 ? CONTENT_WIDTH - colWidth * (colCount - 1) : colWidth,
+        align: col.align === 'right' ? 'right' : 'left',
+        bold: idx === 0 || col.align === 'right',
+    }));
+
+    const tableRows = rows.map((row) =>
+        columns.map((col) => {
+            const raw = row[col.key];
+            return raw === null || raw === undefined || raw === '' ? '—' : String(raw);
+        }),
+    );
+
+    b.drawTable(tableCols, tableRows, 'No records found for the selected period.');
+
+    return await b.finalize(
+        `Generated ${new Date().toLocaleDateString('en-IN')} | CLIKS Personal Finance`
+    );
 }

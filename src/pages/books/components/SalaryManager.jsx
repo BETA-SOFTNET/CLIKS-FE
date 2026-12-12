@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Briefcase, Plus, FileText, IndianRupee, Trash2, X, Download } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 
 const SalaryManager = ({ records = [], onAddRecord, wallets = [], currencySymbol }) => {
   const [showModal, setShowAddModal] = useState(false);
@@ -72,7 +72,7 @@ const SalaryManager = ({ records = [], onAddRecord, wallets = [], currencySymbol
       <AnimatePresence>
         {showModal && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(8px)' }}>
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} style={{ width: '95%', maxWidth: '500px', background: '#fff', borderRadius: '16px', padding: '1.812rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
+            <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} style={{ width: '95%', maxWidth: '500px', background: '#fff', borderRadius: '16px', padding: '1.812rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
               <button onClick={() => setShowAddModal(false)} style={{ position: 'absolute', top: '1.359rem', right: '1.359rem', background: '#F1F5F9', border: 'none', borderRadius: '50%', padding: '0.453rem', cursor: 'pointer' }}><X size={20} /></button>
               <h2 style={{ fontSize: '1.359rem', fontWeight: 900, color: '#1E293B', marginBottom: '1.359rem' }}>Record Salary</h2>
 
@@ -118,7 +118,7 @@ const SalaryManager = ({ records = [], onAddRecord, wallets = [], currencySymbol
               <button onClick={handleSave} style={{ width: '100%', padding: '0.906rem', borderRadius: '12px', background: '#1E40AF', color: 'white', border: 'none', fontWeight: 800, cursor: 'pointer' }}>
                 Confirm & Credit Wallet
               </button>
-            </motion.div>
+            </Motion.div>
           </div>
         )}
       </AnimatePresence>

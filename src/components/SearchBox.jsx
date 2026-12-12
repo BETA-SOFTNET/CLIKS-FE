@@ -8,7 +8,7 @@ import {
     Landmark, PiggyBank, LineChart, FileCheck, Bell, User,
     Home, BookOpen, Globe, Star, Calendar, Clock, Tag, ShieldCheck,
     CheckCircle2, AlertCircle, ArrowDownRight, Sliders, Monitor, Barcode, Plus, Coins,
-    Percent
+    Percent, Info
 } from 'lucide-react';
 
 /* ─────────────────────────────────────────────────────────────────
@@ -46,6 +46,7 @@ const SEARCH_INDEX = [
 
     // ── Finance, Accounting & Tax ────────────────────────────────
     { label: 'Accounting & Ledger',  path: '/books/accounting',          icon: Calculator,      category: 'Finance',     type: 'Page',     desc: 'Double-entry general ledger, daybook & chart of accounts', keywords: ['accounting', 'acct', 'general ledger', 'daybook', 'ledger', 'chart of accounts'] },
+    { label: 'Loan Map',             path: '/books/accounting#loan-map', icon: Landmark,        category: 'Finance',     type: 'Internal', desc: 'Track loans, EMI payments, repayment progress and payoff plans', keywords: ['loan map', 'loan', 'loans', 'emi', 'repayment', 'debt payoff'] },
     { label: 'Profit & Loss (P&L)',  path: '/books/accounting?tab=pnl',  icon: TrendingUp,      category: 'Finance',     type: 'Internal', desc: 'Revenue, gross profit, operating costs and net margin', keywords: ['profit and loss', 'p&l', 'income statement', 'gross profit', 'net profit'] },
     { label: 'Income & Revenue',     path: '/books/income',              icon: TrendingUp,      category: 'Finance',     type: 'Page',     desc: 'Record and track non-invoice revenue & earnings', keywords: ['income', 'revenue', 'earnings', 'salary', 'add income'] },
     { label: 'Expenses Tracker',     path: '/books/expenses',            icon: ShoppingCart,    category: 'Finance',     type: 'Page',     desc: 'Operational expense logs, category breakdown and receipts', keywords: ['expense', 'expenses', 'spend', 'cost', 'expenditure', 'add expense'] },
@@ -65,6 +66,7 @@ const SEARCH_INDEX = [
     { label: 'Beta Club Feed',       path: '/social/beta-club',          icon: Star,            category: 'Social',      type: 'Page',     desc: 'Startup community updates, founder ideas & investors', keywords: ['beta', 'club', 'investor', 'founders', 'pitches'] },
 
     // ── Access Kit & Tools ───────────────────────────────────────
+    { label: 'Financial Calculators', path: '/books/financial-calculators', icon: Calculator,     category: 'Finance',     type: 'Page',     desc: '44 financial, loan, investment, tax and daily planning calculators', keywords: ['financial calculators', 'emi', 'sip', 'fd', 'ppf', 'tax', 'gst', 'hra', 'credit card minimum payment', 'credit utilization', 'loan processing fee', 'chit fund', 'gold purchase'] },
     { label: 'Calculator Utility',   path: '__CALC__',                   icon: Calculator,      category: 'Tools',       type: 'Tool',     desc: 'GST tax computation, margin and discount calculator', keywords: ['calculator', 'calc', 'math', 'compute', 'tax', 'gst calculator'] },
     { label: 'Refer & Earn Program', path: '/referral',                  icon: Gift,            category: 'Tools',       type: 'Tool',     desc: 'Share your referral code and earn bonus points', keywords: ['referral', 'refer and earn', 'invite friends', 'reward code'] },
     { label: 'Settings',             path: '/books/settings',            icon: Settings,        category: 'System',      type: 'Page',     desc: 'Application configuration, branding and preferences', keywords: ['setting', 'config', 'preference', 'appearance', 'dark mode', 'theme'] },

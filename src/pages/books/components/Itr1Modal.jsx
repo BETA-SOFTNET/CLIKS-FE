@@ -4,7 +4,8 @@ import DownloadDocumentModal from '../../../components/common/DownloadDocumentMo
 import { useProtectedPdfDownload } from '../../../hooks/useProtectedPdfDownload';
 import { generateItr1PdfBytes } from '../../../lib/pdfGenerator';
 
-const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculation }) => {
+const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, editingRecord = null, isSaving = false, onSaveCalculation }) => {
+  const effectiveYear = editingRecord?.taxYear || currentYear;
   const { requestPdfDownload, downloadModalProps } = useProtectedPdfDownload();
   const [regime, setRegime] = useState('new'); // 'new' or 'old'
   const [activeTab, setActiveTab] = useState('income'); // 'income', 'deductions', 'taxes', 'summary'
@@ -28,8 +29,27 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
   const [tdsPaid, setTdsPaid] = useState('');
   const [advanceTax, setAdvanceTax] = useState('');
 
-  // Load from initial notes if they are populated
+  // Load from editingRecord or initialNotes when modal opens
   useEffect(() => {
+    if (!isOpen) return;
+    if (editingRecord) {
+      const toField = (val) => (val !== null && val !== undefined && val !== '' ? String(val) : '');
+      setRegime(editingRecord.regime || 'new');
+      setSalary(toField(editingRecord.salary));
+      setHouseRent(toField(editingRecord.houseRent));
+      setHouseTaxes(toField(editingRecord.houseTaxes));
+      setHouseInterest(toField(editingRecord.houseInterest));
+      setOtherInterest(toField(editingRecord.otherInterest));
+      setOtherDividend(toField(editingRecord.otherDividend));
+      setExemptAgri(toField(editingRecord.exemptAgri));
+      setSec80C(toField(editingRecord.sec80C));
+      setSec80D(toField(editingRecord.sec80D));
+      setSec80TTA(toField(editingRecord.sec80TTA));
+      setSec80CCD(toField(editingRecord.sec80CCD));
+      setTdsPaid(toField(editingRecord.tdsPaid));
+      setAdvanceTax(toField(editingRecord.advanceTax));
+      return;
+    }
     if (initialNotes) {
       try {
         const parsed = JSON.parse(initialNotes);
@@ -49,11 +69,15 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
           setTdsPaid(parsed.tdsPaid || '');
           setAdvanceTax(parsed.advanceTax || '');
         }
-      } catch (e) {
+      } catch {
         // Not a JSON or not ITR-1 details, ignore
       }
     }
-  }, [initialNotes, isOpen]);
+  }, [editingRecord, initialNotes, isOpen]);
+
+  const hasTaxInput = [salary, houseRent, houseTaxes, houseInterest, otherInterest, otherDividend, exemptAgri,
+    sec80C, sec80D, sec80TTA, sec80CCD, tdsPaid, advanceTax]
+    .some(value => String(value).trim() !== '' && Number.isFinite(Number(value)));
 
   // Calculations
   const calculations = useMemo(() => {
@@ -68,7 +92,7 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
     // Standard Deductions
     let salaryStdDeduction = 0;
     if (regime === 'new') {
-      salaryStdDeduction = currentYear === '2024-25' ? 75000 : 50000;
+      salaryStdDeduction = effectiveYear === '2024-25' || effectiveYear === '2025-26' || effectiveYear === '2026-27' ? 75000 : 50000;
     } else {
       salaryStdDeduction = 50000; // Old regime always has 50000
     }
@@ -249,7 +273,7 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
       refund,
       ea
     };
-  }, [salary, houseRent, houseTaxes, houseInterest, otherInterest, otherDividend, exemptAgri, sec80C, sec80D, sec80TTA, sec80CCD, tdsPaid, advanceTax, regime, currentYear]);
+  }, [salary, houseRent, houseTaxes, houseInterest, otherInterest, otherDividend, exemptAgri, sec80C, sec80D, sec80TTA, sec80CCD, tdsPaid, advanceTax, regime, effectiveYear]);
 
   const handleReset = () => {
     setSalary('');
@@ -268,9 +292,12 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
   };
 
   const handleSave = () => {
-    // Construct serialized details string for notes column
+    if (isSaving) return;
+    const nowIso = new Date().toISOString();
     const notesJson = JSON.stringify({
       isItr1: true,
+      recordType: 'itr1_compliance',
+      taxYear: effectiveYear,
       regime,
       salary,
       houseRent,
@@ -285,12 +312,37 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
       sec80CCD,
       tdsPaid,
       advanceTax,
+      selfAssessmentTax: editingRecord?.selfAssessmentTax ?? 0,
       taxableIncome: calculations.taxableIncome,
       calculatedTax: calculations.totalTax,
-      taxPayableOrRefund: calculations.remainingPayable > 0 ? calculations.remainingPayable : -calculations.refund
+      taxPayableOrRefund: calculations.remainingPayable > 0 ? calculations.remainingPayable : -calculations.refund,
+      calculations: {
+        salaryStdDeduction: calculations.salaryStdDeduction,
+        netSalary: calculations.netSalary,
+        netAnnualValue: calculations.netAnnualValue,
+        houseStdDeduction: calculations.houseStdDeduction,
+        allowedInterest: calculations.allowedInterest,
+        netHouseProperty: calculations.netHouseProperty,
+        netOtherSources: calculations.netOtherSources,
+        grossTotalIncome: calculations.grossTotalIncome,
+        totalDeductions: calculations.totalDeductions,
+        taxableIncome: calculations.taxableIncome,
+        baseTax: calculations.baseTax,
+        rebate: calculations.rebate,
+        surcharge: 0,
+        cess: calculations.cess,
+        totalTax: calculations.totalTax,
+        totalPaid: calculations.totalPaid,
+        remainingPayable: calculations.remainingPayable,
+        refund: calculations.refund,
+      },
+      createdAt: editingRecord?.createdAt || nowIso,
+      updatedAt: nowIso,
     });
 
     onSaveCalculation({
+      editingId: editingRecord?.id ?? null,
+      tax_year: effectiveYear,
       income_tax: calculations.totalTax,
       tds_paid: Number(tdsPaid) || 0,
       epf: regime === 'old' ? (Number(sec80C) || 0) : 0,
@@ -300,7 +352,7 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
       tax_savings: calculations.totalDeductions,
       notes: notesJson
     });
-    
+
     onClose();
   };
 
@@ -618,7 +670,7 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
               </div>
             )}
 
-            {activeTab === 'summary' && (
+            <section aria-label="Calculation breakdown" style={{ marginTop: activeTab === 'summary' ? 0 : '1.359rem' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.359rem' }}>
                 <h4 style={{ fontSize: '0.906rem', fontWeight: 850, color: '#1E293B', margin: 0 }}>Calculation Breakdown Sheet</h4>
                 
@@ -654,12 +706,10 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
                     <span style={{ color: '#64748B', fontWeight: 700 }}>Computed Slab Tax</span>
                     <span style={{ fontWeight: 800, color: '#0F172A' }}>₹{calculations.baseTax.toLocaleString('en-IN')}</span>
                   </div>
-                  {calculations.rebate > 0 && (
                     <div style={{ display: 'flex', justifycontent: 'space-between' }}>
                       <span style={{ color: '#059669', fontWeight: 700 }}>Rebate under Section 87A</span>
                       <span style={{ fontWeight: 800, color: '#059669' }}>- ₹{calculations.rebate.toLocaleString('en-IN')}</span>
                     </div>
-                  )}
                   <div style={{ display: 'flex', justifycontent: 'space-between' }}>
                     <span style={{ color: '#64748B', fontWeight: 700 }}>Health & Education Cess (4%)</span>
                     <span style={{ fontWeight: 800, color: '#0F172A' }}>₹{calculations.cess.toLocaleString('en-IN')}</span>
@@ -685,7 +735,7 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
                   ))}
                 </div>
               </div>
-            )}
+            </section>
 
           </div>
 
@@ -704,6 +754,7 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
           
           <div style={{ display: 'flex', gap: '0.68rem' }}>
             <button 
+              disabled={!hasTaxInput}
               onClick={handleExportCSV} 
               style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', background: 'white', border: '1px solid #CBD5E1', color: '#475569', padding: '0.68rem 1.133rem', borderRadius: '12px', fontWeight: 800, fontSize: '0.77rem', cursor: 'pointer', transition: 'all 0.2s' }}
               onMouseOver={(e) => e.currentTarget.style.background = '#F1F5F9'}
@@ -712,6 +763,7 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
               <Download size={16} /> Export CSV
             </button>
             <button 
+              disabled={!hasTaxInput}
               onClick={() => requestPdfDownload({
                 filename: `ITR1_Calculation_FY_${currentYear}.pdf`,
                 source: () => generateItr1PdfBytes({ currentYear, regime, salary, calculations }),
@@ -723,6 +775,7 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
               <Download size={16} /> Download PDF
             </button>
             <button
+              disabled={!hasTaxInput}
               onClick={handlePrint} 
               style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', background: 'white', border: '1px solid #CBD5E1', color: '#475569', padding: '0.68rem 1.133rem', borderRadius: '12px', fontWeight: 800, fontSize: '0.77rem', cursor: 'pointer', transition: 'all 0.2s' }}
               onMouseOver={(e) => e.currentTarget.style.background = '#F1F5F9'}
@@ -730,11 +783,13 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, onSaveCalculati
             >
               <Printer size={16} /> Print Sheet
             </button>
-            <button 
-              onClick={handleSave} 
-              style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', color: 'white', border: 'none', padding: '0.68rem 1.359rem', borderRadius: '12px', fontWeight: 850, fontSize: '0.77rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(27, 107, 58, 0.2)' }}
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={handleSave}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', color: 'white', border: 'none', padding: '0.68rem 1.359rem', borderRadius: '12px', fontWeight: 850, fontSize: '0.77rem', cursor: isSaving ? 'wait' : 'pointer', opacity: isSaving ? 0.7 : 1, boxShadow: '0 4px 12px rgba(27, 107, 58, 0.2)' }}
             >
-              <Save size={16} /> Save Calculation
+              <Save size={16} /> {isSaving ? 'Saving...' : 'Save Calculation'}
             </button>
           </div>
         </div>

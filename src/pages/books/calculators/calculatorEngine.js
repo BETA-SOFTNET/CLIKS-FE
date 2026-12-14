@@ -1,3 +1,4 @@
+import { planRetirement, simulatePurchase } from './planningCalculations';
 import {
     calculatePersonalTax,
     getCurrentIndianFinancialYear,
@@ -49,8 +50,7 @@ export function calcMonthlyEmi(principal, annualRatePct, tenureMonths) {
     const r = nonNeg(annualRatePct) / 12 / 100;
     if (P === 0) return 0;
     if (r === 0) return P / n;
-    const factor = Math.pow(1 + r, n);
-    return (P * r * factor) / (factor - 1);
+    return P * (r / -Math.expm1(-n * Math.log1p(r)));
 }
 
 export function buildLoanSchedule(principal, annualRatePct, tenureMonths, extraMonthly = 0) {
@@ -65,7 +65,7 @@ export function buildLoanSchedule(principal, annualRatePct, tenureMonths, extraM
     let months = 0;
     const schedule = [];
 
-    while (balance > 0.01 && months < n * 2 && months < 600) {
+    while (balance > 0 && months < n * 2 && months < 600) {
         months += 1;
         const interest = balance * r;
         if (monthlyPay <= interest && r > 0) {
@@ -78,18 +78,17 @@ export function buildLoanSchedule(principal, annualRatePct, tenureMonths, extraM
                 schedule: [],
             };
         }
-        const principalPaid = Math.min(balance, monthlyPay - interest);
+        const scheduledPrincipal = monthlyPay - interest;
+        const principalPaid = balance - scheduledPrincipal <= 0.01 ? balance : scheduledPrincipal;
         balance = Math.max(0, balance - principalPaid);
         totalInterest += interest;
-        if (months <= 12 || months % 12 === 0 || balance <= 0.01) {
-            schedule.push({
-                month: months,
-                payment: principalPaid + interest,
-                principal: principalPaid,
-                interest,
-                balance,
-            });
-        }
+        schedule.push({
+            month: months,
+            payment: principalPaid + interest,
+            principal: principalPaid,
+            interest,
+            balance,
+        });
     }
 
     return {
@@ -122,6 +121,33 @@ export function calcLumpsumFutureValue(principal, annualRatePct, years, compound
     return { invested: P, maturity, returns: Math.max(0, maturity - P) };
 }
 
+// The closing balance and cumulative deposits come from the same formulas as the summary.
+function buildGrowthSchedule(empty, duration, periodsPerYear, getProjection) {
+    if (empty) return [];
+    // Keep long projections readable and retain the final partial period.
+    const interval = Math.max(1, Math.ceil(duration / periodsPerYear / 100)) * periodsPerYear;
+    const rows = [];
+    let previous = { invested: 0, returns: 0 };
+    for (let elapsed = 0; elapsed < duration || !rows.length;) {
+        const end = Math.min(duration, elapsed + interval);
+        const projected = getProjection(end);
+        const unit = periodsPerYear === 12 ? 'Month' : 'Year';
+        rows.push({
+            period: end === 0 ? 'Initial' : `${unit} ${end}`,
+            contribution: projected.invested - previous.invested,
+            earnings: projected.returns - previous.returns,
+            balance: projected.maturity,
+        });
+        previous = projected;
+        elapsed = end;
+    }
+    return rows;
+}
+
+const sipSchedule = (empty, monthly, rate, years) =>
+    buildGrowthSchedule(empty, Math.max(1, Math.round(years * 12)), 12,
+        months => calcSipFutureValue(monthly, rate, months / 12));
+
 export function runCalculator(id, inputs = {}, { empty = false } = {}) {
     const f = (key, fallback = 0) => empty ? 0 : nonNeg(inputs[key], fallback);
     const inputNumber = value => empty ? 0 : Number(value);
@@ -129,6 +155,11 @@ export function runCalculator(id, inputs = {}, { empty = false } = {}) {
     const decision = value => empty ? 'Not calculated' : value;
 
     switch (id) {
+        case 'financial-simulator':
+            return simulatePurchase(inputs, empty, getLoanTenureMonths, buildLoanSchedule);
+        case 'retirement-wealth':
+            return planRetirement(inputs, empty);
+
         // ─── 1. LOAN & DEBT (9) ───────────────────────────────────────────
         case 'emi':
         case 'home-loan':
@@ -239,6 +270,7 @@ export function runCalculator(id, inputs = {}, { empty = false } = {}) {
                     { label: 'Original Interest', value: baseline.totalInterest, color: '#DC2626' },
                     { label: 'With Prepayment', value: accelerated.totalInterest, color: '#1B6B3A' },
                 ],
+                scheduleRows: accelerated.schedule,
                 assumptions: 'Assumes consistent extra monthly principal prepayment with zero prepayment penalty.',
             };
         }
@@ -478,6 +510,7 @@ export function runCalculator(id, inputs = {}, { empty = false } = {}) {
                     { label: 'Invested', value: res.invested, color: '#2563EB' },
                     { label: 'Est. Returns', value: res.returns, color: '#1B6B3A' },
                 ],
+                growthRows: sipSchedule(empty, monthly, rate, years),
                 assumptions: 'Market-linked returns are estimated and not guaranteed; compounded monthly.',
             };
         }
@@ -497,6 +530,7 @@ export function runCalculator(id, inputs = {}, { empty = false } = {}) {
                     { label: 'Invested', value: res.invested, color: '#2563EB' },
                     { label: 'Est. Returns', value: res.returns, color: '#1B6B3A' },
                 ],
+                growthRows: buildGrowthSchedule(empty, years, 1, year => calcLumpsumFutureValue(principal, rate, year, 1)),
                 assumptions: 'Market-linked returns are projected assuming annual compounding.',
             };
         }
@@ -517,6 +551,7 @@ export function runCalculator(id, inputs = {}, { empty = false } = {}) {
                     { label: 'Principal', value: res.invested, color: '#1B6B3A' },
                     { label: 'Interest', value: res.returns, color: '#10B981' },
                 ],
+                growthRows: buildGrowthSchedule(empty, years, 1, year => calcLumpsumFutureValue(principal, rate, year, comp)),
                 assumptions: `Fixed deposit returns compounded ${comp}x/year (before TDS if applicable).`,
             };
         }
@@ -525,14 +560,16 @@ export function runCalculator(id, inputs = {}, { empty = false } = {}) {
             const monthly = f('monthly', 5000);
             const rate = f('rate', 6.8);
             const months = Math.max(1, Math.round(f('months', 36)));
-            const r = rate / 400; // quarterly compounding
-            const invested = monthly * months;
-            let maturity = 0;
-            for (let i = 0; i < months; i += 1) {
-                const quartersLeft = (months - i) / 3;
-                maturity += monthly * Math.pow(1 + r, quartersLeft);
-            }
-            const interest = Math.max(0, maturity - invested);
+            // Sum the same quarterly-compounded deposits as a geometric series.
+            const monthlyLogGrowth = Math.log1p(rate / 400) / 3;
+            const project = count => {
+                const invested = monthly * count;
+                const maturity = monthly === 0 || monthlyLogGrowth === 0
+                    ? invested
+                    : monthly * Math.exp(monthlyLogGrowth) * Math.expm1(count * monthlyLogGrowth) / Math.expm1(monthlyLogGrowth);
+                return { invested, maturity, returns: Math.max(0, maturity - invested) };
+            };
+            const { invested, maturity, returns: interest } = project(months);
             return {
                 summaryMetrics: [
                     { label: 'Maturity Amount', value: maturity, format: 'currency', primary: true },
@@ -543,6 +580,7 @@ export function runCalculator(id, inputs = {}, { empty = false } = {}) {
                     { label: 'Deposited', value: invested, color: '#2563EB' },
                     { label: 'Interest', value: interest, color: '#1B6B3A' },
                 ],
+                growthRows: buildGrowthSchedule(empty, months, 12, project),
                 assumptions: 'Indian bank RD standard quarterly compounding model.',
             };
         }
@@ -552,21 +590,25 @@ export function runCalculator(id, inputs = {}, { empty = false } = {}) {
             const rate = f('rate', 7.1);
             const years = Math.max(15, Math.round(f('years', 15)));
             const r = rate / 100;
-            let balance = 0;
-            for (let y = 0; y < years; y += 1) {
-                balance = (balance + annualDeposit) * (1 + r);
-            }
-            const invested = annualDeposit * years;
+            const project = count => {
+                const invested = annualDeposit * count;
+                const maturity = annualDeposit === 0 || r === 0
+                    ? invested
+                    : annualDeposit * (1 + r) * Math.expm1(count * Math.log1p(r)) / r;
+                return { invested, maturity, returns: Math.max(0, maturity - invested) };
+            };
+            const { maturity: balance, invested, returns: interest } = project(years);
             return {
                 summaryMetrics: [
                     { label: 'PPF Maturity Value', value: balance, format: 'currency', primary: true },
                     { label: 'Total Invested', value: invested, format: 'currency' },
-                    { label: 'Tax-Free Interest', value: Math.max(0, balance - invested), format: 'currency' },
+                    { label: 'Tax-Free Interest', value: interest, format: 'currency' },
                 ],
                 chartData: [
                     { label: 'Invested', value: invested, color: '#2563EB' },
-                    { label: 'Interest', value: Math.max(0, balance - invested), color: '#1B6B3A' },
+                    { label: 'Interest', value: interest, color: '#1B6B3A' },
                 ],
+                growthRows: buildGrowthSchedule(empty, years, 1, project),
                 assumptions: 'Max ₹1,50,000/year PPF cap applied; EEE tax-exempt under Indian law.',
             };
         }
@@ -586,6 +628,7 @@ export function runCalculator(id, inputs = {}, { empty = false } = {}) {
                     { label: 'Interest Earned', value: res.returns, format: 'currency' },
                     { label: 'Monthly Contribution', value: monthlyContrib, format: 'currency' },
                 ],
+                growthRows: sipSchedule(empty, monthlyContrib, rate, years),
                 assumptions: 'Assumes constant basic salary and EPFO-notified annual interest rate.',
             };
         }
@@ -602,6 +645,7 @@ export function runCalculator(id, inputs = {}, { empty = false } = {}) {
                     { label: 'Principal', value: res.invested, format: 'currency' },
                     { label: 'Compound Interest', value: res.returns, format: 'currency' },
                 ],
+                growthRows: buildGrowthSchedule(empty, years, 1, year => calcLumpsumFutureValue(principal, rate, year, freq)),
                 assumptions: `A = P × (1 + r/n)^(n×t) with n = ${freq} compounding periods/year.`,
             };
         }
@@ -695,6 +739,7 @@ export function runCalculator(id, inputs = {}, { empty = false } = {}) {
                     { label: 'Annuity Corpus', value: annuityCorpus, format: 'currency' },
                     { label: 'Total Invested', value: res.invested, format: 'currency' },
                 ],
+                growthRows: sipSchedule(empty, monthly, rate, years),
                 assumptions: 'Market-linked NPS projection; minimum 40% annuity allocation at age 60.',
             };
         }

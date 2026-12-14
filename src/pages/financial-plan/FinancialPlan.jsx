@@ -1,3 +1,5 @@
+import { useSearchParams } from 'react-router-dom';
+import MyPlans from '../books/MyPlans';
 import { useCurrency } from '../../context';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -23,19 +25,17 @@ import {
 } from 'lucide-react';
 import { plannedPaymentsService, peopleService } from '../../services';
 import { customConfirm } from '../../utils/customConfirm';
-import LifeEventPlannerTab from './LifeEventPlannerTab';
 import '../../App.css';
 import './financial-plan-responsive.css';
 
 const FinancialPlan = () => {
+    const [searchParams, setSearchParams] = useSearchParams();
+    const plannerTab = searchParams.get('tab') === 'my-plans' ? 'my-plans' : 'payments';
     const { currency, formatCurrency } = useCurrency();
     const queryClient = useQueryClient();
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [plannerTab, setPlannerTab] = useState('payments');
     const [searchTerm, setSearchTerm] = useState('');
     const [activeFilter, setActiveFilter] = useState('ALL'); // ALL, SEND, RECEIVE
-    const filterType = activeFilter;
-    const setFilterType = setActiveFilter;
 
     const [formData, setFormData] = useState({
         person_id: '',
@@ -198,7 +198,9 @@ const FinancialPlan = () => {
     }, [plans, searchTerm, activeFilter]);
 
     return (
-        <div className="planner-page-container" style={{ padding: '1.133rem 2.266rem 5.5rem 2.266rem', background: '#F8FAFC', height: '100%', display: 'flex', flexDirection: 'column', overflow: plannerTab === 'life-events' ? 'auto' : 'hidden', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
+        <div className="planner-page-container" style={plannerTab === 'my-plans'
+            ? { height: 'auto', minHeight: '100%', overflow: 'visible', paddingBottom: '1rem' }
+            : { padding: '1.133rem 2.266rem 5.5rem' }}>
             {/* Header */}
             <div className="planner-header-wrapper" style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1rem' }}>
                 <div data-tour="planner-header" className="planner-header-text">
@@ -208,10 +210,9 @@ const FinancialPlan = () => {
                         </div>
                         <h1 style={{ fontSize: '1.812rem', fontWeight: '850', color: '#064E3B', letterSpacing: '-0.02em' }}>Planner</h1>
                     </div>
-                    <p style={{ color: '#475569', fontSize: '0.952rem', fontWeight: '500' }}>Schedule and manage upcoming transfers and collections with ease.</p>
+                    {plannerTab === 'payments' && <p style={{ color: '#475569', fontSize: '0.952rem', fontWeight: '500' }}>Schedule and manage upcoming transfers and collections with ease.</p>}
                 </div>
-                {plannerTab === 'payments' && (
-                <button 
+                {plannerTab === 'payments' && <button
                     data-tour="planner-actions"
                     onClick={() => setIsModalOpen(true)}
                     className="planner-schedule-btn"
@@ -228,8 +229,7 @@ const FinancialPlan = () => {
                 >
                     <Plus size={20} />
                     Schedule Payment
-                </button>
-                )}
+                </button>}
             </div>
 
             {/* Segmented Navigation Tabs */}
@@ -248,7 +248,7 @@ const FinancialPlan = () => {
                 >
                     {[
                         { id: 'payments', label: 'Payment Planner' },
-                        { id: 'life-events', label: 'Life Event Planner' },
+                        { id: 'my-plans', label: 'My Plans' },
                     ].map((tab) => {
                         const active = plannerTab === tab.id;
                         return (
@@ -257,7 +257,7 @@ const FinancialPlan = () => {
                                 type="button"
                                 role="tab"
                                 aria-selected={active}
-                                onClick={() => setPlannerTab(tab.id)}
+                                onClick={() => setSearchParams(tab.id === 'payments' ? {} : { tab: tab.id })}
                                 style={{
                                     padding: '0.52rem 1.05rem',
                                     borderRadius: '9px',
@@ -278,8 +278,8 @@ const FinancialPlan = () => {
                 </div>
             </div>
 
-            {plannerTab === 'life-events' ? (
-                <LifeEventPlannerTab />
+            {plannerTab === 'my-plans' ? (
+                <MyPlans />
             ) : (
             <>
             {/* Quick Stats */}
@@ -521,8 +521,6 @@ const FinancialPlan = () => {
                     )}
                 </div>
             </div>
-            </>
-            )}
 
             {/* Schedule Modal */}
             {typeof document !== 'undefined' && createPortal(
@@ -685,6 +683,8 @@ const FinancialPlan = () => {
                     )}
                 </AnimatePresence>,
                 document.body
+            )}
+            </>
             )}
         </div>
     );

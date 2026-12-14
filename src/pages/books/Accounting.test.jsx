@@ -115,7 +115,9 @@ it('orders Segregation goals, recalculates after invalidation and account switch
     try {
         const view = render(page());
         const metric = label => screen.getByText(label).nextElementSibling;
-        const timeline = await screen.findByRole('region', { name: 'Goal timeline' });
+        await screen.findByRole('heading', { name: 'Travel' });
+        const timeline = screen.getByRole('region', { name: 'Goal timeline' });
+        expect(screen.getByRole('heading', { name: 'Segregation Goals' })).toBeInTheDocument();
         expect(within(timeline).getAllByRole('heading').map(node => node.textContent)).toEqual(['Home', 'Travel', 'Education']);
         expect(metric('Goals Created')).toHaveTextContent('3');
         expect(metric('Total Goal Value')).toHaveTextContent('₹1,500');
@@ -124,22 +126,33 @@ it('orders Segregation goals, recalculates after invalidation and account switch
         expect(metric('Monthly Contribution Required')).toHaveTextContent('₹600');
         expect(metric('Overall Progress (%)')).toHaveTextContent('50%');
 
+        api.getWallets.mockRejectedValueOnce(new Error('Offline'));
+        await act(() => client.invalidateQueries({ queryKey: ['purpose-wallets'] }));
+        expect(await screen.findByText(/last successful update/)).toBeInTheDocument();
+        expect(metric('Total Amount Saved')).toHaveTextContent('₹750');
+
         api.getWallets.mockResolvedValue([{ ...early, name: 'Home deposit', current_amount: 800 }]);
         await act(() => client.invalidateQueries({ queryKey: ['purpose-wallets'] }));
-        await screen.findByRole('heading', { name: 'Home deposit' });
+        await screen.findByText('Create more than 2 goals to see timeline.');
         expect(metric('Goals Created')).toHaveTextContent('1');
         expect(metric('Overall Progress (%)')).toHaveTextContent('100%');
 
         api.session = { user: api.session.user, isSwitchingAccount: true };
         view.rerender(page());
-        expect(screen.queryByText('Home deposit')).toBeNull();
+        expect(screen.getByRole('region', { name: 'Goal timeline' })).toBeInTheDocument();
         expect(screen.getByText(/Loading goals/)).toBeInTheDocument();
 
         act(() => client.clear());
-        api.getWallets.mockResolvedValue([]);
+        api.getWallets.mockRejectedValueOnce(new Error('Offline')).mockResolvedValue([]);
         api.session = { user: { id: 'other-account' }, isSwitchingAccount: false };
         view.rerender(page());
-        await screen.findByText(/No goals yet/);
+        await screen.findByText(/Zero values are unconfirmed/);
+        expect([...view.container.querySelectorAll('.goals-summary dd')].map(node => node.textContent))
+            .toEqual(['0', '₹0', '₹0', '₹0', '₹0', '0%']);
+        await act(() => client.invalidateQueries({ queryKey: ['purpose-wallets'] }));
+        await waitFor(() => expect(screen.queryByText(/Zero values are unconfirmed/)).toBeNull());
+        await screen.findByText('Create more than 2 goals to see timeline.');
+        expect(screen.getByRole('region', { name: 'Goal timeline' })).toBeInTheDocument();
         expect(metric('Goals Created')).toHaveTextContent('0');
         expect(metric('Overall Progress (%)')).toHaveTextContent('0%');
 

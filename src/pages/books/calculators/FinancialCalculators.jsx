@@ -45,7 +45,7 @@ const FinancialCalculators = () => {
                         <Calculator size={20} />
                     </div>
                     <h1 style={{ fontSize: '1.5rem', fontWeight: 850, color: 'var(--text-main, #0F172A)', margin: 0 }}>
-                        Financial Calculators
+                        Falc
                     </h1>
                 </div>
                 <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-muted, #64748B)', fontWeight: 500 }}>

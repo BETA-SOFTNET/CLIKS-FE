@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { toFiniteFinancialNumber } from './formatCurrency';
 
 const PAGE_WIDTH = 595.28; // A4
 const PAGE_HEIGHT = 841.89;
@@ -17,7 +18,7 @@ export function sanitizePdfText(value) {
 }
 
 export function formatPdfCurrency(amount, currencySymbol = '₹') {
-    const num = Number(amount) || 0;
+    const num = toFiniteFinancialNumber(amount) ?? 0;
     const prefix = sanitizePdfText(currencySymbol || 'Rs. ').trim();
     const formatted = Math.abs(num).toLocaleString('en-IN', {
         minimumFractionDigits: 2,
@@ -359,7 +360,7 @@ export async function generateFinanceReportPdfBytes({
     );
     await b.init();
 
-    const formatAmount = amount => amount == null ? '—' : formatPdfCurrency(amount, currencySymbol);
+    const formatAmount = amount => formatPdfCurrency(amount, currencySymbol);
     b.drawSectionTitle('Financial Summary');
     b.drawKeyValueRow('Total Income', formatAmount(totalIncome), b.colors.accent);
     b.drawKeyValueRow('Total Expenses', formatAmount(totalExpense), b.colors.danger);
@@ -568,7 +569,7 @@ export async function generateTabularReportPdfBytes({
     if (Array.isArray(summaryItems) && summaryItems.length > 0) {
         b.drawSectionTitle('Summary');
         summaryItems.forEach((item) => {
-            b.drawKeyValueRow(item.label, String(item.value ?? '—'), b.colors.primary);
+            b.drawKeyValueRow(item.label, String(typeof item.value === 'number' ? toFiniteFinancialNumber(item.value) ?? 0 : item.value ?? 0), b.colors.primary);
         });
     }
 

@@ -43,6 +43,7 @@ import FilterableTableHead from '../components/FilterableTableHead';
 import { applyTableFilters } from '../utils/filterUtils';
 import '../App.css';
 import './people/people-responsive.css';
+import { classificationOptions, contactRole } from './people/contactClassification';
 import { customConfirm } from '../utils/customConfirm';
 import { useCurrency } from '../context';
 
@@ -73,6 +74,7 @@ const BusinessPeople = () => {
         reminders: 'Repayment Alerts',
     };
     const [searchTerm, setSearchTerm] = useState('');
+    const [classification, setClassification] = useState('all');
     const [showSearch, setShowSearch] = useState(false);
     const queryClient = useQueryClient();
 
@@ -217,6 +219,15 @@ const BusinessPeople = () => {
         queryKey: ['people-list', searchTerm],
         queryFn: () => peopleService.getPeople({ search: searchTerm }),
     });
+
+    // Observe the same directory cache during server-side searches and contact mutations.
+    const directory = useQuery({
+        queryKey: ['people-list', ''],
+        queryFn: () => peopleService.getPeople({ search: '' }),
+        enabled: activeTab === 'contacts' && Boolean(searchTerm),
+        staleTime: Infinity,
+    });
+    const options = useMemo(() => classificationOptions(directory.data), [directory.data]);
 
     // ── Incoming Connection Requests ─────────────────────────────────────────
     const { data: incomingRequests = [], refetch: refetchIncomingRequests } = useQuery({
@@ -1025,9 +1036,10 @@ const BusinessPeople = () => {
             const matchesGroup = groupFilter === 'All' || p.relationship === groupFilter;
             const meta = getContactMeta(p.contact_info);
             const matchesStatus = statusFilter === 'All' || meta.status === statusFilter;
-            return matchesSearch && matchesGroup && matchesStatus;
+            return matchesSearch && matchesGroup && matchesStatus &&
+                (classification === 'all' || contactRole(p) === classification);
         });
-    }, [people, searchTerm, groupFilter, statusFilter]);
+    }, [people, searchTerm, groupFilter, statusFilter, classification]);
 
     const filteredTx = useMemo(() => {
         return transactions
@@ -1414,8 +1426,8 @@ const BusinessPeople = () => {
             )}
 
             {/* Tabs Row & Global Tools */}
-            <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.359rem', flexWrap: 'wrap', gap: '0.906rem' }}>
-                <div style={{ display: 'flex', gap: '0.68rem', flexWrap: 'wrap' }}>
+            <div className={activeTab === 'contacts' ? 'people-toolbar contacts-toolbar' : 'people-toolbar'}>
+                <div className="people-network-tabs">
                     {[
                         { id: 'contacts', label: 'Contacts', icon: Users },
                         { id: 'groups', label: `Financial Groups ${groupsList && groupsList.length > 0 ? `(${groupsList.length})` : ''}`, icon: FolderKanban },
@@ -1432,26 +1444,17 @@ const BusinessPeople = () => {
                             data-tour={`people-tab-${tab.id}`}
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
-                            style={{
-                                padding: '0.544rem 0.997rem', borderRadius: '10px', fontSize: '0.77rem', whiteSpace: 'nowrap',
-                                background: activeTab === tab.id ? 'var(--primary)' : 'white',
-                                color: activeTab === tab.id ? 'white' : '#475569',
-                                border: '1px solid #E2E8F0', fontWeight: '700', cursor: 'pointer',
-                                display: 'flex', alignItems: 'center', gap: '0.544rem',
-                                boxShadow: activeTab === tab.id ? '0 8px 16px rgba(6, 78, 59, 0.15)' : 'none',
-                                transition: 'all 0.2s',
-                                position: 'relative'
-                            }}
+                            aria-pressed={activeTab === tab.id}
                         >
                             <tab.icon size={18} /> {tab.label}
                             {tab.badge > 0 && activeTab !== tab.id && (
-                                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#EF4444', position: 'absolute', top: '10px', right: '10px' }} />
+                                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#EF4444', position: 'absolute', top: '6px', right: '6px' }} />
                             )}
                         </button>
                     ))}
                 </div>
 
-                <div className="people-wrap-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.906rem' }}>
+                <div className="people-wrap-actions">
                     {activeTab === 'groups' && (
                         <button
                             onClick={() => setIsCreateGroupModalOpen(true)}
@@ -1486,7 +1489,15 @@ const BusinessPeople = () => {
                         </select>
                     )}
 
-                    <div style={{
+                    {activeTab === 'contacts' && (
+                        <select className="contact-classification" aria-label="Contact classification"
+                            value={classification} onChange={event => setClassification(event.target.value)}>
+                            {options.map(option => (
+                                <option key={option.value} value={option.value}>{option.label}</option>
+                            ))}
+                        </select>
+                    )}
+                    <div className="people-search" style={{
                         display: 'flex',
                         alignItems: 'center',
                         background: '#FFF',
@@ -1494,8 +1505,9 @@ const BusinessPeople = () => {
                         borderRadius: '12px',
                         padding: showSearch ? '0.453rem 0.906rem' : '0.453rem',
                         transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                        width: showSearch ? '280px' : '40px',
-                        height: '40px',
+                        width: showSearch ? '280px' : '44px',
+                        height: '44px',
+                        justifyContent: 'center',
                         boxSizing: 'border-box',
                         overflow: 'hidden',
                         boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)'
@@ -1568,7 +1580,9 @@ const BusinessPeople = () => {
                                         };
                                     })
                                     .filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).length === 0 ? (
-                                    <tr><td colSpan={10} style={{ padding: '3.625rem', textAlign: 'center', color: '#94A3B8' }}>Zero network contacts found. Start adding!</td></tr>
+                                    <tr><td colSpan={10} style={{ padding: '3.625rem', textAlign: 'center', color: '#94A3B8' }}>
+                                        {peopleError ? 'Unable to load contacts.' : 'No matching contacts found.'}
+                                    </td></tr>
                                 ) : filteredPeople
                                     .map(p => {
                                         const meta = getContactMeta(p.contact_info);

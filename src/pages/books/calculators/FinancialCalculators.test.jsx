@@ -1,11 +1,12 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { render, screen, fireEvent, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CALCULATOR_CATEGORIES, ALL_CALCULATORS } from './calculatorsCatalog';
 import { runCalculator, buildLoanSchedule } from './calculatorEngine';
 import FinancialCalculators from './FinancialCalculators';
+import InvestmentPortfolio from '../components/InvestmentPortfolio';
 import Dashboard from '../Dashboard';
 import { MASTER_SHORTCUTS } from '../dashboardShortcuts';
 import Sidebar from '../../../components/Sidebar';
@@ -45,12 +46,12 @@ vi.mock('../../../services/api', () => ({
     },
 }));
 
-describe('Financial Calculators Catalog & Engine', () => {
-    it('contains exactly 44 calculators across 5 categories without Unique Financial Calculators', () => {
+describe('Falc Catalog & Engine', () => {
+    it('contains exactly 46 calculators across 5 categories without Unique Financial Calculators', () => {
         const categoryTabs = CALCULATOR_CATEGORIES.filter((c) => c.id !== 'all');
         expect(categoryTabs).toHaveLength(5);
         expect(categoryTabs.some((c) => /unique/i.test(c.label))).toBe(false);
-        expect(ALL_CALCULATORS).toHaveLength(44);
+        expect(ALL_CALCULATORS).toHaveLength(46);
 
         const counts = ALL_CALCULATORS.reduce((acc, c) => {
             acc[c.category] = (acc[c.category] || 0) + 1;
@@ -60,8 +61,8 @@ describe('Financial Calculators Catalog & Engine', () => {
             loan_debt: 12,
             savings_investment: 13,
             tax_salary: 9,
-            financial_planning: 3,
-            daily_finance: 7,
+            financial_planning: 4,
+            daily_finance: 8,
         });
     });
 
@@ -75,6 +76,7 @@ describe('Financial Calculators Catalog & Engine', () => {
             }
             expect(result.chartData?.every(item => item.value === 0) ?? true, calculator.id).toBe(true);
             expect(result.scheduleRows?.length ?? 0, calculator.id).toBe(0);
+            expect(result.growthRows?.length ?? 0, calculator.id).toBe(0);
         }
     });
 
@@ -267,7 +269,7 @@ describe('FinancialCalculators Page & Modal UI', () => {
             </MemoryRouter>
         );
 
-        expect(screen.getByText('Financial Calculators')).toBeInTheDocument();
+        expect(screen.getByText('Falc')).toBeInTheDocument();
         const searchInput = screen.getByPlaceholderText('Search calculators...');
         fireEvent.change(searchInput, { target: { value: 'EMI Calculator' } });
         expect(screen.getByText('EMI Calculator')).toBeInTheDocument();
@@ -291,10 +293,12 @@ describe('FinancialCalculators Page & Modal UI', () => {
             'Home Affordability Calculator',
             'Monthly Budget Calculator',
             'Net Worth Calculator',
+            'Retirement & Future Wealth Planner',
         ]);
 
         fireEvent.click(screen.getByRole('tab', { name: 'Daily Finance' }));
         expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+            'Financial Simulator',
             'Discount Calculator',
             'Percentage Calculator',
             'Fuel Cost Calculator',
@@ -386,6 +390,8 @@ describe('FinancialCalculators Page & Modal UI', () => {
             reader.readAsText(csvBlob);
         });
         expect(csvText).toContain('Loan Tenure,60 months (5 years)');
+        expect(csvText).toContain('Month,EMI,Principal Paid,Interest Paid,Balance');
+        expect(csvText).toContain('Month 59,');
 
         fireEvent.click(screen.getByRole('button', { name: /Download PDF/i }));
         expect(requestPdfDownloadMock).toHaveBeenCalledOnce();
@@ -395,6 +401,7 @@ describe('FinancialCalculators Page & Modal UI', () => {
         fireEvent.click(screen.getByRole('button', { name: /Print/i }));
         expect(openWindow).toHaveBeenCalled();
         expect(printWindow.document.write.mock.calls[0][0]).toContain('60 months (5 years)');
+        expect(printWindow.document.write.mock.calls[0][0]).toContain('<th>Principal Paid</th>');
         expect(printWindow.print).toHaveBeenCalled();
 
         fireEvent.click(screen.getByRole('button', { name: /Reset/i }));
@@ -422,8 +429,8 @@ describe('FinancialCalculators Page & Modal UI', () => {
 });
 
 describe('Books Dashboard Updates', () => {
-    it('includes Financial Calculators shortcut and removes Personalized Bills & Splits', () => {
-        expect(MASTER_SHORTCUTS.some((s) => s.path === '/books/financial-calculators')).toBe(true);
+    it('includes Falc shortcut and removes Personalized Bills & Splits', () => {
+        expect(MASTER_SHORTCUTS.some((s) => s.label === 'Falc' && s.path === '/books/financial-calculators')).toBe(true);
 
         const queryClient = new QueryClient({
             defaultOptions: { queries: { retry: false } },
@@ -442,8 +449,24 @@ describe('Books Dashboard Updates', () => {
     });
 });
 
-describe('Books Sidebar Financial Calculators Navigation', () => {
-    it('renders Financial Calculators immediately below Report and marks it active on /books/financial-calculators', () => {
+describe('Books Sidebar Falc Navigation', () => {
+    it('opens Falc from Books', () => {
+        function CurrentPath() {
+            return <output>{useLocation().pathname}</output>;
+        }
+        render(<QueryClientProvider client={new QueryClient()}>
+            <MemoryRouter initialEntries={['/books']}>
+                <Sidebar isOpen={true} /><CurrentPath />
+            </MemoryRouter>
+        </QueryClientProvider>);
+        const calc = screen.getByRole('button', { name: 'Falc' });
+        fireEvent.click(calc);
+        expect(screen.getByText('/books/financial-calculators')).toBeInTheDocument();
+        expect(calc).toHaveClass('active');
+        expect(calc.nextElementSibling).toHaveTextContent('Report');
+    });
+
+    it('renders Falc immediately above Report and marks it active on /books/financial-calculators', () => {
         const queryClient = new QueryClient({
             defaultOptions: { queries: { retry: false } },
         });
@@ -457,8 +480,207 @@ describe('Books Sidebar Financial Calculators Navigation', () => {
         );
 
         const reportBtn = screen.getByRole('button', { name: /Report/i });
-        const calcBtn = screen.getByRole('button', { name: /Financial Calculators/i });
-        expect(reportBtn.nextElementSibling).toBe(calcBtn);
+        const calcBtn = screen.getByRole('button', { name: /Falc/i });
+        expect(screen.queryByRole('button', { name: /Renewals/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'My Plans' })).toBeNull();
+        expect(calcBtn.nextElementSibling).toBe(reportBtn);
         expect(calcBtn.className).toContain('active');
     });
+});
+
+it.each(['emi', 'home-loan', 'vehicle-loan', 'loan-prepayment'])('%s includes every repayment through payoff', id => {
+    const result = runCalculator(id, { principal: 120000, rate: 12, tenure: 60, tenureUnit: 'months', extraMonthly: 250 });
+    const rows = result.scheduleRows;
+    expect(rows.length).toBeGreaterThan(12);
+    expect(rows.map(row => row.month)).toEqual(rows.map((_, index) => index + 1));
+    expect(rows.at(-1).balance).toBe(0);
+    expect(rows.reduce((total, row) => total + row.principal, 0)).toBeCloseTo(120000);
+    expect(rows.reduce((total, row) => total + row.interest, 0)).toBeCloseTo(result.summaryMetrics.find(metric => ['Total Interest', 'New Interest'].includes(metric.label)).value);
+});
+
+it.each([
+    ['sip', { monthly: 500, rate: 10, years: 2.25 }, 1, 2],
+    ['fd', { principal: 12000, rate: 8, years: 2.5, compounding: 4 }, 1, 2],
+    ['rd', { monthly: 500, rate: 8, months: 27 }, 1, 2],
+    ['ppf', { annualDeposit: 200000, rate: 7.1, years: 17 }, 1, 2],
+    ['epf', { basicSalary: 5000, employeePct: 12, employerPct: 3.67, rate: 8.25, years: 2 }, 1, 2],
+    ['compound-interest', { principal: 10000, rate: 7, years: 2.5, compounding: 12 }, 1, 2],
+    ['nps', { monthly: 500, rate: 9, currentAge: 55, retireAge: 60, annuityPct: 40 }, 3, null],
+])('%s growth rows reconcile with summary and include the final period', (id, inputs, investedIndex, returnsIndex) => {
+    const { growthRows, summaryMetrics } = runCalculator(id, inputs);
+    const invested = summaryMetrics[investedIndex].value;
+    const maturity = summaryMetrics[0].value;
+    expect(growthRows.length).toBeGreaterThan(1);
+    expect(growthRows.at(-1).balance).toBeCloseTo(maturity);
+    expect(growthRows.reduce((sum, row) => sum + row.contribution, 0)).toBeCloseTo(invested);
+    expect(growthRows.reduce((sum, row) => sum + row.earnings, 0))
+        .toBeCloseTo(returnsIndex === null ? maturity - invested : summaryMetrics[returnsIndex].value);
+});
+
+it('shows the investment growth table before inputs and clears it on reset', () => {
+    render(<MemoryRouter><FinancialCalculators /></MemoryRouter>);
+    fireEvent.change(screen.getByPlaceholderText('Search calculators...'), { target: { value: 'FD Calculator' } });
+    fireEvent.click(screen.getByText('FD Calculator'));
+    const table = screen.getByRole('table', { name: 'Investment Growth Breakdown' });
+    expect(within(table).getByRole('columnheader', { name: 'Accumulated Balance' })).toBeVisible();
+    expect(within(table).getByText('No investment projections to display.')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Deposit Amount'), { target: { value: 10000 } });
+    fireEvent.change(screen.getByLabelText('Interest Rate (% p.a.)'), { target: { value: 5 } });
+    fireEvent.change(screen.getByLabelText('Tenure (Years)'), { target: { value: 2 } });
+    expect(within(table).getByText('Year 2')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(within(table).getByText('No investment projections to display.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled();
+});
+
+it('shows BUY and SELL adjustments only when portfolio targets total 100%', () => {
+    render(<InvestmentPortfolio investments={[
+        { id: 1, name: 'Equity', type: 'Stocks', amount_invested: 700, current_value: 800 },
+        { id: 2, name: 'Fixed Income', type: 'Bonds', amount_invested: 100, current_value: 200 },
+    ]} currencySymbol="?" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Investment Rebalance' }));
+    const dialog = screen.getByRole('dialog', { name: 'Portfolio Rebalancing Calculator' });
+    const table = within(dialog).getByRole('table', { name: 'Rebalancing Breakdown' });
+    const csv = within(dialog).getByRole('button', { name: 'Export CSV' });
+    expect(csv).toBeDisabled();
+    expect(within(table).getByRole('columnheader', { name: 'Adjustment Amount' })).toBeVisible();
+    const targets = () => within(dialog).getAllByLabelText('Target allocation (%)');
+    fireEvent.change(targets()[0], { target: { value: 60 } });
+    fireEvent.change(targets()[1], { target: { value: 30 } });
+    expect(csv).toBeDisabled();
+    fireEvent.change(targets()[1], { target: { value: 40 } });
+    expect(within(table).getByRole('row', { name: /Equity.*SELL.*200/ })).toBeVisible();
+    expect(within(table).getByRole('row', { name: /Fixed Income.*BUY.*200/ })).toBeVisible();
+    expect(csv).toBeEnabled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Download PDF' }));
+    expect(requestPdfDownloadMock).toHaveBeenLastCalledWith(expect.objectContaining({
+        filename: 'Portfolio_Rebalancing_Calculator.pdf',
+    }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add Asset' }));
+    fireEvent.change(within(dialog).getAllByLabelText('Asset name or class')[2], { target: { value: 'Cash' } });
+    fireEvent.click(within(dialog).getAllByLabelText('Cash balance')[2]);
+    fireEvent.change(targets()[2], { target: { value: 10 } });
+    fireEvent.change(targets()[1], { target: { value: 30 } });
+    expect(within(table).getByRole('row', { name: /Cash.*INCREASE.*100/ })).toBeVisible();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove asset 3' }));
+    expect(csv).toBeDisabled();
+    expect(screen.getAllByRole('heading', { name: 'Equity' })).toHaveLength(1);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reset' }));
+    expect(within(table).queryByText('BUY')).not.toBeInTheDocument();
+    expect(csv).toBeDisabled();
+});
+
+const simulatorInputs = {
+    purchaseName: 'Test purchase', purchaseAmount: 1200, paymentMethod: 'emi', downPayment: 200,
+    loanRate: 0, tenure: 10, tenureUnit: 'months', liquidBalance: 1500, confirmedIncome: 500,
+    upcomingBills: 200, existingEmis: 100, plannedSavings: 150, emergencyReserve: 500,
+};
+
+it('reconciles Cash and EMI without counting the down payment, planned savings or reserve twice', () => {
+    const result = runCalculator('financial-simulator', simulatorInputs);
+    const rows = Object.fromEntries(result.detailTables[0].rows.map(([label, ...values]) => [label, values]));
+    expect(rows['Immediate Purchase Payment']).toEqual([1200, 200, -1000]);
+    expect(rows['Projected Balance After 30 Days']).toEqual([350, 1250, 900]);
+    expect(rows['Emergency Reserve Impact']).toEqual([-150, 0, 150]);
+    expect(rows['Savings Impact']).toEqual([-150, 0, 150]);
+    expect(rows['Remaining Available Cash']).toEqual([0, 750, 750]);
+    expect(rows['Total Purchase Cost']).toEqual([1200, 1200, 0]);
+    expect(result.scheduleRows).toHaveLength(10);
+    expect(runCalculator('financial-simulator', { ...simulatorInputs, downPayment: 1200 }).validationError).toBeTruthy();
+    expect(runCalculator('financial-simulator', { ...simulatorInputs, paymentMethod: 'cash' }).scheduleRows).toBeUndefined();
+    const interest = runCalculator('financial-simulator', { ...simulatorInputs, loanRate: 12 });
+    expect(interest.summaryMetrics[4].value).toBeCloseTo(200 + interest.scheduleRows.reduce((sum, row) => sum + row.payment, 0));
+});
+
+it('keeps financing fields conditional and clears a submitted simulation when inputs change', () => {
+    render(<MemoryRouter><FinancialCalculators /></MemoryRouter>);
+    fireEvent.change(screen.getByPlaceholderText('Search calculators...'), { target: { value: 'Financial Simulator' } });
+    fireEvent.click(screen.getByText('Financial Simulator'));
+    expect(screen.queryByLabelText('Down Payment')).not.toBeInTheDocument();
+    const comparison = screen.getByRole('table', { name: 'Cash vs EMI Comparison' });
+    expect(within(comparison).getByRole('columnheader', { name: 'EMI Purchase' })).toBeVisible();
+    const enter = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    enter('Payment Method', 'emi');
+    enter('Purchase Name', 'Appliance');
+    enter('Purchase Amount', 1200);
+    enter('Down Payment', 200);
+    enter('Annual Interest Rate (%)', 0);
+    enter('Loan Tenure unit', 'months');
+    enter('Loan Tenure value', 10);
+    enter('Available Liquid Balance', 1500);
+    enter('Expected Confirmed Income ? Next 30 Days', 500);
+    enter('Upcoming Bills ? Next 30 Days', 200);
+    enter('Existing EMIs ? Next 30 Days', 100);
+    enter('Planned Savings ? Next 30 Days', 150);
+    enter('Emergency Reserve', 500);
+    const exportCsv = screen.getByRole('button', { name: 'Export CSV' });
+    expect(exportCsv).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Run Simulation' }));
+    expect(within(comparison).getByRole('row', { name: /Projected Balance After 30 Days.*350.*1,250.*900/ })).toBeVisible();
+    expect(screen.getByRole('table', { name: 'Repayment Schedule' })).toBeVisible();
+    expect(exportCsv).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }));
+    expect(requestPdfDownloadMock).toHaveBeenLastCalledWith(expect.objectContaining({ filename: 'Financial_Simulator.pdf' }));
+    const popup = { document: { write: vi.fn(), close: vi.fn() }, focus: vi.fn(), print: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(popup);
+    try {
+        fireEvent.click(screen.getByRole('button', { name: 'Print' }));
+        expect(popup.document.write).toHaveBeenCalledWith(expect.stringContaining('Cash vs EMI Comparison'));
+        expect(popup.document.write).toHaveBeenCalledWith(expect.stringContaining('Repayment Schedule'));
+        expect(popup.print).toHaveBeenCalledOnce();
+    } finally {
+        open.mockRestore();
+    }
+    enter('Purchase Amount', 1300);
+    expect(exportCsv).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByLabelText('Down Payment')).not.toBeInTheDocument();
+    expect(within(comparison).getByText(/Run a simulation/)).toBeVisible();
+});
+
+it('reconciles retirement balances, inflation and zero-return funding requirements', () => {
+    const inputs = { currentAge: 30, retirementAge: 32, existingSavings: 100, monthlyInvestment: 10,
+        annualReturn: 0, inflation: 0, monthlyExpenses: 100, retirementDuration: 1, postRetirementReturn: 0 };
+    const zero = runCalculator('retirement-wealth', inputs);
+    const metrics = Object.fromEntries(zero.summaryMetrics.map(metric => [metric.label, metric.value]));
+    expect(metrics['Required Retirement Corpus']).toBe(1200);
+    expect(metrics['Estimated Retirement Corpus']).toBe(340);
+    expect(metrics['Retirement Funding Surplus or Shortfall']).toBe(-860);
+    expect(metrics['Required Monthly Investment']).toBeCloseTo(1100 / 24);
+    expect(zero.detailTables[0].rows).toEqual([['1', '31', 100, 120, 220, 0, 220], ['2', '32', 220, 120, 340, 0, 340]]);
+    const growth = runCalculator('retirement-wealth', { ...inputs, monthlyInvestment: 0, annualReturn: 10, inflation: 10, postRetirementReturn: 10 });
+    expect(growth.summaryMetrics[1].value).toBeCloseTo(121);
+    expect(growth.summaryMetrics[2].value).toBeCloseTo(1452);
+    expect(growth.summaryMetrics[5].value).toBeCloseTo(121);
+    expect(runCalculator('retirement-wealth', { ...inputs, retirementAge: 29 }).validationError).toBeTruthy();
+});
+
+it('shows retirement years early and enables exports when the projection is valid', async () => {
+    render(<MemoryRouter><FinancialCalculators /></MemoryRouter>);
+    fireEvent.change(screen.getByPlaceholderText('Search calculators...'), { target: { value: 'Retirement & Future Wealth Planner' } });
+    fireEvent.click(screen.getByText('Retirement & Future Wealth Planner'));
+    const table = screen.getByRole('table', { name: 'Year-by-Year Retirement Projection' });
+    const pdf = screen.getByRole('button', { name: 'Download PDF' });
+    expect(within(table).getByRole('columnheader', { name: 'Closing Corpus' })).toBeVisible();
+    expect(pdf).toBeDisabled();
+    const enter = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    enter('Current Age', 30);
+    enter('Retirement Age', 32);
+    expect(screen.getByText('Years Until Retirement').nextElementSibling).toHaveTextContent('2');
+    enter('Existing Retirement Savings', 100);
+    enter('Monthly Investment', 10);
+    enter('Expected Annual Investment Return (%)', 0);
+    enter('Expected Annual Inflation Rate (%)', 0);
+    enter('Current Monthly Living Expenses', 100);
+    enter('Expected Retirement Duration (Years)', 1);
+    enter('Expected Post-Retirement Investment Return (%)', 0);
+    expect(within(table).getByRole('row', { name: /2 32.*340/ })).toBeVisible();
+    expect(screen.getByRole('img', { name: /Retirement Corpus Growth Over Time/ })).toBeVisible();
+    fireEvent.click(pdf);
+    const { source } = requestPdfDownloadMock.mock.calls.at(-1)[0];
+    expect((await source()).byteLength).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(within(table).getByText(/Enter retirement assumptions/)).toBeVisible();
+    expect(pdf).toBeDisabled();
 });

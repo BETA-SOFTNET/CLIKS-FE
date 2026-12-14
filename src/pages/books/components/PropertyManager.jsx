@@ -1,3 +1,4 @@
+import { toFiniteFinancialNumber } from '../../../lib/formatCurrency';
 import React, { useState } from 'react';
 import { Home, Plus, Users, IndianRupee, MapPin, Receipt, Trash2, X } from 'lucide-react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
@@ -51,7 +52,7 @@ const PropertyManager = ({ properties = [], onAddProperty, onRecordRent, wallets
                 <Users size={14} color="#64748B" />
                 <span style={{ fontSize: '0.77rem', fontWeight: 700, color: '#1E293B' }}>{p.tenant_name}</span>
               </div>
-              <div style={{ fontSize: '0.997rem', fontWeight: 900, color: '#059669' }}>{currencySymbol}{Number(p.monthly_rent).toLocaleString('en-IN')} /mo</div>
+              <div style={{ fontSize: '0.997rem', fontWeight: 900, color: '#059669' }}>{currencySymbol}{(toFiniteFinancialNumber(p.monthly_rent) ?? 0).toLocaleString('en-IN')} /mo</div>
             </div>
 
             <button

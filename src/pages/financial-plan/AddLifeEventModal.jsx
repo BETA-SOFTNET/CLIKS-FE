@@ -1,10 +1,10 @@
+import { useCurrency } from '../../context';
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Calendar, Sparkles, AlertCircle } from 'lucide-react';
 import {
     LIFE_EVENT_CATEGORIES,
     calculateLifeEventMetrics,
-    formatInr,
 } from './lifeEventCalculations';
 
 const EMPTY_FORM = {
@@ -29,17 +29,11 @@ const AddLifeEventModal = ({
     isSaving = false,
     apiError = '',
 }) => {
-    const [form, setForm] = useState(EMPTY_FORM);
-    const [validationError, setValidationError] = useState('');
-
-    useEffect(() => {
-        if (!isOpen) return undefined;
-        const prevOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-
+    const { formatCurrency } = useCurrency();
+    const [form, setForm] = useState(() => {
         if (editingEvent) {
             const isPreset = LIFE_EVENT_CATEGORIES.includes(editingEvent.category) && editingEvent.category !== 'Other Events';
-            setForm({
+            return {
                 name: editingEvent.name || editingEvent.event_name || '',
                 category: isPreset ? editingEvent.category : 'Other Events',
                 customCategory: isPreset ? '' : (editingEvent.customCategory || editingEvent.category || ''),
@@ -49,11 +43,16 @@ const AddLifeEventModal = ({
                 walletId: String(editingEvent.walletId ?? editingEvent.wallet_id ?? ''),
                 goalId: String(editingEvent.goalId ?? editingEvent.goal_id ?? ''),
                 notes: editingEvent.notes || editingEvent.description || '',
-            });
-        } else {
-            setForm(EMPTY_FORM);
+            };
         }
-        setValidationError('');
+        return EMPTY_FORM;
+    });
+    const [validationError, setValidationError] = useState('');
+
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
 
         const onKeyDown = (e) => {
             if (e.key === 'Escape' && !isSaving) onClose();
@@ -64,7 +63,7 @@ const AddLifeEventModal = ({
             document.body.style.overflow = prevOverflow;
             window.removeEventListener('keydown', onKeyDown);
         };
-    }, [isOpen, editingEvent, isSaving, onClose]);
+    }, [isOpen, isSaving, onClose]);
 
     const liveMetrics = useMemo(
         () =>
@@ -98,7 +97,7 @@ const AddLifeEventModal = ({
         }
         const budgetNum = Number(form.estimatedBudget);
         if (!Number.isFinite(budgetNum) || budgetNum <= 0) {
-            setValidationError('Estimated Budget must be greater than ₹0.');
+            setValidationError('Estimated Budget must be greater than zero.');
             return;
         }
         const savedNum = form.alreadySaved === '' ? 0 : Number(form.alreadySaved);
@@ -145,7 +144,7 @@ const AddLifeEventModal = ({
             <div
                 role="dialog"
                 aria-modal="true"
-                aria-label={editingEvent ? 'Edit Life Event' : 'Add Life Event'}
+                aria-label={editingEvent ? 'Edit Event' : 'Add Event'}
                 onClick={(e) => e.stopPropagation()}
                 style={{
                     background: 'var(--card-bg, #FFFFFF)',
@@ -188,7 +187,7 @@ const AddLifeEventModal = ({
                         </div>
                         <div>
                             <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 850 }}>
-                                {editingEvent ? 'Edit Life Event' : 'Add Life Event'}
+                                {editingEvent ? 'Edit Event' : 'Add Event'}
                             </h3>
                             <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: 'var(--text-muted, #64748B)' }}>
                                 Plan your savings target, timeline, and linked wallet or goal.
@@ -314,7 +313,7 @@ const AddLifeEventModal = ({
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.85rem' }}>
                         <div>
                             <label htmlFor="life-event-budget" style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, marginBottom: '0.35rem' }}>
-                                Estimated Budget (₹) *
+                                Estimated Budget *
                             </label>
                             <input
                                 id="life-event-budget"
@@ -331,7 +330,7 @@ const AddLifeEventModal = ({
 
                         <div>
                             <label htmlFor="life-event-saved" style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, marginBottom: '0.35rem' }}>
-                                Already Saved (₹)
+                                Already Saved
                             </label>
                             <input
                                 id="life-event-saved"
@@ -360,7 +359,7 @@ const AddLifeEventModal = ({
                                 <option value="">None</option>
                                 {wallets.map((w) => (
                                     <option key={w.id || w._id} value={w.id || w._id}>
-                                        {w.name || w.title} ({formatInr(w.current_amount ?? w.balance ?? 0)})
+                                        {w.name || w.title} ({formatCurrency(w.current_amount ?? w.balance ?? 0)})
                                     </option>
                                 ))}
                             </select>
@@ -379,7 +378,7 @@ const AddLifeEventModal = ({
                                 <option value="">None</option>
                                 {goals.map((g) => (
                                     <option key={g.id || g._id} value={g.id || g._id}>
-                                        {g.title || g.name} ({formatInr(g.current_amount ?? g.saved_amount ?? 0)} / {formatInr(g.target_amount ?? 0)})
+                                        {g.title || g.name} ({formatCurrency(g.current_amount ?? g.saved_amount ?? 0)} / {formatCurrency(g.target_amount ?? 0)})
                                     </option>
                                 ))}
                             </select>
@@ -415,12 +414,12 @@ const AddLifeEventModal = ({
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.7rem' }}>
                             <div>
                                 <div style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748B)', fontWeight: 600 }}>Remaining Amount</div>
-                                <div style={{ fontSize: '0.92rem', fontWeight: 850 }}>{formatInr(liveMetrics.remainingAmount)}</div>
+                                <div style={{ fontSize: '0.92rem', fontWeight: 850 }}>{formatCurrency(liveMetrics.remainingAmount)}</div>
                             </div>
                             <div>
                                 <div style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748B)', fontWeight: 600 }}>Required / Month</div>
                                 <div style={{ fontSize: '0.92rem', fontWeight: 850, color: liveMetrics.isOverdue ? '#DC2626' : '#1B6B3A' }}>
-                                    {liveMetrics.isOverdue ? 'Overdue' : formatInr(liveMetrics.requiredMonthlySavings)}
+                                    {liveMetrics.isOverdue ? 'Overdue' : formatCurrency(liveMetrics.requiredMonthlySavings)}
                                 </div>
                             </div>
                             <div>
@@ -467,7 +466,7 @@ const AddLifeEventModal = ({
                                 opacity: isSaving ? 0.7 : 1,
                             }}
                         >
-                            {isSaving ? 'Saving...' : 'Save Life Event'}
+                            {isSaving ? 'Saving...' : 'Save Event'}
                         </button>
                     </div>
                 </form>

@@ -1,3 +1,4 @@
+import { toFiniteFinancialNumber } from '../lib/formatCurrency';
 import React, { useState, useEffect } from 'react';
 import BookEntryDialog from '../components/BookEntryDialog';
 import ShareStatementDialog from '../components/ShareStatementDialog';
@@ -172,15 +173,16 @@ export const calculateGroupOutlay = (expenses) => {
 
 export const formatCurrencyUniversal = (amount, currencyCode) => {
     const code = currencyCode || 'USD';
+    const value = toFiniteFinancialNumber(amount) ?? 0;
     try {
         return new Intl.NumberFormat('en-US', {
             style: 'currency',
             currency: code,
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
-        }).format(amount);
+        }).format(value);
     } catch {
-        return `${code} ${parseFloat(amount || 0).toFixed(2)}`;
+        return `${code} ${value.toFixed(2)}`;
     }
 };
 
@@ -2786,7 +2788,7 @@ const BusinessSplitCollect = () => {
                                                                             display: 'block'
                                                                         }}
                                                                     >
-                                                                        {activeSplit.currencySymbol || '₹'}{(parseFloat(e.amount) || 0).toLocaleString()}
+                                                                        {activeSplit.currencySymbol || '₹'}{(toFiniteFinancialNumber(e.amount) ?? 0).toLocaleString()}
                                                                     </span>
                                                                 </div>
 
@@ -3094,7 +3096,7 @@ const BusinessSplitCollect = () => {
 
                                                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', flexShrink: 0 }}>
                                                                                     <span style={{ fontSize: '0.861rem', fontWeight: '900', color: '#059669' }}>
-                                                                                        +{activeSplit.currencySymbol || '₹'}{(parseFloat(s.amount) || 0).toLocaleString()}
+                                                                                        +{activeSplit.currencySymbol || '₹'}{(toFiniteFinancialNumber(s.amount) ?? 0).toLocaleString()}
                                                                                     </span>
                                                                                     <button
                                                                                         type="button"
@@ -3182,7 +3184,7 @@ const BusinessSplitCollect = () => {
 
                                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', flexShrink: 0 }}>
                                                                     <span style={{ fontSize: '0.861rem', fontWeight: '900', color: '#059669' }}>
-                                                                        +{activeSplit.currencySymbol || '₹'}{(parseFloat(s.amount) || 0).toLocaleString()}
+                                                                        +{activeSplit.currencySymbol || '₹'}{(toFiniteFinancialNumber(s.amount) ?? 0).toLocaleString()}
                                                                     </span>
                                                                     <button 
                                                                         type="button"
@@ -3907,7 +3909,7 @@ const BusinessSplitCollect = () => {
 
                                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', flexShrink: 0 }}>
                                                                     <span style={{ fontSize: '0.906rem', fontWeight: '950', color: '#059669' }}>
-                                                                        +{currSym}{(parseFloat(s.amount) || 0).toLocaleString()}
+                                                                        +{currSym}{(toFiniteFinancialNumber(s.amount) ?? 0).toLocaleString()}
                                                                     </span>
                                                                     <button
                                                                         type="button"

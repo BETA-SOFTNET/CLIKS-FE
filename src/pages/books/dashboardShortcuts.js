@@ -15,5 +15,5 @@ export const MASTER_SHORTCUTS = [
     { id: 'split_collect', label: 'Split & Collect', path: '/payments/split-collect', icon: Split, color: '#059669' },
     { id: 'planner', label: 'Planner', path: '/payments/plan', icon: Calendar, color: '#0284C7' },
     { id: 'contacts', label: 'Contacts', path: '/payments/people?tab=contacts', icon: Contact2, color: '#0891B2' },
-    { id: 'calculators', label: 'Financial Calculators', path: '/books/financial-calculators', icon: Calculator, color: '#1B6B3A' },
+    { id: 'calculators', label: 'Falc', path: '/books/financial-calculators', icon: Calculator, color: '#1B6B3A' },
 ];

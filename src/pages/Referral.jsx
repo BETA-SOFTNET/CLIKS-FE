@@ -10,13 +10,8 @@ import {
     ArrowRight, 
     Sparkles, 
     TrendingUp, 
-    Share2, 
-    Twitter, 
-    Facebook, 
-    Linkedin, 
     Coins,
     ChevronRight,
-    MessageSquare,
     Clock,
     Trophy,
     ShieldAlert,
@@ -31,6 +26,8 @@ import {
 } from 'lucide-react';
 import referralService, { REDEMPTION_CATALOG, STAGE_REWARDS } from '../services/referralService';
 import '../App.css';
+import ReferralMailCard from '../components/ReferralMailCard';
+import ReferralCodeButton from '../components/ReferralCodeButton';
 
 const BusinessReferral = () => {
     const [copied, setCopied] = useState(false);
@@ -41,10 +38,6 @@ const BusinessReferral = () => {
     const [redemptionsLog, setRedemptionsLog] = useState([]);
     const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'store' | 'anti-fraud'
     
-    // Redeem Code State
-    const [inputReferralCode, setInputReferralCode] = useState('');
-    const [redeemMessage, setRedeemMessage] = useState(null);
-
     const refreshData = async () => {
         const code = referralService.getUserReferralCode();
         const link = referralService.getReferralLink();
@@ -70,22 +63,6 @@ const BusinessReferral = () => {
         setTimeout(() => setCopied(false), 2000);
     };
 
-    const shareUrl = (platform) => {
-        const text = `Join Cliks Business and supercharge your ledger today! Use my invite link: ${referralLink}`;
-        let url = '';
-        if (platform === 'whatsapp') {
-            url = `https://wa.me/?text=${encodeURIComponent(text)}`;
-        } else if (platform === 'facebook') {
-            url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(referralLink)}`;
-        } else if (platform === 'linkedin') {
-            url = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(referralLink)}`;
-        } else if (platform === 'twitter') {
-            url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
-        }
-        
-        if (url) window.open(url, '_blank');
-    };
-
     const handleRedeemReward = (rewardId) => {
         try {
             const result = referralService.redeemPoints(rewardId);
@@ -93,18 +70,6 @@ const BusinessReferral = () => {
             refreshData();
         } catch (err) {
             alert(err.message || 'Failed to redeem reward.');
-        }
-    };
-
-    const handleApplyReferralCode = (e) => {
-        e.preventDefault();
-        if (!inputReferralCode.trim()) return;
-
-        const res = referralService.validateAndApplyReferralCode(inputReferralCode, 'currentuser@business.in');
-        setRedeemMessage(res);
-        if (res.success) {
-            refreshData();
-            setInputReferralCode('');
         }
     };
 
@@ -252,14 +217,12 @@ const BusinessReferral = () => {
 
                 {/* Referral Link & Social Sharing Bar */}
                 <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '1.586rem', marginBottom: '1.812rem', boxShadow: '0 4px 12px rgba(0,0,0,0.02)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.906rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem', marginBottom: '0.906rem' }}>
                         <div>
                             <h3 style={{ fontSize: '0.997rem', fontWeight: '850', color: '#1E293B', margin: 0 }}>Your Exclusive Referral Link</h3>
                             <p style={{ margin: '2px 0 0 0', fontSize: '0.725rem', color: '#64748B', fontWeight: '500' }}>Share with fellow business owners. Anti-fraud engine automatically tracks stage progress.</p>
                         </div>
-                        <div style={{ display: 'flex', gap: '0.453rem' }}>
-                            <span style={{ background: '#F1F5F9', color: '#334155', padding: '0.317rem 0.68rem', borderRadius: '8px', fontSize: '0.68rem', fontWeight: '800' }}>Code: {referralCode}</span>
-                        </div>
+                        <ReferralCodeButton code={referralCode} showCode />
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.2fr', gap: '1.133rem', alignItems: 'center' }}>
@@ -282,28 +245,7 @@ const BusinessReferral = () => {
                             </button>
                         </div>
 
-                        {/* Social Buttons */}
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.453rem' }}>
-                            {[
-                                { key: 'whatsapp', label: 'WhatsApp', icon: MessageSquare, bg: '#25D366', color: 'white' },
-                                { key: 'facebook', label: 'Facebook', icon: Facebook, bg: '#1877F2', color: 'white' },
-                                { key: 'linkedin', label: 'LinkedIn', icon: Linkedin, bg: '#0A66C2', color: 'white' },
-                                { key: 'twitter', label: 'Twitter', icon: Twitter, bg: '#1DA1F2', color: 'white' }
-                            ].map(sns => (
-                                <button 
-                                    key={sns.key}
-                                    onClick={() => shareUrl(sns.key)}
-                                    style={{ 
-                                        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                                        gap: '3px', padding: '0.498rem 0.272rem', borderRadius: '12px', border: 'none',
-                                        background: sns.bg, color: sns.color, cursor: 'pointer', fontWeight: '800', fontSize: '0.634rem'
-                                    }}
-                                >
-                                    <sns.icon size={15} />
-                                    <span>{sns.label}</span>
-                                </button>
-                            ))}
-                        </div>
+                        <ReferralMailCard />
                     </div>
                 </div>
 
@@ -473,30 +415,8 @@ const BusinessReferral = () => {
                             <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '1.359rem', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.01)' }}>
                                 <h4 style={{ margin: '0 0 0.363rem 0', fontSize: '0.906rem', fontWeight: '850', color: '#1E293B' }}>Have a Referral Code?</h4>
                                 <p style={{ margin: '0 0 0.906rem 0', fontSize: '0.707rem', color: '#64748B', fontWeight: '500' }}>
-                                    Enter your friend's invite code to claim 🎁 <strong>200 Welcome Points</strong>.
+                                    Welcome points can only be claimed during registration. Claims are unavailable on this dashboard.
                                 </p>
-
-                                <form onSubmit={handleApplyReferralCode} style={{ display: 'flex', flexDirection: 'column', gap: '0.68rem' }}>
-                                    <input 
-                                        type="text" 
-                                        placeholder="e.g. CLIKS-BIZ-9821X"
-                                        value={inputReferralCode}
-                                        onChange={(e) => setInputReferralCode(e.target.value)}
-                                        style={{ padding: '0.68rem', borderRadius: '12px', border: '1px solid #CBD5E1', fontSize: '0.77rem', outline: 'none' }}
-                                    />
-                                    <button 
-                                        type="submit"
-                                        style={{ padding: '0.68rem', borderRadius: '12px', border: 'none', background: '#064E3B', color: 'white', fontWeight: '850', fontSize: '0.77rem', cursor: 'pointer' }}
-                                    >
-                                        Claim 200 Welcome Points
-                                    </button>
-                                </form>
-
-                                {redeemMessage && (
-                                    <div style={{ marginTop: '0.77rem', padding: '0.68rem', borderRadius: '10px', background: redeemMessage.success ? '#ECFDF5' : '#FEF2F2', border: redeemMessage.success ? '1px solid #A7F3D0' : '1px solid #FCA5A5', color: redeemMessage.success ? '#047857' : '#991B1B', fontSize: '0.707rem', fontWeight: '700' }}>
-                                        {redeemMessage.message}
-                                    </div>
-                                )}
                             </div>
 
                             {/* Reward Conversion Rules Box */}

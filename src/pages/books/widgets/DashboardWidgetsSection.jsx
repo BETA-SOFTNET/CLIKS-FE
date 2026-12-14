@@ -764,7 +764,7 @@ const AccountDashboardWidgets = ({
                             </div>
                             <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.72rem', fontWeight: 700 }}>
                                 <span>Total: {formatCurrency(res.totalMonthlySpending, currencySymbol)}</span>
-                                <span>Highest: {res.highestSpendingDay ? `${res.highestSpendingDay.date} (${formatCurrency(res.highestSpendingDay.total, currencySymbol)})` : '—'}</span>
+                                <span>Highest: {res.highestSpendingDay ? `${res.highestSpendingDay.date} (${formatCurrency(res.highestSpendingDay.total, currencySymbol)})` : formatCurrency(0, currencySymbol)}</span>
                                 <span>No-Spend Days: {res.noSpendDays}</span>
                             </div>
                         </div>

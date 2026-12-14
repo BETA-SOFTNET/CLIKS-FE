@@ -108,7 +108,6 @@ const TABS = [
     { id: 'notifications', label: 'Notifications', icon: Bell },
     { id: 'appearance',    label: 'Appearance',    icon: Palette },
     { id: 'billing',       label: 'Billing',       icon: CreditCard },
-    { id: 'integrations',  label: 'Integrations',  icon: Zap },
     { id: 'advanced',      label: 'Advanced',      icon: Terminal },
     { id: 'finpro',        label: 'FIN-PRO',       icon: Zap },
 ];
@@ -156,11 +155,16 @@ const AccountSettings = ({ auth }) => {
     const { data: savedSettings, isLoading } = settingsQuery;
     const serverProfile = readProfile(profileQuery.data);
     const sourceProfile = mergeAccountProfiles(user, serverProfile);
-    const profileValues = Object.fromEntries(PROFILE_FIELDS.map(([key]) => [key, String(readProfileField(sourceProfile, key) ?? '')]));
+    const isBusiness = sourceProfile.account_type?.toLowerCase() === 'business';
+    const profileFields = isBusiness ? PROFILE_FIELDS : PROFILE_FIELDS.filter(([key]) =>
+        ['name', 'email', 'phone'].includes(key) ||
+        (['city', 'state_registered', 'country', 'pincode'].includes(key) && readProfileField(sourceProfile, key) !== undefined)
+    );
+    const profileValues = Object.fromEntries(profileFields.map(([key]) => [key, String(readProfileField(sourceProfile, key) ?? '')]));
     const profile = { ...profileValues, ...profileDraft };
     const profilePayload = {};
     const profileErrors = {};
-    for (const [key, , , readOnly] of PROFILE_FIELDS) {
+    for (const [key, , , readOnly] of profileFields) {
         if (readOnly || !Object.hasOwn(profileDraft, key)) continue;
         const value = normalizeProfileField(key, profile[key]);
         const oldValue = normalizeProfileField(key, profileValues[key]);
@@ -442,7 +446,7 @@ const AccountSettings = ({ auth }) => {
                 <div style={sectionTitle}>Profile Information</div>
                 {profileQuery.isError && <p role="alert">Unable to load the profile from the server. <button type="button" onClick={() => profileQuery.refetch()}>Retry</button></p>}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.906rem' }}>
-                    {PROFILE_FIELDS.map(([key, label, type, readOnly]) => (
+                    {profileFields.map(([key, label, type, readOnly]) => (
                         <Field key={key} label={label} name={key} error={profileErrors[key]}>
                             <input
                                 id={key}
@@ -697,43 +701,6 @@ const AccountSettings = ({ auth }) => {
         );
     };
 
-    const renderIntegrations = () => (
-        <div style={card}>
-            <div style={sectionTitle}>Connected Integrations</div>
-            <p style={{ fontSize: '0.748rem', color: '#64748B', marginTop: 0, marginBottom: '1rem' }}>
-                Third-party app integrations are not yet connected on the server and will be available soon.
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.906rem' }}>
-                {[
-                    { name: 'Google', desc: 'Sync with Google Workspace' },
-                    { name: 'Microsoft', desc: 'Sync with Microsoft 365' },
-                    { name: 'Slack', desc: 'Send notifications to Slack' },
-                    { name: 'WhatsApp', desc: 'Send alerts via WhatsApp' },
-                ].map(item => (
-                    <div key={item.name} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.793rem 0.906rem', border: '1px solid #E2E8F0', borderRadius: '12px', background: '#F8FAFC' }}>
-                        <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                <span style={{ fontWeight: 700, color: '#1E293B', fontSize: '0.816rem' }}>{item.name}</span>
-                                <span style={{ fontSize: '0.64rem', fontWeight: 700, color: '#64748B', background: '#E2E8F0', padding: '0.12rem 0.45rem', borderRadius: '999px' }}>
-                                    Not Connected
-                                </span>
-                            </div>
-                            <div style={{ fontSize: '0.707rem', color: '#94A3B8', marginTop: 2 }}>{item.desc}</div>
-                        </div>
-                        <button
-                            type="button"
-                            disabled
-                            aria-disabled="true"
-                            style={{ padding: '0.363rem 0.906rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: '#F1F5F9', color: '#94A3B8', fontWeight: 700, fontSize: '0.725rem', cursor: 'not-allowed' }}
-                        >
-                            Coming Soon
-                        </button>
-                    </div>
-                ))}
-            </div>
-        </div>
-    );
-
     const renderAdvanced = () => (
         <div style={card}>
             <div style={sectionTitle}>Advanced Configuration</div>
@@ -790,7 +757,6 @@ const AccountSettings = ({ auth }) => {
         notifications: renderNotifications(),
         appearance:    renderAppearance(),
         billing:       renderBilling(),
-        integrations:  renderIntegrations(),
         advanced:      renderAdvanced(),
         finpro:        <FinProSettingsTab />,
     };

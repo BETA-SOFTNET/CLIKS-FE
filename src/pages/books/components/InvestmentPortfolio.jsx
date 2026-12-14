@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { PieChart, Plus, TrendingUp, TrendingDown, Trash2, X } from 'lucide-react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { financialChangeColor, formatFinancialCurrency, formatFinancialReturn, toFiniteFinancialNumber } from '../../../lib/formatCurrency';
+import InvestmentRebalanceModal from './InvestmentRebalanceModal';
 import { getInvestmentPerformance, sumInvestmentValues } from '../../../lib/investmentPerformance';
 
 const InvestmentPortfolio = ({ investments, onAddInvestment, onDeleteInvestment, currencySymbol, status }) => {
   const [showModal, setShowModal] = useState(false);
+  const [showRebalance, setShowRebalance] = useState(false);
   const [formData, setFormData] = useState({ name: '', category: 'Stocks', amount: '', purchase_date: '', current_value: '' });
 
   const totalInvested = sumInvestmentValues(investments, investment => investment?.amount_invested);
@@ -38,9 +40,12 @@ const InvestmentPortfolio = ({ investments, onAddInvestment, onDeleteInvestment,
             <p style={{ fontSize: '0.68rem', color: '#64748B', margin: 0 }}>Real-time asset allocation & performance</p>
           </div>
         </div>
-        <button onClick={() => setShowModal(true)} style={{ background: '#4F46E5', border: 'none', color: 'white', padding: '0.544rem 1.087rem', borderRadius: '10px', fontWeight: 700, fontSize: '0.77rem', cursor: 'pointer' }}>
-          + Add Investment
-        </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', justifyContent: 'flex-end' }}>
+          <button type="button" onClick={() => setShowRebalance(true)} style={{ border: '1px solid #BBF7D0', borderRadius: '10px', background: '#ECFDF5', color: '#166534', padding: '0.544rem 0.8rem', fontWeight: 700, fontSize: '0.77rem', cursor: 'pointer' }}>Investment Rebalance</button>
+          <button onClick={() => setShowModal(true)} style={{ background: '#4F46E5', border: 'none', color: 'white', padding: '0.544rem 1.087rem', borderRadius: '10px', fontWeight: 700, fontSize: '0.77rem', cursor: 'pointer' }}>
+            + Add Investment
+          </button>
+        </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '1.359rem', marginBottom: '1.812rem' }}>
@@ -94,6 +99,9 @@ const InvestmentPortfolio = ({ investments, onAddInvestment, onDeleteInvestment,
           );
         })}
       </div>
+
+      {showRebalance && <InvestmentRebalanceModal investments={investments}
+        formatAmount={formatAmount} onClose={() => setShowRebalance(false)} />}
 
       <AnimatePresence>
         {showModal && (

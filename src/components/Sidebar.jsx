@@ -73,6 +73,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { incomeService, expensesService, transactionsService } from '../services';
 import '../App.css';
 
+const SHOW_RENEWALS_MENU = false;
 const SHOW_BETA_CLUB_UI = true;
 
 const CrownIcon = () => {
@@ -157,7 +158,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
         if (path.includes('/books/people') || path.includes('/payments/people')) return 'People';
         if (path.includes('/books/split-collect') || path.includes('/books/split-expense') || path.includes('/payments/split-collect') || path.includes('/payments/split-expense')) return 'Split & Collect';
         if (path === '/books' || path === '/books/' || path.includes('/books/report')) return 'Report';
-        if (path.includes('/books/financial-calculators') || path.includes('/books/calculators')) return 'Financial Calculators';
+        if (path.includes('/books/financial-calculators') || path.includes('/books/calculators')) return 'Falc';
         if (path.includes('/books/settings')) return 'Settings';
         if (path.includes('/books/faq')) return 'Help & Support';
         if (path.includes('/ca')) return 'FIN-PRO';
@@ -377,7 +378,9 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
         }
     };
 
-    const [activeItem, setActiveItem] = useState(getActiveItemFromPath(location.pathname, location.search));
+    const [selectedItem, setActiveItem] = useState(getActiveItemFromPath(location.pathname, location.search));
+    const referralActive = /^\/(books|payments|social)\/referral\/*$/i.test(location.pathname);
+    const activeItem = referralActive ? 'Refer & Earn' : selectedItem;
     // Update active item when location changes
     React.useEffect(() => {
         const newItem = getActiveItemFromPath(location.pathname, location.search);
@@ -533,7 +536,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                         <button
                             data-tour="sidebar-planner"
                             className={`sidebar-item ${activeItem === 'Planner' ? 'active' : ''}`}
-                            onClick={() => handleItemClick('Planner', '/payments/plan')}
+                            onClick={() => handleItemClick('Planner', '/payments/planner')}
                         >
                             <div className="flex items-center gap-3">
                                 <Calendar size={20} style={{ color: activeItem === 'Planner' ? '#ffffff' : 'var(--accent-ink)' }} />
@@ -626,19 +629,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                             </div>
                         </button>
 
-                        {/* 3. Purchases */}
-                        <button
-                            data-tour="sidebar-purchases"
-                            className={`sidebar-item ${activeItem === 'Purchases' ? 'active' : ''}`}
-                            onClick={() => handleItemClick('Purchases', '/books/purchase-details')}
-                        >
-                            <div className="flex items-center gap-3">
-                                <ShoppingCart size={20} style={{ color: activeItem === 'Purchases' ? '#ffffff' : 'var(--accent-ink)' }} />
-                                <span className="sidebar-label">Purchases</span>
-                            </div>
-                        </button>
-
-                        {/* 4. Income */}
+                        {/* 3. Income */}
                         <button
                             data-tour="sidebar-income"
                             className={`sidebar-item ${activeItem === 'Income' ? 'active' : ''}`}
@@ -650,7 +641,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                             </div>
                         </button>
 
-                        {/* 5. Expense */}
+                        {/* 4. Expense */}
                         <button
                             data-tour="sidebar-expenses"
                             className={`sidebar-item ${activeItem === 'Expense' || activeItem === 'Expenses' ? 'active' : ''}`}
@@ -662,15 +653,41 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                             </div>
                         </button>
 
-                        {/* 6. Renewals */}
+                        {/* 5. Purchases */}
                         <button
-                            data-tour="sidebar-renewals"
-                            className={`sidebar-item ${activeItem === 'Renewals' ? 'active' : ''}`}
-                            onClick={() => handleItemClick('Renewals', '/books/renewals')}
+                            data-tour="sidebar-purchases"
+                            className={`sidebar-item ${activeItem === 'Purchases' ? 'active' : ''}`}
+                            onClick={() => handleItemClick('Purchases', '/books/purchase-details')}
                         >
                             <div className="flex items-center gap-3">
-                                <CalendarClock size={20} style={{ color: activeItem === 'Renewals' ? '#ffffff' : 'var(--accent-ink)' }} />
-                                <span className="sidebar-label">Renewals</span>
+                                <ShoppingCart size={20} style={{ color: activeItem === 'Purchases' ? '#ffffff' : 'var(--accent-ink)' }} />
+                                <span className="sidebar-label">Purchases</span>
+                            </div>
+                        </button>
+
+                        {/* Renewals temporarily hidden from Books navigation. */}
+                        {SHOW_RENEWALS_MENU && (
+                            <button
+                                data-tour="sidebar-renewals"
+                                className={`sidebar-item ${activeItem === 'Renewals' ? 'active' : ''}`}
+                                onClick={() => handleItemClick('Renewals', '/books/renewals')}
+                            >
+                                <div className="flex items-center gap-3">
+                                    <CalendarClock size={20} style={{ color: activeItem === 'Renewals' ? '#ffffff' : 'var(--accent-ink)' }} />
+                                    <span className="sidebar-label">Renewals</span>
+                                </div>
+                            </button>
+                        )}
+
+                        {/* 7. Falc */}
+                        <button
+                            data-tour="sidebar-financial-calculators"
+                            className={`sidebar-item ${activeItem === 'Falc' ? 'active' : ''}`}
+                            onClick={() => handleItemClick('Falc', '/books/financial-calculators')}
+                        >
+                            <div className="flex items-center gap-3">
+                                <Calculator size={20} style={{ color: activeItem === 'Falc' ? '#ffffff' : 'var(--accent-ink)' }} />
+                                <span className="sidebar-label">Falc</span>
                             </div>
                         </button>
 
@@ -683,18 +700,6 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                             <div className="flex items-center gap-3">
                                 <BarChart3 size={20} style={{ color: activeItem === 'Report' ? '#ffffff' : 'var(--accent-ink)' }} />
                                 <span className="sidebar-label">Report</span>
-                            </div>
-                        </button>
-
-                        {/* 9. Financial Calculators */}
-                        <button
-                            data-tour="sidebar-financial-calculators"
-                            className={`sidebar-item ${activeItem === 'Financial Calculators' ? 'active' : ''}`}
-                            onClick={() => handleItemClick('Financial Calculators', '/books/financial-calculators')}
-                        >
-                            <div className="flex items-center gap-3">
-                                <Calculator size={20} style={{ color: activeItem === 'Financial Calculators' ? '#ffffff' : 'var(--accent-ink)' }} />
-                                <span className="sidebar-label">Financial Calculators</span>
                             </div>
                         </button>
 
@@ -711,9 +716,23 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                             className={`sidebar-item ${(activeItem === 'PARTNER LAUNCH DESK') ? 'active' : ''}`}
                             onClick={() => handleItemClick('PARTNER LAUNCH DESK', '/social/meetup')}
                         >
-                            <div className="flex items-center gap-3">
+                            <div className="flex w-full min-w-0 items-center gap-2">
                                 <CrownIcon />
-                                <span className="sidebar-label sidebar-item-beta-club-text">PARTNER LAUNCH DESK</span>
+                                <span className="sidebar-label sidebar-item-beta-club-text" style={{ marginLeft: 0, minWidth: 0 }}>PARTNER LAUNCH DESK</span>
+                                <span style={{
+                                    marginLeft: 'auto',
+                                    flexShrink: 0,
+                                    whiteSpace: 'nowrap',
+                                    padding: '3px 7px',
+                                    borderRadius: '999px',
+                                    backgroundColor: '#FEF3C7',
+                                    color: '#B45309',
+                                    fontSize: '0.65rem',
+                                    fontWeight: 700,
+                                    lineHeight: 1.3,
+                                }}>
+                                    Coming Soon
+                                </span>
                             </div>
                         </button>
 
@@ -739,40 +758,9 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
             <div style={{ padding: '0 0.75rem', marginBottom: '0.4rem', flexShrink: 0 }}>
                 <button
                     data-tour="sidebar-refer-earn"
-                    onClick={() => {
-                        if (onReferralClick) onReferralClick();
-                    }}
-                    style={{
-                        width: '100%',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '0.5rem',
-                        padding: '0.45rem 0.5rem',
-                        background: 'transparent',
-                        color: '#6B7280',
-                        borderRadius: '10px',
-                        border: '1px solid transparent',
-                        cursor: 'pointer',
-                        fontWeight: '750',
-                        fontSize: '0.8rem',
-                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-                        outline: 'none'
-                    }}
-                    onMouseOver={(e) => {
-                        e.currentTarget.style.background = 'linear-gradient(135deg, #F5F3FF 0%, #EDE9FE 100%)';
-                        e.currentTarget.style.color = '#7C3AED';
-                        e.currentTarget.style.borderColor = '#DDD6FE';
-                        e.currentTarget.style.boxShadow = '0 4px 14px rgba(139, 92, 246, 0.15)';
-                        e.currentTarget.style.transform = 'translateY(-1px)';
-                    }}
-                    onMouseOut={(e) => {
-                        e.currentTarget.style.background = 'transparent';
-                        e.currentTarget.style.color = '#6B7280';
-                        e.currentTarget.style.borderColor = 'transparent';
-                        e.currentTarget.style.boxShadow = 'none';
-                        e.currentTarget.style.transform = 'translateY(0)';
-                    }}
+                    className="cliks-referral-trigger"
+                    aria-current={referralActive ? 'page' : undefined}
+                    onClick={() => onReferralClick?.()}
                 >
                     <Gift size={16} strokeWidth={2.5} style={{ color: '#8B5CF6', flexShrink: 0 }} />
                     <span>Refer &amp; Earn</span>

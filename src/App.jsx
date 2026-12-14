@@ -147,12 +147,16 @@ function AuthenticatedApp() {
                 <Route path="/payments/rewards" element={<Navigate to="/books/purchase-details" replace />} />
 
                 {/* Referral Routes */}
-                <Route path="/referral" element={<Referral />} />
+                <Route path="/referral" element={<Navigate to="/books/referral" replace />} />
+                <Route path="/books/referral" element={<Referral />} />
+                <Route path="/payments/referral" element={<Referral />} />
+                <Route path="/social/referral" element={<Referral />} />
                 <Route path="/refer-earn" element={<Referral />} />
 
                 {/* Books Section */}
                 <Route path="/books/finance" element={<Navigate to="/books/accounting" replace />} />
                 <Route path="/books/tax-deductions" element={<TaxDeductions />} />
+                <Route path="/books/my-plans" element={<Navigate to="/payments/planner?tab=my-plans" replace />} />
                 <Route path="/books/financial-calculators" element={<FinancialCalculators />} />
                 <Route path="/books/calculators" element={<Navigate to="/books/financial-calculators" replace />} />
                 <Route path="/books" element={<Books />} />

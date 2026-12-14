@@ -1,4 +1,4 @@
-﻿import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+﻿import { act, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import App from '../App';
@@ -59,7 +59,7 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('opens the Business breakdown from above the Books subscription and refreshes after upload and delete', async () => {
+it('opens Beta Storage Management from above the Books subscription and refreshes usage after upload and delete', async () => {
     let stored = usage();
     const calls = vi.fn(async (url, options) => {
         const endpoint = new URL(url);
@@ -86,32 +86,22 @@ it('opens the Business breakdown from above the Books subscription and refreshes
     expect(within(card).getByText('20%')).toBeInTheDocument();
     const initialOffset = ringOffset(card);
     expect(initialOffset).toBeCloseTo(2 * Math.PI * 15 * 0.8);
-    fireEvent.click(card);
-    expect(window.location.pathname).toBe('/books/storage');
-    expect(await screen.findByRole('heading', { name: 'Dashboard background' })).toBeInTheDocument();
-    const dialog = await screen.findByRole('dialog', { name: 'Storage Allocation & Content' });
-    expect(within(dialog).getByRole('columnheader', { name: 'Allocated Quota' })).toBeInTheDocument();
-    expect(within(dialog).getByText('1.00 GB (20%)')).toBeInTheDocument();
-
+    expect(card).toHaveAttribute('href', 'https://storage.beta-softnet.com/');
+    expect(card).toHaveAttribute('target', '_blank');
+    expect(card).toHaveAttribute('rel', 'noopener noreferrer');
     await act(() => storageService.uploadFile(new File(['file'], 'receipt.pdf'), 'expenses'));
-    expect(await within(dialog).findByText('2.00 GB (40%)')).toBeInTheDocument();
-    expect(within(card).getByText('2.00 GB of 5.00 GB used')).toBeInTheDocument();
+    expect(await within(card).findByText('2.00 GB of 5.00 GB used')).toBeInTheDocument();
     expect(within(card).getByText('40%')).toBeInTheDocument();
     const increasedUsageOffset = ringOffset(card);
     expect(increasedUsageOffset).toBeCloseTo(2 * Math.PI * 15 * 0.6);
     expect(increasedUsageOffset).toBeLessThan(initialOffset);
 
     await act(() => storageService.deleteFile(7));
-    expect(await within(dialog).findByText('0 KB (0%)')).toBeInTheDocument();
+    expect(await within(card).findByText('0 KB of 5.00 GB used')).toBeInTheDocument();
     expect(within(card).getByText('0%')).toBeInTheDocument();
-    expect(within(card).getByText('0 KB of 5.00 GB used')).toBeInTheDocument();
     expect(card).not.toHaveAccessibleDescription(/unverified/i);
     expect(ringOffset(card)).toBeCloseTo(2 * Math.PI * 15);
     expect(ringOffset(card)).toBeGreaterThan(increasedUsageOffset);
-
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close Breakdown' }));
-    await waitFor(() => expect(window.location.pathname).toBe('/books/dashboard'));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Storage Allocation & Content' })).not.toBeInTheDocument());
 });
 
 it('refreshes usage after Individual attachment uploads and document add/delete operations', async () => {

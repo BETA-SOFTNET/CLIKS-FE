@@ -39,8 +39,7 @@ import CryptoView from './investments/CryptoView.jsx';
 import BitcoinView from './investments/BitcoinView.jsx';
 import OverallTradingView from './investments/OverallTradingView.jsx';
 import SocialFeed from './public/SocialFeed.jsx';
-import BetaClub from './public/BetaClub.jsx';
-import Meetup from './public/Meetup.jsx';
+import PartnerLaunchDesk from './public/PartnerLaunchDesk.jsx';
 import TradingDocs from './public/TradingDocs.jsx';
 
 
@@ -55,6 +54,7 @@ export default function Public() {
     // Support clean /social/:page paths as well as legacy ?page= query param
     const socialPathMatch = location.pathname.match(/^\/social\/(.+)/);
     const page = socialPathMatch ? socialPathMatch[1] : (searchParams.get('page') || 'news-feed');
+    const isPartnerDesk = ['investors', 'beta-club', 'meetup'].includes(page);
 
     // News Feed Component -- redesigned Social Feed
     const NewsFeed = () => <SocialFeed />;
@@ -1081,7 +1081,7 @@ export default function Public() {
         if (page === 'trading-crypto') return <TradingCrypto />;
         if (page === 'trading-bitcoin') return <TradingBitcoin />;
         if (page === 'trading-overall') return <TradingOverall />;
-        if (page === 'investors' || page === 'beta-club' || page === 'meetup') return <BetaClub />;
+        if (isPartnerDesk) return <PartnerLaunchDesk />;
         if (page === 'games') return <GamesPage />;
         if (page === 'trading') return <TradingDocs />;
         return <NewsFeed />;
@@ -1099,7 +1099,7 @@ export default function Public() {
                 }
             `}</style>
             <div
-                className="content-wrapper"
+                className={isPartnerDesk ? 'pld-page' : 'content-wrapper'}
                 data-tour={page === 'meetup' ? 'social-guide-ready' : undefined}
             >
                 {renderPage()}

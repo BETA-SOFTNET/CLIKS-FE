@@ -1,3 +1,4 @@
+import { toFiniteFinancialNumber } from '../../../lib/formatCurrency';
 import React, { useState } from 'react';
 import { Briefcase, Plus, FileText, IndianRupee, Trash2, X, Download } from 'lucide-react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
@@ -58,8 +59,8 @@ const SalaryManager = ({ records = [], onAddRecord, wallets = [], currencySymbol
               <tr key={r.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                 <td style={{ padding: '0.906rem', fontWeight: 600 }}>{r.salary_date}</td>
                 <td style={{ padding: '0.906rem' }}>{r.company_name}</td>
-                <td style={{ padding: '0.906rem', fontWeight: 700 }}>{currencySymbol}{Number(r.gross_salary).toLocaleString('en-IN')}</td>
-                <td style={{ padding: '0.906rem', fontWeight: 800, color: '#059669' }}>{currencySymbol}{Number(r.net_salary).toLocaleString('en-IN')}</td>
+                <td style={{ padding: '0.906rem', fontWeight: 700 }}>{currencySymbol}{(toFiniteFinancialNumber(r.gross_salary) ?? 0).toLocaleString('en-IN')}</td>
+                <td style={{ padding: '0.906rem', fontWeight: 800, color: '#059669' }}>{currencySymbol}{(toFiniteFinancialNumber(r.net_salary) ?? 0).toLocaleString('en-IN')}</td>
                 <td style={{ padding: '0.906rem' }}>
                   <button style={{ background: 'transparent', border: 'none', color: '#1E40AF', cursor: 'pointer' }}><Download size={16} /></button>
                 </td>

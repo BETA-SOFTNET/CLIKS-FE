@@ -1,3 +1,4 @@
+import { toFiniteFinancialNumber } from '../../../lib/formatCurrency';
 import React, { useState } from 'react';
 import { Target, Plus, Heart, IndianRupee, Clock, History, X } from 'lucide-react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
@@ -49,7 +50,7 @@ const PensionManager = ({ records = [], onAddPension, wallets = [], currencySymb
                     {r.is_family_pension ? 'Family' : 'Service'}
                   </span>
                 </td>
-                <td style={{ padding: '0.906rem', fontWeight: 900, color: '#059669' }}>{currencySymbol}{Number(r.monthly_amount).toLocaleString('en-IN')}</td>
+                <td style={{ padding: '0.906rem', fontWeight: 900, color: '#059669' }}>{currencySymbol}{(toFiniteFinancialNumber(r.monthly_amount) ?? 0).toLocaleString('en-IN')}</td>
               </tr>
             ))}
           </tbody>

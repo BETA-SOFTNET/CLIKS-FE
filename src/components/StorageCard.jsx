@@ -1,14 +1,13 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Cloud } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
 import { storageUsageKey, useStorageUsage } from '../hooks/useStorageUsage';
 import { STORAGE_CHANGED_EVENT } from '../services/storageService';
 
 export const STORAGE_PATH = '/books/storage';
+const STORAGE_MANAGEMENT_URL = 'https://storage.beta-softnet.com/';
 
 export default function StorageCard() {
-    const location = useLocation();
     const queryClient = useQueryClient();
     const { data: usage, isPending, isError } = useStorageUsage();
 
@@ -27,15 +26,15 @@ export default function StorageCard() {
         : isPending ? 'Loading usage?' : 'Usage unavailable';
     const usageDescription = usage ? `${usageLabel}, ${Math.round(percent)}%` : `${usageLabel}. 0% is unverified.`;
     return (
-        <Link
+        <a
             className="sidebar-storage-card"
             style={{ textDecoration: 'none' }}
             aria-label="Storage"
-            aria-haspopup="dialog"
-            title="Click to view Storage Allocation & Breakdown"
+            title="Open Beta Storage Management"
             aria-description={usageDescription}
-            to={STORAGE_PATH}
-            state={location.pathname === STORAGE_PATH ? location.state : { storageBackground: location }}
+            href={STORAGE_MANAGEMENT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
         >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
@@ -53,6 +52,6 @@ export default function StorageCard() {
                 </svg>
                 <span className="sidebar-storage-ring-percent">{Math.round(percent)}%</span>
             </div>
-        </Link>
+        </a>
     );
 }

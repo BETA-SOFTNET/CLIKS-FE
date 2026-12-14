@@ -1,3 +1,8 @@
+import { paymentInfo } from './planRecords';
+import SavedPlanFields from './SavedPlanFields';
+import PlanProgress from './PlanProgress';
+import FundingChart from './FundingChart';
+import { useCurrency } from '../../context';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -15,12 +20,12 @@ import {
 } from 'lucide-react';
 import {
     calculateLifeEventMetrics,
-    formatInr,
     safeNum,
 } from './lifeEventCalculations';
 
 const DETAILS_TABS = [
-    { id: 'overview', label: 'Event Overview' },
+    { id: 'overview', label: 'Plan Overview' },
+    { id: 'progress', label: 'Update Progress' },
     { id: 'budget', label: 'Budget Breakdown' },
     { id: 'contributions', label: 'Savings Contributions' },
     { id: 'payments', label: 'Upcoming Payments' },
@@ -28,6 +33,7 @@ const DETAILS_TABS = [
 
 const LifeEventDetailsModal = ({
     event,
+    initialTab = 'overview',
     onClose,
     wallets = [],
     goals = [],
@@ -46,7 +52,9 @@ const LifeEventDetailsModal = ({
     onDeletePayment,
     isMutating = false,
 }) => {
-    const [activeTab, setActiveTab] = useState('overview');
+    const { formatCurrency } = useCurrency();
+    const [busy, setBusy] = useState(false);
+    const [activeTab, setActiveTab] = useState(initialTab);
     const [actionError, setActionError] = useState('');
 
     // Budget item form state
@@ -80,8 +88,6 @@ const LifeEventDetailsModal = ({
         if (!event) return undefined;
         const prevOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
-        setActionError('');
-
         const onKeyDown = (e) => {
             if (e.key === 'Escape' && !isMutating) onClose();
         };
@@ -111,7 +117,7 @@ const LifeEventDetailsModal = ({
         (p) => String(p.life_event_id ?? p.lifeEventId ?? '') === String(eventId)
     );
 
-    const metrics = calculateLifeEventMetrics({
+    const metrics = event.metrics ?? calculateLifeEventMetrics({
         estimatedBudget: event.estimatedBudget ?? event.estimated_budget,
         alreadySaved: event.alreadySaved ?? event.already_saved,
         contributions,
@@ -121,19 +127,39 @@ const LifeEventDetailsModal = ({
         isCompleted: Boolean(event.isCompleted ?? event.is_completed),
     });
 
+    const runAction = async action => {
+        if (busy || isMutating) return;
+        setBusy(true);
+        setActionError('');
+        try {
+            await action();
+        } catch (err) {
+            setActionError(err?.message || 'Unable to update this plan.');
+        } finally {
+            setBusy(false);
+        }
+    };
+
     const handleBudgetSubmit = async (e) => {
         e.preventDefault();
-        if (isMutating) return;
+        if (isMutating || busy) return;
+        const original = budgetItems.find(item => (item.id ?? item._id) === editingBudgetId);
+        const previous = paymentInfo(original || {});
         const planned = safeNum(budgetForm.plannedAmount, -1);
         const actual = budgetForm.actualSpent === '' ? 0 : safeNum(budgetForm.actualSpent, -1);
+        if (previous.fromSavings && actual > metrics.totalSaved + previous.amount) {
+            setActionError('This payment exceeds available savings.');
+            return;
+        }
         if (!budgetForm.name.trim() || planned < 0 || actual < 0) {
             setActionError('Please enter a valid expense name and non-negative amounts.');
             return;
         }
         setActionError('');
+        setBusy(true);
         try {
             const payload = {
-                name: budgetForm.name.trim(),
+                name: previous.prefix + budgetForm.name.trim(),
                 plannedAmount: planned,
                 actualSpent: actual,
                 paymentStatus: budgetForm.paymentStatus,
@@ -147,18 +173,26 @@ const LifeEventDetailsModal = ({
             setBudgetForm({ name: '', plannedAmount: '', actualSpent: '', paymentStatus: 'Pending' });
         } catch (err) {
             setActionError(err?.response?.data?.message || err?.message || 'Failed to save budget item.');
+        } finally {
+            setBusy(false);
         }
     };
 
     const handleContributionSubmit = async (e) => {
         e.preventDefault();
-        if (isMutating) return;
+        if (isMutating || busy) return;
         const amt = safeNum(contributionForm.amount, 0);
+        const original = contributions.find(item => (item.id ?? item._id) === editingContributionId);
+        if (original && safeNum(original.amount) > metrics.totalSaved + amt) {
+            setActionError('This contribution already funds recorded payments.');
+            return;
+        }
         if (amt <= 0 || !contributionForm.date) {
-            setActionError('Please enter a contribution amount greater than ₹0 and a valid date.');
+            setActionError('Please enter a contribution amount greater than zero and a valid date.');
             return;
         }
         setActionError('');
+        setBusy(true);
         try {
             const payload = {
                 amount: amt,
@@ -180,18 +214,21 @@ const LifeEventDetailsModal = ({
             });
         } catch (err) {
             setActionError(err?.response?.data?.message || err?.message || 'Failed to save contribution.');
+        } finally {
+            setBusy(false);
         }
     };
 
     const handlePaymentSubmit = async (e) => {
         e.preventDefault();
-        if (isMutating) return;
+        if (isMutating || busy) return;
         const amt = safeNum(paymentForm.amount, 0);
         if (!paymentForm.name.trim() || amt <= 0 || !paymentForm.dueDate) {
-            setActionError('Please enter payment name, amount greater than ₹0, and due date.');
+            setActionError('Please enter payment name, amount greater than zero, and due date.');
             return;
         }
         setActionError('');
+        setBusy(true);
         try {
             await onSchedulePayment(eventId, {
                 name: paymentForm.name.trim(),
@@ -212,21 +249,23 @@ const LifeEventDetailsModal = ({
             });
         } catch (err) {
             setActionError(err?.response?.data?.message || err?.message || 'Failed to schedule payment.');
+        } finally {
+            setBusy(false);
         }
     };
 
     const handleExportReportCsv = () => {
         const rows = [
-            ['Life Event Planning Report', event.name || event.event_name],
+            ['My Plans Report', event.name || event.event_name],
             ['Category', event.category],
             ['Target Date', (event.targetDate || event.target_date || '').slice(0, 10)],
             ['Status', metrics.status],
             ['Estimated Budget', metrics.estimatedBudget],
             ['Total Saved', metrics.totalSaved],
-            ['Remaining Funding Requirement', metrics.remainingAmount],
+            ['Remaining Funding Requirement', metrics.fundingRemaining],
             ['Actual Expenses', metrics.actualExpenses],
             ['Remaining Event Budget', metrics.remainingEventBudget],
-            ['Required Monthly Savings', Math.round(metrics.requiredMonthlySavings)],
+            ['Funding Readiness (%)', metrics.readiness.toFixed(1)],
             [],
             ['Budget Breakdown', 'Planned Amount', 'Actual Spent', 'Remaining', 'Status'],
             ...budgetItems.map((b) => {
@@ -257,7 +296,7 @@ const LifeEventDetailsModal = ({
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `Life_Event_Report_${String(event.name || 'Event').replace(/\s+/g, '_')}.csv`;
+        link.download = `Plan_Report_${String(event.name || 'Event').replace(/\s+/g, '_')}.csv`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -286,9 +325,10 @@ const LifeEventDetailsModal = ({
             }}
         >
             <div
+                className="plan-details-dialog"
                 role="dialog"
                 aria-modal="true"
-                aria-label={`${event.name || 'Life Event'} Plan Details`}
+                aria-label={`${event.name || 'Event'} Plan Details`}
                 onClick={(e) => e.stopPropagation()}
                 style={{
                     background: 'var(--card-bg, #FFFFFF)',
@@ -346,8 +386,8 @@ const LifeEventDetailsModal = ({
                         </button>
                         <button
                             type="button"
-                            disabled={isMutating}
-                            onClick={() => onToggleCompleted(event)}
+                            disabled={isMutating || busy || event.unreadable}
+                            onClick={() => runAction(() => onToggleCompleted(event))}
                             style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -363,7 +403,7 @@ const LifeEventDetailsModal = ({
                             }}
                         >
                             <CheckCircle2 size={14} />
-                            {metrics.status === 'Completed' ? 'Reopen Event' : 'Mark Completed'}
+                            {metrics.status === 'Completed' ? 'Reopen Plan' : 'Mark Completed'}
                         </button>
                         <button
                             type="button"
@@ -396,7 +436,7 @@ const LifeEventDetailsModal = ({
                         flexShrink: 0,
                     }}
                 >
-                    {DETAILS_TABS.map((t) => {
+                    {DETAILS_TABS.filter(t => !event.unreadable || t.id === 'overview').map((t) => {
                         const active = activeTab === t.id;
                         return (
                             <button
@@ -432,16 +472,25 @@ const LifeEventDetailsModal = ({
                         </div>
                     )}
 
+                    {activeTab === 'progress' && (
+                        <PlanProgress event={event} addSavings={onCreateContribution} addPayment={onCreateBudgetItem} />
+                    )}
                     {activeTab === 'overview' && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.85rem' }}>
                                 {[
-                                    ['Estimated Budget', formatInr(metrics.estimatedBudget), '#0F172A'],
-                                    ['Total Saved', formatInr(metrics.totalSaved), '#059669'],
-                                    ['Remaining Funding', formatInr(metrics.remainingAmount), '#D97706'],
-                                    ['Actual Expenses', formatInr(metrics.actualExpenses), '#DC2626'],
-                                    ['Remaining Event Budget', formatInr(metrics.remainingEventBudget), metrics.remainingEventBudget < 0 ? '#DC2626' : '#1B6B3A'],
-                                    ['Required Monthly Savings', metrics.isOverdue ? 'Overdue' : formatInr(metrics.requiredMonthlySavings), '#2563EB'],
+                                    ['Estimated Budget', formatCurrency(metrics.estimatedBudget), '#0F172A'],
+                                    ['Total Saved', formatCurrency(metrics.totalSaved), '#059669'],
+                                    ['Remaining Funding', formatCurrency(metrics.fundingRemaining), '#D97706'],
+                                    ['Actual Expenses', formatCurrency(metrics.actualExpenses), '#DC2626'],
+                                    ['Remaining Event Budget', formatCurrency(metrics.remainingEventBudget), metrics.remainingEventBudget < 0 ? '#DC2626' : '#1B6B3A'],
+                                    ['Funding Readiness', metrics.readiness.toFixed(1) + '%', '#2563EB'],
+                                    ['Payment Progress', (metrics.estimatedBudget ? Math.min(100, metrics.actualExpenses / metrics.estimatedBudget * 100) : 0).toFixed(1) + '%', '#1B6B3A'],
+                                    ...(event.result?.estimate ? [
+                                        ['Estimated Loan EMI', formatCurrency(event.result.estimate.emi), '#2563EB'],
+                                        ['Total Loan Interest', formatCurrency(event.result.estimate.interest), '#2563EB'],
+                                        ['Total Repayment', formatCurrency(event.result.estimate.repayment), '#2563EB'],
+                                    ] : []),
                                 ].map(([lbl, val, col]) => (
                                     <div key={lbl} style={{ padding: '0.9rem', borderRadius: '14px', border: '1px solid var(--border-color, #E2E8F0)', background: 'var(--bg-color, #F8FAFC)' }}>
                                         <div style={{ fontSize: '0.7rem', fontWeight: 750, color: 'var(--text-muted, #64748B)', textTransform: 'uppercase' }}>{lbl}</div>
@@ -452,7 +501,7 @@ const LifeEventDetailsModal = ({
 
                             <div style={{ padding: '1rem', borderRadius: '14px', border: '1px solid var(--border-color, #E2E8F0)' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', fontWeight: 800, marginBottom: '0.45rem' }}>
-                                    <span>Savings Progress</span>
+                                    <span>Available Savings Progress</span>
                                     <span>{metrics.savingsProgress.toFixed(1)}% ({metrics.timeRemainingLabel})</span>
                                 </div>
                                 <div style={{ height: '10px', borderRadius: '999px', background: '#E2E8F0', overflow: 'hidden' }}>
@@ -460,6 +509,12 @@ const LifeEventDetailsModal = ({
                                 </div>
                             </div>
 
+                            {event.draft && <SavedPlanFields draft={event.draft} />}
+                            {event.result && <section>
+                                <h3>Financial Breakdown</h3>
+                                <FundingChart result={event.result} formatCurrency={formatCurrency} category={event.category} />
+                                {event.result.excess > 0 && <p>Excess Funding: {formatCurrency(event.result.excess)}</p>}
+                            </section>}
                             {(linkedWallet || linkedGoal || event.notes) && (
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.85rem' }}>
                                     {linkedWallet && (
@@ -467,7 +522,7 @@ const LifeEventDetailsModal = ({
                                             <Wallet size={18} color="#1B6B3A" />
                                             <div>
                                                 <div style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748B)', fontWeight: 700 }}>Linked Purpose Wallet</div>
-                                                <div style={{ fontSize: '0.86rem', fontWeight: 800 }}>{linkedWallet.name || linkedWallet.title} ({formatInr(linkedWallet.current_amount ?? 0)})</div>
+                                                <div style={{ fontSize: '0.86rem', fontWeight: 800 }}>{linkedWallet.name || linkedWallet.title} ({formatCurrency(linkedWallet.current_amount ?? 0)})</div>
                                             </div>
                                         </div>
                                     )}
@@ -476,7 +531,7 @@ const LifeEventDetailsModal = ({
                                             <Target size={18} color="#2563EB" />
                                             <div>
                                                 <div style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748B)', fontWeight: 700 }}>Linked Financial Goal</div>
-                                                <div style={{ fontSize: '0.86rem', fontWeight: 800 }}>{linkedGoal.title || linkedGoal.name} ({formatInr(linkedGoal.current_amount ?? 0)})</div>
+                                                <div style={{ fontSize: '0.86rem', fontWeight: 800 }}>{linkedGoal.title || linkedGoal.name} ({formatCurrency(linkedGoal.current_amount ?? 0)})</div>
                                             </div>
                                         </div>
                                     )}
@@ -497,7 +552,7 @@ const LifeEventDetailsModal = ({
                                 <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', padding: '0.75rem 1rem', borderRadius: '12px', background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', fontSize: '0.8rem', fontWeight: 750 }}>
                                     <AlertTriangle size={16} />
                                     <span>
-                                        Total allocated budget ({formatInr(metrics.plannedAllocatedBudget)}) exceeds the estimated event budget ({formatInr(metrics.estimatedBudget)}).
+                                        Total allocated budget ({formatCurrency(metrics.plannedAllocatedBudget)}) exceeds the estimated event budget ({formatCurrency(metrics.estimatedBudget)}).
                                     </span>
                                 </div>
                             )}
@@ -516,7 +571,7 @@ const LifeEventDetailsModal = ({
                                     min="0"
                                     step="any"
                                     required
-                                    placeholder="Planned (₹) *"
+                                    placeholder="Planned *"
                                     value={budgetForm.plannedAmount}
                                     onChange={(e) => setBudgetForm((p) => ({ ...p, plannedAmount: e.target.value }))}
                                     style={{ padding: '0.55rem 0.7rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.8rem' }}
@@ -525,7 +580,7 @@ const LifeEventDetailsModal = ({
                                     type="number"
                                     min="0"
                                     step="any"
-                                    placeholder="Actual Spent (₹)"
+                                    placeholder="Actual Spent"
                                     value={budgetForm.actualSpent}
                                     onChange={(e) => setBudgetForm((p) => ({ ...p, actualSpent: e.target.value }))}
                                     style={{ padding: '0.55rem 0.7rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.8rem' }}
@@ -541,7 +596,7 @@ const LifeEventDetailsModal = ({
                                 </select>
                                 <button
                                     type="submit"
-                                    disabled={isMutating}
+                                    disabled={isMutating || busy}
                                     style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', padding: '0.55rem 0.85rem', borderRadius: '8px', border: 'none', background: '#1B6B3A', color: '#FFFFFF', fontWeight: 800, fontSize: '0.78rem', cursor: 'pointer' }}
                                 >
                                     <Plus size={14} /> {editingBudgetId != null ? 'Update Item' : 'Add Item'}
@@ -568,9 +623,9 @@ const LifeEventDetailsModal = ({
                                                 return (
                                                     <tr key={itemId} style={{ borderBottom: '1px solid #F1F5F9' }}>
                                                         <td style={{ padding: '0.65rem 0.8rem', fontWeight: 750 }}>{item.name}</td>
-                                                        <td style={{ padding: '0.65rem 0.8rem' }}>{formatInr(p)}</td>
-                                                        <td style={{ padding: '0.65rem 0.8rem' }}>{formatInr(a)}</td>
-                                                        <td style={{ padding: '0.65rem 0.8rem', fontWeight: 750, color: p - a < 0 ? '#DC2626' : '#059669' }}>{formatInr(p - a)}</td>
+                                                        <td style={{ padding: '0.65rem 0.8rem' }}>{formatCurrency(p)}</td>
+                                                        <td style={{ padding: '0.65rem 0.8rem' }}>{formatCurrency(a)}</td>
+                                                        <td style={{ padding: '0.65rem 0.8rem', fontWeight: 750, color: p - a < 0 ? '#DC2626' : '#059669' }}>{formatCurrency(p - a)}</td>
                                                         <td style={{ padding: '0.65rem 0.8rem' }}>{item.paymentStatus || item.payment_status || 'Pending'}</td>
                                                         <td style={{ padding: '0.65rem 0.8rem', textAlign: 'right' }}>
                                                             <button
@@ -579,7 +634,7 @@ const LifeEventDetailsModal = ({
                                                                 onClick={() => {
                                                                     setEditingBudgetId(itemId);
                                                                     setBudgetForm({
-                                                                        name: item.name || '',
+                                                                        name: paymentInfo(item).label || '',
                                                                         plannedAmount: String(p),
                                                                         actualSpent: String(a),
                                                                         paymentStatus: item.paymentStatus || item.payment_status || 'Pending',
@@ -592,7 +647,7 @@ const LifeEventDetailsModal = ({
                                                             <button
                                                                 type="button"
                                                                 aria-label={`Delete ${item.name}`}
-                                                                onClick={() => onDeleteBudgetItem(eventId, itemId)}
+                                                                onClick={() => runAction(() => onDeleteBudgetItem(eventId, itemId))}
                                                                 style={{ border: 'none', background: 'transparent', color: '#DC2626', cursor: 'pointer' }}
                                                             >
                                                                 <Trash2 size={14} />
@@ -614,7 +669,7 @@ const LifeEventDetailsModal = ({
                                     {linkedExpenses.map((exp) => (
                                         <div key={exp.id || exp._id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', padding: '0.35rem 0', borderBottom: '1px solid #F1F5F9' }}>
                                             <span>{exp.title || exp.expense_name}</span>
-                                            <strong>{formatInr(exp.amount ?? exp.expense_amount)}</strong>
+                                            <strong>{formatCurrency(exp.amount ?? exp.expense_amount)}</strong>
                                         </div>
                                     ))}
                                 </div>
@@ -633,7 +688,7 @@ const LifeEventDetailsModal = ({
                                     min="1"
                                     step="any"
                                     required
-                                    placeholder="Amount (₹) *"
+                                    placeholder="Amount *"
                                     value={contributionForm.amount}
                                     onChange={(e) => setContributionForm((p) => ({ ...p, amount: e.target.value }))}
                                     style={{ padding: '0.55rem 0.7rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.8rem' }}
@@ -664,7 +719,7 @@ const LifeEventDetailsModal = ({
                                 />
                                 <button
                                     type="submit"
-                                    disabled={isMutating}
+                                    disabled={isMutating || busy}
                                     style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', padding: '0.55rem 0.85rem', borderRadius: '8px', border: 'none', background: '#1B6B3A', color: '#FFFFFF', fontWeight: 800, fontSize: '0.78rem', cursor: 'pointer' }}
                                 >
                                     <Plus size={14} /> {editingContributionId != null ? 'Update' : 'Add Contribution'}
@@ -690,7 +745,7 @@ const LifeEventDetailsModal = ({
                                                     <tr key={cid} style={{ borderBottom: '1px solid #F1F5F9' }}>
                                                         <td style={{ padding: '0.65rem 0.8rem' }}>{(c.date || '').slice(0, 10)}</td>
                                                         <td style={{ padding: '0.65rem 0.8rem' }}>{c.source || 'Primary Account'}</td>
-                                                        <td style={{ padding: '0.65rem 0.8rem', fontWeight: 800, color: '#059669' }}>{formatInr(c.amount)}</td>
+                                                        <td style={{ padding: '0.65rem 0.8rem', fontWeight: 800, color: '#059669' }}>{formatCurrency(c.amount)}</td>
                                                         <td style={{ padding: '0.65rem 0.8rem' }}>{c.notes || '—'}</td>
                                                         <td style={{ padding: '0.65rem 0.8rem', textAlign: 'right' }}>
                                                             <button
@@ -712,7 +767,10 @@ const LifeEventDetailsModal = ({
                                                             <button
                                                                 type="button"
                                                                 aria-label="Delete contribution"
-                                                                onClick={() => onDeleteContribution(eventId, cid)}
+                                                                onClick={() => runAction(() => {
+                                                                    if (safeNum(c.amount) > metrics.totalSaved) throw new Error('This contribution already funds recorded payments.');
+                                                                    return onDeleteContribution(eventId, cid);
+                                                                })}
                                                                 style={{ border: 'none', background: 'transparent', color: '#DC2626', cursor: 'pointer' }}
                                                             >
                                                                 <Trash2 size={14} />
@@ -747,7 +805,7 @@ const LifeEventDetailsModal = ({
                                     min="1"
                                     step="any"
                                     required
-                                    placeholder="Amount (₹) *"
+                                    placeholder="Amount *"
                                     value={paymentForm.amount}
                                     onChange={(e) => setPaymentForm((p) => ({ ...p, amount: e.target.value }))}
                                     style={{ padding: '0.55rem 0.7rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.8rem' }}
@@ -768,7 +826,7 @@ const LifeEventDetailsModal = ({
                                 />
                                 <button
                                     type="submit"
-                                    disabled={isMutating}
+                                    disabled={isMutating || busy}
                                     style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', padding: '0.55rem 0.85rem', borderRadius: '8px', border: 'none', background: '#1B6B3A', color: '#FFFFFF', fontWeight: 800, fontSize: '0.78rem', cursor: 'pointer' }}
                                 >
                                     <Calendar size={14} /> Schedule Payment
@@ -786,7 +844,7 @@ const LifeEventDetailsModal = ({
                                     </thead>
                                     <tbody>
                                         {eventPayments.length === 0 ? (
-                                            <tr><td colSpan={6} style={{ padding: '1.5rem', textAlign: 'center', color: '#64748B' }}>No scheduled payments for this life event.</td></tr>
+                                            <tr><td colSpan={6} style={{ padding: '1.5rem', textAlign: 'center', color: '#64748B' }}>No scheduled payments for this event.</td></tr>
                                         ) : (
                                             eventPayments.map((p) => {
                                                 const pid = p.id ?? p._id;
@@ -796,13 +854,13 @@ const LifeEventDetailsModal = ({
                                                         <td style={{ padding: '0.65rem 0.8rem', fontWeight: 750 }}>{p.name || p.title}</td>
                                                         <td style={{ padding: '0.65rem 0.8rem' }}>{p.recipient || p.person?.name || '—'}</td>
                                                         <td style={{ padding: '0.65rem 0.8rem' }}>{(p.due_date || p.dueDate || '').slice(0, 10)}</td>
-                                                        <td style={{ padding: '0.65rem 0.8rem', fontWeight: 800 }}>{formatInr(p.amount)}</td>
+                                                        <td style={{ padding: '0.65rem 0.8rem', fontWeight: 800 }}>{formatCurrency(p.amount)}</td>
                                                         <td style={{ padding: '0.65rem 0.8rem' }}>{isPaid ? 'Paid' : (p.status || 'Pending')}</td>
                                                         <td style={{ padding: '0.65rem 0.8rem', textAlign: 'right' }}>
                                                             {!isPaid && (
                                                                 <button
                                                                     type="button"
-                                                                    onClick={() => onMarkPaymentPaid(pid)}
+                                                                    onClick={() => runAction(() => onMarkPaymentPaid(pid))}
                                                                     style={{ border: '1px solid #A7F3D0', background: '#ECFDF5', color: '#065F46', borderRadius: '6px', padding: '0.25rem 0.55rem', fontSize: '0.72rem', fontWeight: 750, cursor: 'pointer', marginRight: '0.4rem' }}
                                                                 >
                                                                     Mark Paid
@@ -811,7 +869,7 @@ const LifeEventDetailsModal = ({
                                                             <button
                                                                 type="button"
                                                                 aria-label="Delete scheduled payment"
-                                                                onClick={() => onDeletePayment(pid)}
+                                                                onClick={() => runAction(() => onDeletePayment(pid))}
                                                                 style={{ border: 'none', background: 'transparent', color: '#DC2626', cursor: 'pointer' }}
                                                             >
                                                                 <Trash2 size={14} />

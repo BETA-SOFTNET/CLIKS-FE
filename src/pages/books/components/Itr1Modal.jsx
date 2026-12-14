@@ -1,3 +1,4 @@
+import { toFiniteFinancialNumber } from '../../../lib/formatCurrency';
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Calculator, Download, Printer, Save, RefreshCw, AlertCircle, Info, CheckCircle } from 'lucide-react';
 import DownloadDocumentModal from '../../../components/common/DownloadDocumentModal';
@@ -432,7 +433,7 @@ const Itr1Modal = ({ isOpen, onClose, currentYear, initialNotes, editingRecord =
               </tr>
             </thead>
             <tbody>
-              <tr><td>Gross Salary / Pension</td><td>₹${Number(salary || 0).toLocaleString('en-IN')}</td></tr>
+              <tr><td>Gross Salary / Pension</td><td>₹${(toFiniteFinancialNumber(salary) ?? 0).toLocaleString('en-IN')}</td></tr>
               <tr><td>Less: Standard Deduction</td><td>- ₹${calculations.salaryStdDeduction.toLocaleString('en-IN')}</td></tr>
               <tr class="highlight"><td>Net Income from Salary</td><td>₹${calculations.netSalary.toLocaleString('en-IN')}</td></tr>
               <tr><td>Net Income from House Property</td><td>₹${calculations.netHouseProperty.toLocaleString('en-IN')}</td></tr>

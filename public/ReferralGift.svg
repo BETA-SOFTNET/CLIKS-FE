@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
+  <defs>
+    <linearGradient id="green" x2=".3" y2="1">
+      <stop stop-color="#66ef97"/><stop offset=".45" stop-color="#12bc68"/><stop offset="1" stop-color="#008451"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".8" y2=".4">
+      <stop stop-color="#ef8700"/><stop offset=".38" stop-color="#fff59a"/><stop offset=".7" stop-color="#ffcb13"/><stop offset="1" stop-color="#ed8d00"/>
+    </linearGradient>
+    <g id="coin">
+      <circle r="11" cy="2" fill="#d97706"/>
+      <circle r="11" fill="url(#gold)" stroke="#fff3a5"/>
+      <circle r="8" fill="#ffce32" stroke="#e99304"/>
+      <path d="M0-6 4 0 0 6-4 0Z" fill="#fff499"/>
+    </g>
+  </defs>
+  <ellipse cx="61" cy="90" rx="52" ry="7" fill="#c27709" opacity=".17"/>
+  <path fill="url(#green)" d="M20 38 63 47V93L20 82Z"/>
+  <path fill="#007749" d="M63 47 99 34V79L63 93Z"/>
+  <path fill="url(#gold)" d="M36 42 49 45V89L36 86ZM76 42 87 38V84L76 88Z"/>
+  <path fill="#003c23" opacity=".28" d="M20 43 63 53 99 39V45L63 59 20 49Z"/>
+  <path fill="#69ec99" d="M15 31 54 18 104 28 63 42Z"/>
+  <path fill="url(#green)" d="M15 31 63 42V56L15 45Z"/>
+  <path fill="#009856" d="M63 42 104 28V42L63 56Z"/>
+  <path fill="url(#gold)" d="M34 49V35L73 22 86 24 49 39V53ZM76 52V38L31 26 43 22 89 33V47Z"/>
+  <path fill="#dc8000" stroke="url(#gold)" stroke-width="6" d="M59 30C15 29 27-13 59 30 78-16 104 20 59 30Z"/>
+  <rect x="51" y="21" width="16" height="13" rx="6" fill="url(#gold)"/>
+  <use href="#coin" transform="translate(15 77) rotate(-22)"/>
+  <use href="#coin" transform="translate(31 88) scale(1 .53)"/>
+  <use href="#coin" transform="translate(100 80) rotate(24)"/>
+  <use href="#coin" transform="translate(85 88) scale(1 .55)"/>
+  <use href="#coin" transform="translate(107 15) rotate(30) scale(.65 .9)"/>
+</svg>

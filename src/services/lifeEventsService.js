@@ -1,5 +1,5 @@
 import { apiClient } from '../api/client';
-import { unwrapApiData } from '../lib/apiResponse';
+import { unwrapApiUpdate } from '../lib/apiResponse';
 
 /**
  * Life Events Service
@@ -7,31 +7,31 @@ import { unwrapApiData } from '../lib/apiResponse';
  */
 export const lifeEventsService = {
     // Life Events
-    getLifeEvents: async (params) => unwrapApiData(await apiClient.get('/life-events', { params })),
-    getLifeEventById: async (id) => unwrapApiData(await apiClient.get(`/life-events/${id}`)),
-    createLifeEvent: async (data) => unwrapApiData(await apiClient.post('/life-events', data)),
-    updateLifeEvent: async (id, data) => unwrapApiData(await apiClient.put(`/life-events/${id}`, data)),
-    deleteLifeEvent: async (id) => unwrapApiData(await apiClient.delete(`/life-events/${id}`)),
+    getLifeEvents: async (params) => unwrapApiUpdate(await apiClient.get('/life-events', { params })),
+    getLifeEventById: async (id) => unwrapApiUpdate(await apiClient.get(`/life-events/${id}`)),
+    createLifeEvent: async (data) => unwrapApiUpdate(await apiClient.post('/life-events', data)),
+    updateLifeEvent: async (id, data) => unwrapApiUpdate(await apiClient.put(`/life-events/${id}`, data)),
+    deleteLifeEvent: async (id) => unwrapApiUpdate(await apiClient.delete(`/life-events/${id}`)),
 
     // Budget Items
     createBudgetItem: async (eventId, data) =>
-        unwrapApiData(await apiClient.post(`/life-events/${eventId}/budget-items`, data)),
+        unwrapApiUpdate(await apiClient.post(`/life-events/${eventId}/budget-items`, data)),
     updateBudgetItem: async (eventId, itemId, data) =>
-        unwrapApiData(await apiClient.put(`/life-events/${eventId}/budget-items/${itemId}`, data)),
+        unwrapApiUpdate(await apiClient.put(`/life-events/${eventId}/budget-items/${itemId}`, data)),
     deleteBudgetItem: async (eventId, itemId) =>
-        unwrapApiData(await apiClient.delete(`/life-events/${eventId}/budget-items/${itemId}`)),
+        unwrapApiUpdate(await apiClient.delete(`/life-events/${eventId}/budget-items/${itemId}`)),
 
     // Savings Contributions
     createContribution: async (eventId, data) =>
-        unwrapApiData(await apiClient.post(`/life-events/${eventId}/contributions`, data)),
+        unwrapApiUpdate(await apiClient.post(`/life-events/${eventId}/contributions`, data)),
     updateContribution: async (eventId, contributionId, data) =>
-        unwrapApiData(await apiClient.put(`/life-events/${eventId}/contributions/${contributionId}`, data)),
+        unwrapApiUpdate(await apiClient.put(`/life-events/${eventId}/contributions/${contributionId}`, data)),
     deleteContribution: async (eventId, contributionId) =>
-        unwrapApiData(await apiClient.delete(`/life-events/${eventId}/contributions/${contributionId}`)),
+        unwrapApiUpdate(await apiClient.delete(`/life-events/${eventId}/contributions/${contributionId}`)),
 
     // Event Payments
     createEventPayment: async (eventId, data) =>
-        unwrapApiData(await apiClient.post(`/life-events/${eventId}/payments`, data)),
+        unwrapApiUpdate(await apiClient.post(`/life-events/${eventId}/payments`, data)),
 };
 
 export default lifeEventsService;

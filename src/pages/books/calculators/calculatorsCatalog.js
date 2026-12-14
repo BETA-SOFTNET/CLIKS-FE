@@ -411,6 +411,47 @@ export const ALL_CALCULATORS = [
 
     // 5. Daily Financial Calculators (7)
     {
+        id: 'financial-simulator',
+        name: 'Financial Simulator',
+        category: 'daily_finance',
+        icon: ArrowLeftRight,
+        description: 'Compare a cash purchase and EMI financing against your next 30 days of cash flow.',
+        submitLabel: 'Run Simulation',
+        fields: [
+            { key: 'purchaseName', label: 'Purchase Name', type: 'text' },
+            numField('purchaseAmount', 'Purchase Amount', '', 'any', 0.01),
+            selectField('paymentMethod', 'Payment Method', 'cash', [{ value: 'cash', label: 'Cash' }, { value: 'emi', label: 'EMI' }]),
+            { ...numField('downPayment', 'Down Payment'), when: values => values.paymentMethod === 'emi' },
+            { ...numField('loanRate', 'Annual Interest Rate (%)', '', 'any', 0, 100), when: values => values.paymentMethod === 'emi' },
+            { ...loanTenureField('tenure', 'Loan Tenure'), when: values => values.paymentMethod === 'emi' },
+            { ...numField('liquidBalance', 'Available Liquid Balance'), startsSection: 'Financial Baseline' },
+            numField('confirmedIncome', 'Expected Confirmed Income ? Next 30 Days'),
+            numField('upcomingBills', 'Upcoming Bills ? Next 30 Days'),
+            numField('existingEmis', 'Existing EMIs ? Next 30 Days'),
+            numField('plannedSavings', 'Planned Savings ? Next 30 Days'),
+            numField('emergencyReserve', 'Emergency Reserve'),
+        ],
+    },
+    {
+        id: 'retirement-wealth',
+        name: 'Retirement & Future Wealth Planner',
+        category: 'financial_planning',
+        icon: PiggyBank,
+        description: 'Project your retirement savings and estimate the corpus needed to fund retirement.',
+        fields: [
+            numField('currentAge', 'Current Age', '', 1, 1, 119),
+            numField('retirementAge', 'Retirement Age', '', 1, 2, 120),
+            numField('existingSavings', 'Existing Retirement Savings'),
+            numField('monthlyInvestment', 'Monthly Investment'),
+            numField('annualReturn', 'Expected Annual Investment Return (%)', '', 'any', 0, 100),
+            numField('inflation', 'Expected Annual Inflation Rate (%)', '', 'any', 0, 100),
+            numField('monthlyExpenses', 'Current Monthly Living Expenses'),
+            numField('retirementDuration', 'Expected Retirement Duration (Years)', '', 1, 1, 80),
+            numField('postRetirementReturn', 'Expected Post-Retirement Investment Return (%)', '', 'any', 0, 100),
+        ],
+    },
+
+    {
         id: 'discount',
         name: 'Discount Calculator',
         category: 'daily_finance',

@@ -7,6 +7,8 @@ import DownloadDocumentModal from '../../../components/common/DownloadDocumentMo
 import { useProtectedPdfDownload } from '../../../hooks/useProtectedPdfDownload';
 import { generateTabularReportPdfBytes } from '../../../lib/pdfGenerator';
 import { formatLoanTenure, getLoanTenureMonths, runCalculator } from './calculatorEngine';
+import CalculatorVisuals from './CalculatorVisuals';
+import CalculationBreakdownTable from './CalculationBreakdownTable';
 import LoanTenureInput from './LoanTenureInput';
 
 const buildInitialValues = (calculator) => {
@@ -24,10 +26,16 @@ const buildInitialValues = (calculator) => {
     return out;
 };
 
-const CalculatorModal = ({ calculator, onClose }) => {
+const escapeHtml = value => String(value).replace(/[&<>"']/g, character =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+const csvText = value => /^[\s]*[=+@-]/.test(value) ? `'${value}` : value;
+
+const CalculatorModal = ({ calculator, onClose, scenario }) => {
     const { currency, formatCurrency } = useCurrency();
     const { requestPdfDownload, downloadModalProps } = useProtectedPdfDownload();
     const [inputs, setInputs] = useState(() => buildInitialValues(calculator));
+    const [submitted, setSubmitted] = useState(null);
+    const fields = useMemo(() => calculator?.fields.filter(field => !field.when || field.when(inputs)) ?? [], [calculator, inputs]);
 
     useEffect(() => {
         if (!calculator) return undefined;
@@ -46,7 +54,8 @@ const CalculatorModal = ({ calculator, onClose }) => {
 
     const hasCompleteInputs = useMemo(() => {
         if (!calculator) return false;
-        return calculator.fields.every((field) => {
+        return fields.every((field) => {
+            if (field.type === 'text') return Boolean(inputs[field.key]?.trim());
             if (field.type === 'select') return Boolean(inputs[field.key]);
             if (field.type === 'loan-tenure') {
                 return getLoanTenureMonths(inputs[field.key], inputs[field.unitKey]) !== null;
@@ -57,19 +66,21 @@ const CalculatorModal = ({ calculator, onClose }) => {
                 && value >= (field.min ?? 0)
                 && value <= (field.max ?? 1e15);
         });
-    }, [calculator, inputs]);
+    }, [calculator, fields, inputs]);
 
     const calculated = useMemo(() => {
-        if (!calculator || !hasCompleteInputs) return null;
+        if (scenario) return scenario.result;
+        if (!calculator || !hasCompleteInputs || (calculator.submitLabel && submitted !== inputs)) return null;
         return runCalculator(calculator.id, inputs);
-    }, [calculator, hasCompleteInputs, inputs]);
-    const canExport = Boolean(calculated?.summaryMetrics.length && !calculated.validationError
+    }, [calculator, hasCompleteInputs, inputs, scenario, submitted]);
+    const canExport = Boolean((!scenario || scenario.valid) && calculated?.summaryMetrics.length && !calculated.validationError
         && calculated.summaryMetrics.every(metric => metric.format === 'text' || parseEntryAmount(metric.value) !== null));
     const result = useMemo(() => {
         if (!calculator) return { summaryMetrics: [] };
+        if (scenario) return scenario.result;
         if (canExport) return calculated;
-        return runCalculator(calculator.id, buildInitialValues(calculator), { empty: true });
-    }, [calculator, canExport, calculated]);
+        return runCalculator(calculator.id, inputs, { empty: true });
+    }, [calculator, canExport, calculated, inputs, scenario]);
 
     if (!calculator) return null;
 
@@ -77,6 +88,7 @@ const CalculatorModal = ({ calculator, onClose }) => {
     const symbol = calculator.isIndiaStatutory ? '₹' : (currency?.symbol || '₹');
     const formatMoney = (value) => {
         const numericValue = Number.isFinite(Number(value)) ? Number(value) : 0;
+        if (scenario?.formatMoney) return scenario.formatMoney(numericValue);
         if (!calculator.isIndiaStatutory && typeof formatCurrency === 'function') return formatCurrency(numericValue);
         return `${symbol}${numericValue.toLocaleString(calculator.isIndiaStatutory ? 'en-IN' : undefined, {
             maximumFractionDigits: 2,
@@ -89,6 +101,12 @@ const CalculatorModal = ({ calculator, onClose }) => {
             return new Intl.NumberFormat('en-IN', {
                 style: 'currency', currency: m.currencyCode, minimumFractionDigits: 0, maximumFractionDigits: 2,
             }).format(parseEntryAmount(m.value) ?? 0);
+        }
+        if (calculator.id === 'retirement-wealth' && m.label === 'Years Until Retirement') {
+            const age = Number(inputs.currentAge);
+            const retirementAge = Number(inputs.retirementAge);
+            return String(inputs.currentAge && Number.isInteger(age) && Number.isInteger(retirementAge)
+                && age >= 1 && retirementAge <= 120 && retirementAge > age ? retirementAge - age : 0);
         }
         if (m.format === 'text') return String(m.value ?? 'Not calculated');
         const num = Number.isFinite(Number(m.value)) ? Number(m.value) : 0;
@@ -105,36 +123,54 @@ const CalculatorModal = ({ calculator, onClose }) => {
             : String(inputs[field.key] ?? '')
     );
 
+    const schedule = result.scheduleRows ? {
+        title: 'Repayment Schedule',
+        columns: ['Month', calculator.id === 'loan-prepayment' ? 'Payment' : 'EMI', 'Principal Paid', 'Interest Paid', 'Balance'],
+        rows: result.scheduleRows.map(({ month, payment, principal, interest, balance }) =>
+            [`Month ${month}`, ...[payment, principal, interest, balance].map(formatMoney)]),
+        emptyMessage: 'No repayments to display.',
+    } : result.growthRows ? {
+        title: 'Investment Growth Breakdown',
+        columns: ['Period Ending', 'Contribution', 'Interest / Returns', 'Accumulated Balance'],
+        rows: result.growthRows.map(({ period, contribution, earnings, balance }) =>
+            [period, ...[contribution, earnings, balance].map(formatMoney)]),
+        emptyMessage: 'No investment projections to display.',
+    } : null;
+
+    const tables = [
+        ...(result.detailTables ?? []).map(table => ({
+            ...table,
+            rows: table.rows.map(row => row.map(value => typeof value === 'number' ? formatMoney(value) : value)),
+        })),
+        ...(schedule ? [schedule] : []),
+    ];
+    const reset = () => {
+        setInputs(buildInitialValues(calculator));
+        setSubmitted(null);
+        scenario?.reset();
+    };
+
     const handleExportCsv = () => {
         const rows = [
             ['Calculator', calculator.name],
             ['Assumptions', result.assumptions || ''],
             [],
             ['Inputs', 'Value'],
-            ...calculator.fields.map((f) => [f.label, formatInputValue(f)]),
+            ...fields.map(f => [f.label, f.type === 'text' ? csvText(formatInputValue(f)) : formatInputValue(f)]),
             [],
             ['Calculated Results', 'Value'],
             ...(result.summaryMetrics || []).map((m) => [m.label, formatMetricValue(m)]),
             ...(result.breakdownRows || []).map(([label, value]) => [label, formatBreakdownValue(value)]),
             ...(result.warning ? [['Warning', result.warning]] : []),
-            ...(result.scheduleRows?.length ? [
-                [],
-                ['Repayment Schedule', 'Payment', 'Principal Paid', 'Interest Paid', 'Balance'],
-                ...result.scheduleRows.map((row) => [
-                    `Month ${row.month}`,
-                    formatMoney(row.payment),
-                    formatMoney(row.principal),
-                    formatMoney(row.interest),
-                    formatMoney(row.balance),
-                ]),
-            ] : []),
+            ...tables.filter(table => table.rows.length).flatMap(table => [[], [table.title], table.columns,
+                ...table.rows.map(row => table.protectText ? [csvText(row[0]), ...row.slice(1)] : row)]),
         ];
         const csv = rows
             .map((r) =>
                 r
                     .map((cell) => {
                         const s = String(cell ?? '');
-                        return s.includes(',') || s.includes('"') ? `"${s.replace(/"/g, '""')}"` : s;
+                        return /[,"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
                     })
                     .join(',')
             )
@@ -153,15 +189,15 @@ const CalculatorModal = ({ calculator, onClose }) => {
 
     const handleDownloadPdf = () => {
         const pdfRows = [
-            ...calculator.fields.map((f) => ({ section: 'Input', item: f.label, value: formatInputValue(f) })),
+            ...fields.map((f) => ({ section: 'Input', item: f.label, value: formatInputValue(f) })),
             ...(result.summaryMetrics || []).map((m) => ({ section: 'Result', item: m.label, value: formatMetricValue(m) })),
             ...(result.breakdownRows || []).map(([k, v]) => ({ section: 'Breakdown', item: k, value: formatBreakdownValue(v) })),
             ...(result.warning ? [{ section: 'Warning', item: 'Calculation warning', value: result.warning }] : []),
-            ...(result.scheduleRows || []).map((row) => ({
-                section: 'Repayment Schedule',
-                item: `Month ${row.month}`,
-                value: `Payment ${formatMoney(row.payment)}; Principal ${formatMoney(row.principal)}; Interest ${formatMoney(row.interest)}; Balance ${formatMoney(row.balance)}`,
-            })),
+            ...tables.flatMap(table => table.rows.map(([item, ...values]) => ({
+                section: table.title,
+                item,
+                value: values.map((value, index) => `${table.columns[index + 1]}: ${value}`).join('; '),
+            }))),
         ];
         requestPdfDownload({
             filename: `${calculator.name.replace(/\s+/g, '_')}.pdf`,
@@ -183,12 +219,17 @@ const CalculatorModal = ({ calculator, onClose }) => {
         const win = window.open('', '_blank', 'width=800,height=650');
         if (!win) return;
         const rowsHtml = [
-            ...calculator.fields.map((field) => `<tr><td>${field.label}</td><td style="text-align:right;font-weight:700;">${formatInputValue(field)}</td></tr>`),
+            ...fields.map(field => `<tr><td>${field.label}</td><td style="text-align:right;font-weight:700;">${escapeHtml(formatInputValue(field))}</td></tr>`),
             ...(result.summaryMetrics || []).map((m) => `<tr><td>${m.label}</td><td style="text-align:right;font-weight:700;">${formatMetricValue(m)}</td></tr>`),
             ...(result.breakdownRows || []).map(([k, v]) => `<tr><td>${k}</td><td style="text-align:right;font-weight:700;">${formatBreakdownValue(v)}</td></tr>`),
             ...(result.warning ? [`<tr><td>Warning</td><td>${result.warning}</td></tr>`] : []),
-            ...(result.scheduleRows || []).map((row) => `<tr><td>Month ${row.month}</td><td style="text-align:right;font-weight:700;">Payment ${formatMoney(row.payment)}; Principal ${formatMoney(row.principal)}; Interest ${formatMoney(row.interest)}; Balance ${formatMoney(row.balance)}</td></tr>`),
         ].join('');
+        const tablesHtml = tables.filter(table => table.rows.length).map(table => `
+            <h3>${table.title}</h3>
+            <table>
+                <thead><tr>${table.columns.map(column => `<th>${escapeHtml(column)}</th>`).join('')}</tr></thead>
+                <tbody>${table.rows.map(row => `<tr>${row.map(value => `<td>${escapeHtml(value)}</td>`).join('')}</tr>`).join('')}</tbody>
+            </table>`).join('');
         win.document.write(`
             <!doctype html>
             <html>
@@ -197,6 +238,7 @@ const CalculatorModal = ({ calculator, onClose }) => {
                     <h2>${calculator.name}</h2>
                     <p style="color:#64748B;font-size:13px;">${calculator.description}</p>
                     <table>${rowsHtml}</table>
+                    ${tablesHtml}
                     <p style="margin-top:16px;font-size:12px;color:#64748B;">${result.assumptions || ''}</p>
                 </body>
             </html>
@@ -237,7 +279,7 @@ const CalculatorModal = ({ calculator, onClose }) => {
                         border: '1px solid var(--border-color, #E2E8F0)',
                         width: '100%',
                         maxWidth: '880px',
-                        maxHeight: '90vh',
+                        maxHeight: 'min(90dvh, 100%)',
                         display: 'flex',
                         flexDirection: 'column',
                         overflow: 'hidden',
@@ -272,8 +314,10 @@ const CalculatorModal = ({ calculator, onClose }) => {
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1.35rem', alignItems: 'start' }}>
                             {/* Left: Inputs */}
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1rem', borderRadius: '14px', background: 'var(--bg-color, #F8FAFC)', border: '1px solid var(--border-color, #E2E8F0)' }}>
-                                {calculator.fields.map((field) => (
+                                {scenario?.inputs}
+                                {fields.map((field) => (
                                     <div key={field.key}>
+                                        {field.startsSection && <h4 style={{ fontSize: '0.82rem', margin: '0 0 0.6rem', fontWeight: 800 }}>{field.startsSection}</h4>}
                                         <label
                                             htmlFor={`calc-field-${field.key}`}
                                             style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted, #475569)', marginBottom: '0.3rem' }}
@@ -302,7 +346,8 @@ const CalculatorModal = ({ calculator, onClose }) => {
                                         ) : (
                                             <input
                                                 id={`calc-field-${field.key}`}
-                                                type="number"
+                                                type={field.type === 'text' ? 'text' : 'number'}
+                                                maxLength={field.type === 'text' ? 120 : undefined}
                                                 min={field.min ?? 0}
                                                 max={field.max ?? 1e15}
                                                 step={field.step ?? 'any'}
@@ -316,6 +361,12 @@ const CalculatorModal = ({ calculator, onClose }) => {
                                         )}
                                     </div>
                                 ))}
+                                {calculator.submitLabel && (
+                                    <button type="button" disabled={!hasCompleteInputs} onClick={() => setSubmitted(inputs)}
+                                        style={{ padding: '0.6rem', borderRadius: 9, color: '#fff', background: '#1B6B3A', fontWeight: 750, opacity: hasCompleteInputs ? 1 : 0.55 }}>
+                                        {calculator.submitLabel}
+                                    </button>
+                                )}
                             </div>
 
                             {/* Right: Calculated Results */}
@@ -391,6 +442,8 @@ const CalculatorModal = ({ calculator, onClose }) => {
                                     </div>
                                 )}
 
+                                <CalculatorVisuals visuals={result.visuals} formatMoney={formatMoney} />
+
                                 {result.assumptions && (
                                     <p style={{ margin: 0, fontSize: '0.73rem', color: 'var(--text-muted, #64748B)', fontStyle: 'italic' }}>
                                         Note (Estimated): {result.assumptions}
@@ -399,33 +452,7 @@ const CalculatorModal = ({ calculator, onClose }) => {
                             </div>
                         </div>
 
-                        {result.scheduleRows && (
-                            <div style={{ marginTop: '1.15rem', border: '1px solid var(--border-color, #E2E8F0)', borderRadius: '12px', overflowX: 'auto' }}>
-                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
-                                    <thead>
-                                        <tr style={{ background: 'var(--bg-color, #F8FAFC)', borderBottom: '1px solid var(--border-color, #E2E8F0)' }}>
-                                            {['Month', 'EMI', 'Principal Paid', 'Interest Paid', 'Balance'].map((h) => (
-                                                <th key={h} style={{ padding: '0.55rem 0.75rem', textAlign: 'left', fontSize: '0.68rem', textTransform: 'uppercase', color: '#64748B' }}>{h}</th>
-                                            ))}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {result.scheduleRows.length === 0 && (
-                                            <tr><td colSpan={5} style={{ padding: '0.75rem', color: '#64748B' }}>No repayments to display.</td></tr>
-                                        )}
-                                        {result.scheduleRows.map((row) => (
-                                            <tr key={row.month} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                                                <td style={{ padding: '0.5rem 0.75rem', fontWeight: 700 }}>{row.month}</td>
-                                                <td style={{ padding: '0.5rem 0.75rem' }}>{formatMoney(row.payment)}</td>
-                                                <td style={{ padding: '0.5rem 0.75rem', color: '#1B6B3A', fontWeight: 700 }}>{formatMoney(row.principal)}</td>
-                                                <td style={{ padding: '0.5rem 0.75rem', color: '#D97706', fontWeight: 700 }}>{formatMoney(row.interest)}</td>
-                                                <td style={{ padding: '0.5rem 0.75rem', fontWeight: 700 }}>{formatMoney(row.balance)}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        )}
+                        {tables.map(table => <CalculationBreakdownTable key={table.title} {...table} />)}
                     </div>
 
                     {/* Footer */}
@@ -433,7 +460,7 @@ const CalculatorModal = ({ calculator, onClose }) => {
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                             <button
                                 type="button"
-                                onClick={() => setInputs(buildInitialValues(calculator))}
+                                onClick={reset}
                                 style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.5rem 0.85rem', borderRadius: '9px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#334155', fontWeight: 750, fontSize: '0.76rem', cursor: 'pointer' }}
                             >
                                 <RefreshCw size={14} /> Reset

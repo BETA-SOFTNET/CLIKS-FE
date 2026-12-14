@@ -80,7 +80,7 @@ describe('Settings FIN-PRO Tab', () => {
       .map((b) => b.textContent?.trim())
       .filter((t) => ['Profile', 'General', 'Security', 'Notifications', 'Appearance', 'Billing', 'Integrations', 'Advanced', 'FIN-PRO'].includes(t));
 
-    expect(tabLabels).toEqual(['Profile', 'General', 'Security', 'Notifications', 'Appearance', 'Billing', 'Integrations', 'Advanced', 'FIN-PRO']);
+    expect(tabLabels).toEqual(['Profile', 'General', 'Security', 'Notifications', 'Appearance', 'Billing', 'Advanced', 'FIN-PRO']);
 
     fireEvent.click(finProTab);
 
@@ -130,7 +130,7 @@ describe('Settings saves', () => {
   it('loads the profile, submits the normalized changed fields once, and confirms by refetching', async () => {
     let finish;
     updateProfile.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-    getProfile.mockResolvedValueOnce({ name: 'CA Test', email: 'ca@cliks.in', address: 'Old address' });
+    getProfile.mockResolvedValueOnce({ name: 'CA Test', email: 'ca@cliks.in', account_type: 'BUSINESS', address: 'Old address' });
     renderSettings();
 
     expect(await screen.findByDisplayValue('CA Test')).toBeInTheDocument();
@@ -147,7 +147,7 @@ describe('Settings saves', () => {
     expect(updateSettings).not.toHaveBeenCalled();
     expect(screen.queryByText('Profile saved successfully.')).not.toBeInTheDocument();
 
-    getProfile.mockResolvedValue({ name: 'CA Test', email: 'ca@cliks.in', address: 'New address' });
+    getProfile.mockResolvedValue({ name: 'CA Test', email: 'ca@cliks.in', account_type: 'BUSINESS', address: 'New address' });
     await act(async () => finish({ success: true }));
     expect(await screen.findByText('Profile saved successfully.')).toBeInTheDocument();
     expect(getProfile).toHaveBeenCalledTimes(2);
@@ -159,6 +159,9 @@ describe('Settings saves', () => {
     updateProfile.mockRejectedValueOnce(new Error('Email is already in use.'));
     renderSettings();
     await screen.findByDisplayValue('CA Test');
+    expect(screen.queryByLabelText('Business Name')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Company Address')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('GST Number')).not.toBeInTheDocument();
 
     changeField('Email Address', 'invalid');
     changeField('Phone Number', '123');

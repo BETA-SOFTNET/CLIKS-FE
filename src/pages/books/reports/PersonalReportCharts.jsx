@@ -1,6 +1,6 @@
 import { createElement, useState } from 'react';
 import { BarChart3, ChevronLeft, ChevronRight, LineChart as LineChartIcon, PieChart as PieChartIcon } from 'lucide-react';
-import { formatCurrency } from './reportDataBuilder';
+import { formatCurrency, safeNum } from './reportDataBuilder';
 import './reportVisualization.css';
 
 const PRIMARY = '#1B6B3A';
@@ -105,7 +105,8 @@ function getDomain(items, series) {
     return { minimum: dataMinimum, maximum: dataMaximum };
 }
 
-function formatAxisValue(value, currencySymbol, valueType) {
+function formatAxisValue(rawValue, currencySymbol, valueType) {
+    const value = safeNum(rawValue);
     if (valueType === 'number') return Math.round(value).toLocaleString('en-IN');
 
     const sign = value < 0 ? '-' : '';
@@ -406,7 +407,7 @@ export default function PersonalReportCharts({
     const series = [{ key: 'value', label: primaryLabel, color: PRIMARY }];
     if (secondaryLabel && !isPie) series.push({ key: 'secondaryValue', label: secondaryLabel, color: SECONDARY });
     const formatValue = valueType === 'number'
-        ? value => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })
+        ? value => safeNum(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })
         : value => formatCurrency(value, currencySymbol);
     const chartButtons = CHART_BUTTONS.filter(button => supportedCharts.includes(button.id));
     const ChartIcon = CHART_BUTTONS.find(button => button.id === chartType)?.icon ?? BarChart3;

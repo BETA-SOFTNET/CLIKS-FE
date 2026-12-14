@@ -1,3 +1,4 @@
+import { toFiniteFinancialNumber } from '../../lib/formatCurrency';
 import { useCurrency } from '../../context';
 import React, { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -559,7 +560,7 @@ const PurchaseDetails = () => {
                             <div>
                                 <div style={{ fontSize: '0.652rem', color: '#166534', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.03em' }}>TOTAL AVAILABLE POINTS</div>
                                 <div style={{ fontSize: '1.586rem', fontWeight: 900, color: 'var(--accent-ink)', margin: '2px 0' }}>
-                                    {Number(currentPoints).toLocaleString()} <span style={{ fontSize: '0.816rem', fontWeight: 800 }}>pts</span>
+                                    {(toFiniteFinancialNumber(currentPoints) ?? 0).toLocaleString()} <span style={{ fontSize: '0.816rem', fontWeight: 800 }}>pts</span>
                                 </div>
                                 <div style={{ fontSize: '0.707rem', color: '#15803D', fontWeight: '700' }}>
                                     ≈ {formatCurrency(currentMoneyValue)} Cashback Value
@@ -715,7 +716,7 @@ const PurchaseDetails = () => {
                                             <div style={{ textAlign: 'right' }}>
                                                 <span style={{ fontSize: '0.616rem', color: '#64748B', fontWeight: 700, textTransform: 'uppercase' }}>Available In Store</span>
                                                 <div style={{ fontSize: '1.223rem', fontWeight: 900, color: 'var(--accent-ink)' }}>
-                                                    {Number(pts).toLocaleString()} <span style={{ fontSize: '0.725rem' }}>pts</span>
+                                                    {(toFiniteFinancialNumber(pts) ?? 0).toLocaleString()} <span style={{ fontSize: '0.725rem' }}>pts</span>
                                                 </div>
                                                 <span style={{ fontSize: '0.652rem', color: '#166534', fontWeight: 700 }}>
                                                     ≈ {formatCurrency(val)}

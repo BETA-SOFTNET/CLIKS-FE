@@ -1,3 +1,4 @@
+import { toFiniteFinancialNumber } from '../../lib/formatCurrency';
 import React, { useState, useMemo } from 'react';
 import { 
     Coins, 
@@ -65,7 +66,7 @@ const formatDateTime = (dateStr) => {
 };
 
 const formatCurrency = (amount) => {
-    const val = parseFloat(amount) || 0;
+    const val = toFiniteFinancialNumber(amount) ?? 0;
     return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 

@@ -40,7 +40,8 @@ const percent = value => Number.isFinite(value)
 export default function FinancialGoals({ currencySymbol, enabled, isSwitchingAccount }) {
     const wallets = useQuery({ queryKey: ['purpose-wallets'], queryFn: () => goalWalletService.getWallets(), enabled });
     const today = localDateKey();
-    const goals = enabled && wallets.data !== undefined
+    const hasData = enabled && !isSwitchingAccount && Array.isArray(wallets.data);
+    const goals = hasData
         ? wallets.data.map(wallet => getGoal(wallet, today))
             .sort((a, b) => (a.date || '9999-99-99').localeCompare(b.date || '9999-99-99'))
         : [];
@@ -50,8 +51,9 @@ export default function FinancialGoals({ currencySymbol, enabled, isSwitchingAcc
         remaining: sum.remaining + goal.remaining,
         monthly: sum.monthly + goal.monthly,
     }), { target: 0, saved: 0, remaining: 0, monthly: 0 });
-    const money = value => formatFinancialCurrency(Number.isFinite(value) ? value : 0,
-        currencySymbol, { maximumFractionDigits: 2 });
+    const money = value => formatFinancialCurrency(value, currencySymbol, { maximumFractionDigits: 2 });
+    const loading = isSwitchingAccount || (enabled && wallets.isPending);
+    const failed = !loading && (!enabled || wallets.isError);
     const metrics = [
         ['Goals Created', goals.length],
         ['Total Goal Value', money(totals.target)],
@@ -64,18 +66,22 @@ export default function FinancialGoals({ currencySymbol, enabled, isSwitchingAcc
     return (
         <section className="goals-card" aria-labelledby="goals-title">
             <header className="goals-header" data-tour="accounting-financial-goals-heading">
-                <div>
-                    <h3 id="goals-title">segregation Goals</h3>
+                <div className="goals-heading">
+                    <span><Target size={22} aria-hidden="true" /></span>
+                    <div>
+                    <h3 id="goals-title">Segregation Goals</h3>
                     <p>Track your financial goals and overall savings progress.</p>
+                    </div>
                 </div>
                 {enabled && <Link className="goals-add" to="/payments/segregation" state={{ createGoal: true }}>
                     <Plus size={16} aria-hidden="true" /> Add Goal
                 </Link>}
             </header>
-            {isSwitchingAccount || (enabled && wallets.isPending) ? (
-                <p className="goals-message" role="status">Loading goals…</p>
-            ) : (!enabled || wallets.isError) && goals.length === 0 ? null : goals.length === 0 ? (
-                <p className="goals-message">No goals yet. Add a goal to start your savings timeline.</p>
+            {goals.length < 3 ? (
+                <div className="goals-preview" role="region" aria-label="Goal timeline">
+                    <div className="goals-track" aria-hidden="true" />
+                    <p role="status">{loading ? 'Loading goals…' : 'Create more than 2 goals to see timeline.'}</p>
+                </div>
             ) : (
                 <div className="goals-scroll" tabIndex={0} role="region" aria-label="Goal timeline">
                     <ol className="goals-track" role="list">
@@ -90,16 +96,18 @@ export default function FinancialGoals({ currencySymbol, enabled, isSwitchingAcc
                                         <div><dt>Saved</dt><dd>{money(saved)}</dd></div>
                                         <div><dt>Target</dt><dd>{money(target)}</dd></div>
                                     </dl>
-                                    <progress aria-label={`${name} progress`} max={100} value={Math.max(0, Math.min(100, progress))} />
-                                    <p>{percent(progress)} saved</p>
+                                    {target > 0 && <>
+                                        <progress aria-label={`${name} progress`} max={100} value={Math.max(0, Math.min(100, progress))} />
+                                        <p>{percent(progress)} saved</p>
+                                    </>}
                                 </div>
                             </li>
                         ))}
                     </ol>
                 </div>
             )}
-            {(!enabled && !isSwitchingAccount || enabled && wallets.isError) && (
-                <p className="goals-note" role="alert">Unable to load financial goals. Totals may be from the last successful load or unconfirmed zeros.</p>
+            {failed && (
+                <p className="goals-note" role="alert">Unable to load financial goals. {hasData ? 'Showing the last successful update.' : 'Zero values are unconfirmed.'}</p>
             )}
             <dl className="goals-summary">
                 {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}

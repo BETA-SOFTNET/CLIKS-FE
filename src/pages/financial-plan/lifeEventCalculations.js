@@ -120,6 +120,8 @@ export function calculateLifeEventMetrics({
         : 0;
 
     const actualExpenses = itemsActualSpent + extraLinkedExpenses;
+    const fundingRemaining = Math.max(0, remainingAmount - actualExpenses);
+    const readiness = budget ? 100 * (1 - fundingRemaining / budget) : 0;
     const remainingEventBudget = budget - actualExpenses;
     const isBudgetExceeded = budget > 0 && plannedAllocatedBudget > budget;
 
@@ -145,6 +147,8 @@ export function calculateLifeEventMetrics({
         requiredMonthlySavings,
         plannedAllocatedBudget,
         actualExpenses,
+        fundingRemaining,
+        readiness,
         remainingEventBudget,
         isBudgetExceeded,
         isOverdue,
@@ -162,13 +166,17 @@ export function computeLifeEventsSummary(events = []) {
             }
             acc.totalPlannedBudget += m.estimatedBudget;
             acc.totalSaved += m.totalSaved;
-            acc.remainingAmount += m.remainingAmount;
+            acc.totalPaid += m.actualExpenses;
+            if (m.status === 'Completed') acc.completed += 1;
+            acc.remainingAmount += m.fundingRemaining ?? m.remainingAmount;
             return acc;
         },
         {
             upcomingEvents: 0,
             totalPlannedBudget: 0,
             totalSaved: 0,
+            totalPaid: 0,
+            completed: 0,
             remainingAmount: 0,
         }
     );

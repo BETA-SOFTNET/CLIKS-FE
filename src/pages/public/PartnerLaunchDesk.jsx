@@ -46,7 +46,6 @@ export default function PartnerLaunchDesk() {
             <div className="pld-status">
                 <span><CalendarDays size={18} aria-hidden="true" />Coming Soon</span>
             </div>
-            <p>A dedicated space to onboard partners, manage collaborations, explore financial opportunities, and grow together with CLIKS Business.</p>
             <div className="pld-note">
                 <Sparkles size={20} aria-hidden="true" />
                 Stay tuned! Something exciting is on the way.

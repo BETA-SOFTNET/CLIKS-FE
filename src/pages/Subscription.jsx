@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -11,6 +11,9 @@ import {
     Crown,
     History,
     ArrowUpRight,
+    ArrowRight,
+    ChevronLeft,
+    ChevronRight,
     Download,
     Calendar,
     Sparkles,
@@ -27,19 +30,134 @@ import './subscription-responsive.css';
 import { formatCurrency } from '../lib/formatCurrency';
 import { useAuth } from '../context';
 
+import { individualPlans, matchIndividualPlan } from '../config/individualSubscription';
+
+const displayPlan = name => name === 'Starter' ? 'Free' : name;
+
+function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
+    const strip = useRef(null);
+    const [edges, setEdges] = useState({ start: true, end: true });
+
+    useEffect(() => {
+        const row = strip.current;
+        const update = () => setEdges({
+            start: row.scrollLeft <= 1,
+            end: row.scrollLeft + row.clientWidth >= row.scrollWidth - 1,
+        });
+        update();
+        const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
+        observer?.observe(row);
+        row.addEventListener('scroll', update);
+        return () => {
+            observer?.disconnect();
+            row.removeEventListener('scroll', update);
+        };
+    }, []);
+
+    const scrollPlans = direction => {
+        const row = strip.current;
+        const step = row.children[1].offsetLeft - row.children[0].offsetLeft;
+        row.scrollBy({ left: direction * step });
+    };
+
+    return (
+        <>
+            <div className="individual-heading">
+                <h3 data-tour="subscription-plans-heading">Individual Plans</h3>
+                {!(edges.start && edges.end) && (
+                    <div>
+                        <button type="button" aria-label="Previous plan" disabled={edges.start} onClick={() => scrollPlans(-1)}>
+                            <ChevronLeft size={18} />
+                        </button>
+                        <button type="button" aria-label="Next plan" disabled={edges.end} onClick={() => scrollPlans(1)}>
+                            <ChevronRight size={18} />
+                        </button>
+                    </div>
+                )}
+            </div>
+            <div ref={strip} className="sub-pricing-grid individual-plans" role="region" aria-label="Individual plans" tabIndex={0}>
+                {individualPlans.map(plan => {
+                    const Icon = plan.icon;
+                    const current = plan.name === selectedTier;
+                    return (
+                        <article key={plan.name} aria-label={displayPlan(plan.name)} aria-current={current || undefined}
+                            className="plan-card individual-plan" style={{ '--plan-color': plan.color }}>
+                            <span className="individual-badge">{plan.badge}</span>
+                            <div className="individual-symbols">
+                                <span><Icon size={20} aria-hidden="true" /></span>
+                                {plan.savings > 0 && <strong>Save {formatCurrency(plan.savings)}</strong>}
+                            </div>
+                            <h4>{displayPlan(plan.name)}</h4>
+                            <p>{plan.desc}</p>
+                            <div className="individual-price">
+                                {plan.referenceMonthly
+                                    ? <s>{formatCurrency(plan.referenceMonthly)}/mo</s>
+                                    : <b>Free Forever</b>}
+                                <div><strong>{formatCurrency(plan.monthly)}</strong> / mo</div>
+                                <span>Billed annually at {formatCurrency(plan.priceAnnually)} / yr</span>
+                                <small>(Equivalent to {formatCurrency(plan.monthly)} per month)</small>
+                            </div>
+                            {current ? (
+                                <span className="individual-action">Current Plan</span>
+                            ) : plan.priceAnnually ? (
+                                <button type="button" className="individual-action upgrade-btn"
+                                    disabled={disabled} onClick={() => onUpgrade(plan, 'basic')}>
+                                    {processing ? 'Connecting...' : 'Upgrade Plan'} <ArrowRight size={16} />
+                                </button>
+                            ) : <span aria-hidden="true" />}
+                            <section>
+                                <h5>What's Included</h5>
+                                <ul>
+                                    {plan.highlights.map(feature => (
+                                        <li key={feature}>
+                                            <Check size={14} strokeWidth={3} aria-hidden="true" />
+                                            {feature.includes('Falc') ? (
+                                                <details>
+                                                    <summary>{feature}</summary>
+                                                    <ul>{plan.calculators.map(item => <li key={item}>{item}</li>)}</ul>
+                                                </details>
+                                            ) : <span>{feature}</span>}
+                                        </li>
+                                    ))}
+                                </ul>
+                                <details className="individual-full-details">
+                                    <summary>View full plan details</summary>
+                                    <ul>
+                                        {plan.features.map(item => (
+                                            <li key={item}>
+                                                <Check size={12} strokeWidth={3} aria-hidden="true" />
+                                                <span>{item}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </details>
+                            </section>
+                        </article>
+                    );
+                })}
+            </div>
+        </>
+    );
+}
+
 const SHOW_SUBSCRIPTION_CATEGORY_TABS = false;
 
 const Subscription = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
     const currency = { code: 'INR' };
-    const { data: profileRes, refetch } = useQuery({
-        queryKey: ['profile'],
+    const { data: profileRes, refetch, isLoading } = useQuery({
+        queryKey: ['profile', user?.id ?? user?.email],
         queryFn: () => profileService.getProfile(),
         retry: false
     });
     const effectiveUser = profileRes?.data || profileRes || user;
-    const booksSub = getBooksSubscriptionDetails(effectiveUser);
+    // The shared Books helper excludes standalone FIN-PRO tiers. The matrix also
+    // uses FIN-PRO GROWTH as an alias for the combined Individual plan.
+    const tierAlias = matchIndividualPlan(effectiveUser?.tier);
+    const booksSub = getBooksSubscriptionDetails(tierAlias
+        ? { ...effectiveUser, tier: tierAlias.name }
+        : effectiveUser);
     let parsedSubs = effectiveUser?.active_subscriptions;
     if (typeof parsedSubs === 'string') {
         try { parsedSubs = JSON.parse(parsedSubs); } catch { parsedSubs = null; }
@@ -54,7 +172,12 @@ const Subscription = () => {
     const initialFinProPlan = legacyFinProPlans[storedFinProPlan] || storedFinProPlan || null;
     const [activeCategory, setActiveCategory] = useState('basic');
     const [betaSubCategory, setBetaSubCategory] = useState('investor');
-    const selectedTier = booksSub.isActive ? booksSub.planName : null;
+    const expiry = businessSub?.expiryDate || businessSub?.valid_until || effectiveUser?.subscription_expiry;
+    const expired = expiry && new Date(expiry).getTime() <= Date.now();
+    const inactive = /^(expired|inactive|cancelled|canceled|pending)$/i.test(businessSub?.status);
+    const activePlan = booksSub.isActive && !expired && !inactive ? booksSub.planName : null;
+    const individualPlan = matchIndividualPlan(activePlan);
+    const selectedTier = individualPlan?.name ?? activePlan;
     const activeFinProPlan = initialFinProPlan;
     const [firmTeamMembers, setFirmTeamMembers] = useState(3);
     const [isProcessing, setIsProcessing] = useState(false);
@@ -69,7 +192,7 @@ const Subscription = () => {
         return selectedTier;
     };
     const awaitingVerification = pendingCheckout && getActiveModulePlan(pendingCheckout.category) !== pendingCheckout.plan;
-    const checkoutDisabled = isProcessing || Boolean(awaitingVerification);
+    const checkoutDisabled = isLoading || isProcessing || Boolean(awaitingVerification);
 
     const handleUpgrade = async (tier, categoryKey, teamMemberCount = firmTeamMembers) => {
         if (checkoutDisabled || processing.current || tier.name === getActiveModulePlan(categoryKey)) return;
@@ -97,6 +220,11 @@ const Subscription = () => {
                 orderId: `SUB_${Date.now()}_${Math.floor(Math.random() * 999)}`,
                 currency: currency?.code || 'INR',
             });
+            if (categoryKey === 'basic' && (Number(order?.data?.order_amount) !== amount ||
+                order?.data?.order_currency !== currency.code)) {
+                alert('The payment amount or currency could not be confirmed. Checkout was stopped.');
+                return;
+            }
             const session = order?.data?.payment_session_id;
             if (typeof session !== 'string' || !session) throw new Error('Payment session unavailable.');
 
@@ -295,6 +423,16 @@ const Subscription = () => {
             };
         }
 
+        if (individualPlan) {
+            return {
+                price: booksSub.price ?? individualPlan.priceAnnually,
+                desc: 'Your Individual subscription is active.',
+                gradient: 'linear-gradient(135deg, #0E4F2E 0%, #064E3B 100%)',
+                color: '#0E4F2E',
+                billingPeriod: 'year',
+            };
+        }
+
         let foundTier = null;
         for (const cat of Object.keys(allTiers)) {
             const match = allTiers[cat].find(t => t.name === selectedTier);
@@ -358,20 +496,6 @@ const Subscription = () => {
                     transform: translateY(-1px) scale(1.03);
                     opacity: 0.95;
                 }
-                .plan-card {
-                    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-                }
-                .plan-card:hover {
-                    transform: translateY(-8px) !important;
-                    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.08) !important;
-                }
-                .upgrade-btn {
-                    transition: all 0.2s ease-in-out;
-                }
-                .upgrade-btn:hover {
-                    opacity: 0.95;
-                    transform: scale(1.02);
-                }
             `}</style>
 
             {/* Header */}
@@ -383,7 +507,7 @@ const Subscription = () => {
                         </div>
                         <h1 data-tour="subscription-heading" style={{ fontSize: '1.812rem', fontWeight: '850', color: '#064E3B' }}>Subscription & Billing</h1>
                     </div>
-                    <p style={{ color: '#475569', fontWeight: '500' }}>Manage your active workspace tier, feature access, and transaction statements.</p>
+                    <p style={{ color: '#475569', fontWeight: '500' }}>Manage your subscription, features and billing history.</p>
                 </div>
 
                 {/* Billing Badge */}
@@ -437,7 +561,7 @@ const Subscription = () => {
                                     {selectedTier ? 'Active Plan:' : 'Plan Status:'}
                                 </span>
                                 <h2 style={{ fontSize: '1.359rem', fontWeight: '900', margin: 0, lineHeight: 1.2 }}>
-                                    {selectedTier === 'Basic Plan' ? 'Books' : selectedTier || 'No Active Plan'}
+                                    {selectedTier === 'Basic Plan' ? 'Books' : displayPlan(selectedTier) || 'No Active Plan'}
                                 </h2>
                             </div>
                             <p style={{ color: '#DCF2E4', fontWeight: '500', fontSize: '0.77rem', margin: 0, opacity: 0.95 }}>{renewal.desc}</p>
@@ -457,7 +581,7 @@ const Subscription = () => {
                         <div style={{ textAlign: 'left' }}>
                             <p style={{ fontSize: '0.589rem', fontWeight: '800', color: '#DCF2E4', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>Next Renewal</p>
                             <h3 style={{ fontSize: '0.997rem', fontWeight: '900', margin: 0 }}>
-                                {booksSub.isActive ? booksSub.renewalDate : 'Not Scheduled'}
+                                {selectedTier ? booksSub.renewalDate : 'Not Scheduled'}
                             </h3>
                         </div>
                         <div style={{ width: '1px', height: '24px', background: 'rgba(255,255,255,0.2)' }} />
@@ -585,19 +709,26 @@ const Subscription = () => {
                 )}
 
                 {/* Pricing Tiers Selection Grid */}
-                <h3 data-tour="subscription-plans-heading" style={{ fontSize: '1.359rem', fontWeight: '850', color: '#064E3B', marginBottom: '1.133rem' }}>
-                    {activeCategory === 'basic' ? 'Books Details' : 'Upgrade Workspace Tier'}
-                </h3>
+                {activeCategory !== 'basic' && (
+                    <h3 data-tour="subscription-plans-heading" style={{ fontSize: '1.359rem', fontWeight: '850', color: '#064E3B', marginBottom: '1.133rem' }}>
+                        Upgrade Workspace Tier
+                    </h3>
+                )}
+                {activeCategory === 'basic' ? (
+                    <>
+                        <IndividualPlans selectedTier={selectedTier} onUpgrade={handleUpgrade}
+                            disabled={checkoutDisabled} processing={isProcessing} />
+                        <p className="individual-preview">Original prices and annual savings are provisional.</p>
+                    </>
+                ) : (
                 <div className="sub-pricing-grid" style={{
                     display: 'grid',
-                    gridTemplateColumns: activeCategory === 'basic'
-                        ? 'repeat(1, minmax(0, 360px))'
-                        : activeCategory === 'ca'
+                    gridTemplateColumns: activeCategory === 'ca'
                             ? 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))'
                             : 'repeat(3, 1fr)',
                     gap: activeCategory === 'ca' ? '0.906rem' : '1.359rem',
                     marginBottom: '2.719rem',
-                    justifyContent: activeCategory === 'basic' || activeCategory === 'ca' ? 'center' : 'stretch',
+                    justifyContent: activeCategory === 'ca' ? 'center' : 'stretch',
                     maxWidth: activeCategory === 'ca' ? '600px' : 'none',
                     marginLeft: activeCategory === 'ca' ? 'auto' : 0,
                     marginRight: activeCategory === 'ca' ? 'auto' : 0
@@ -829,6 +960,8 @@ const Subscription = () => {
                         );
                     })}
                 </div>
+
+                )}
 
                 {/* Invoices History list */}
                 <div style={{ background: 'white', borderRadius: '20px', border: '1px solid #E2E8F0', padding: '2.266rem' }}>

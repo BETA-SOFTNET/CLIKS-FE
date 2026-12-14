@@ -164,8 +164,13 @@
     text-align: left;
 }
 
+.sidebar-scroll-container > .sidebar-nav > .sidebar-item {
+    margin-bottom: 6px;
+}
+
 .sidebar-item-beta-club-text {
-    font-size: 0.8rem;
+    white-space: nowrap;
+    font-size: 0.68rem;
     font-weight: 700;
     letter-spacing: 0.01em;
     line-height: 1.2;
@@ -4031,8 +4036,8 @@ html:not([data-theme='dark']):not(.dark):not(.dark-theme) .renewals-page .dashbo
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: .5rem;
-    padding: .45rem .5rem;
+    gap: .65rem;
+    padding: .6rem;
     background: transparent;
     color: #6b7280;
     border-radius: 10px;

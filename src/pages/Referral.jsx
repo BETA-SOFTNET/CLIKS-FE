@@ -25,6 +25,7 @@ import {
     BadgeCheck
 } from 'lucide-react';
 import referralService, { REDEMPTION_CATALOG, STAGE_REWARDS } from '../services/referralService';
+import { useAuth } from '../context';
 import '../App.css';
 import ReferralMailCard from '../components/ReferralMailCard';
 import ReferralCodeButton from '../components/ReferralCodeButton';
@@ -38,24 +39,71 @@ const BusinessReferral = () => {
     const [redemptionsLog, setRedemptionsLog] = useState([]);
     const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'store' | 'anti-fraud'
     
+    const [inputReferralCode, setInputReferralCode] = useState('');
+    const [redeemMessage, setRedeemMessage] = useState(null);
+    const [claiming, setClaiming] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [alreadyClaimed, setAlreadyClaimed] = useState(false);
+    const claimDisabled = loading || claiming || alreadyClaimed || wallet.welcome_reward_claimed === true;
+    const requestId = React.useRef(0);
+
     const refreshData = async () => {
+        const id = ++requestId.current;
         const code = referralService.getUserReferralCode();
         const link = referralService.getReferralLink();
-        await referralService.fetchReferrals();
-        const w = referralService.getWallet();
-        const refs = referralService.getReferralsList();
-        const rdms = referralService.getRedemptions();
+        const result = await referralService.fetchReferrals();
+        if (id !== requestId.current) return null;
 
         setReferralCode(code);
         setReferralLink(link);
-        setWallet(w);
-        setReferralsList(refs);
-        setRedemptionsLog(rdms);
+        setWallet(previous => result.wallet ?? (previous.welcome_reward_claimed !== undefined
+            ? previous : referralService.getWallet()));
+        setReferralsList(result.referrals ?? referralService.getReferralsList());
+        setRedemptionsLog(referralService.getRedemptions());
+        setLoading(false);
+        return result.wallet;
     };
 
     useEffect(() => {
         refreshData();
     }, []);
+
+    const handleApplyReferralCode = async (event) => {
+        event.preventDefault();
+        if (claimDisabled) return;
+        const code = inputReferralCode.trim().toUpperCase();
+        const fail = message => setRedeemMessage({ success: false, message });
+        if (!code || /\s/.test(code)) return fail('Enter a valid referral code.');
+        if (code === referralCode.trim().toUpperCase()) return fail('You cannot use your own referral code.');
+
+        setClaiming(true);
+        setRedeemMessage(null);
+        try {
+            const response = await referralService.apply(code);
+            const updated = await refreshData();
+            const credit = response?.data?.welcome_points;
+            if (response?.success === false) return fail('The referral code was rejected.');
+            if (response?.success !== true || !Number.isSafeInteger(credit) || credit <= 0 ||
+                !updated?.welcome_reward_claimed || updated.total_earned_points < credit ||
+                (wallet.welcome_reward_claimed === false &&
+                    updated.total_earned_points < wallet.total_earned_points + credit)) {
+                return fail('The welcome points credit could not be confirmed. Check your balance before retrying.');
+            }
+            setInputReferralCode('');
+            setRedeemMessage({ success: true, message: 'Referral code accepted! ' + credit + ' Welcome Points credited to your account.' });
+        } catch (error) {
+            // A timed-out request may still have committed on the server.
+            await refreshData();
+            if (error.status === 409) {
+                setAlreadyClaimed(true);
+                return fail('This account has already claimed a referral reward.');
+            }
+            if ([400, 422].includes(error.status)) return fail('This referral code is invalid or ineligible.');
+            fail('The server could not confirm your welcome points. Check your balance before retrying.');
+        } finally {
+            setClaiming(false);
+        }
+    };
 
     const copyToClipboard = () => {
         navigator.clipboard.writeText(referralLink);
@@ -415,8 +463,33 @@ const BusinessReferral = () => {
                             <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '1.359rem', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.01)' }}>
                                 <h4 style={{ margin: '0 0 0.363rem 0', fontSize: '0.906rem', fontWeight: '850', color: '#1E293B' }}>Have a Referral Code?</h4>
                                 <p style={{ margin: '0 0 0.906rem 0', fontSize: '0.707rem', color: '#64748B', fontWeight: '500' }}>
-                                    Welcome points can only be claimed during registration. Claims are unavailable on this dashboard.
+                                    Enter your friend's invite code to claim 🎁 <strong>200 Welcome Points</strong>.
                                 </p>
+
+                                <form onSubmit={handleApplyReferralCode} style={{ display: 'flex', flexDirection: 'column', gap: '0.68rem' }}>
+                                    <input
+                                        type="text"
+                                        aria-label="Referral code"
+                                        disabled={claimDisabled}
+                                        placeholder="e.g. CLIKS-BIZ-9821X"
+                                        value={inputReferralCode}
+                                        onChange={(e) => setInputReferralCode(e.target.value)}
+                                        style={{ padding: '0.68rem', borderRadius: '12px', border: '1px solid #CBD5E1', fontSize: '0.77rem', outline: 'none' }}
+                                    />
+                                    <button
+                                        type="submit"
+                                        disabled={claimDisabled}
+                                        style={{ padding: '0.68rem', borderRadius: '12px', border: 'none', background: '#064E3B', color: 'white', fontWeight: '850', fontSize: '0.77rem', cursor: 'pointer' }}
+                                    >
+                                        Claim 200 Welcome Points
+                                    </button>
+                                </form>
+
+                                {redeemMessage && (
+                                    <div role="status" style={{ marginTop: '0.77rem', padding: '0.68rem', borderRadius: '10px', background: redeemMessage.success ? '#ECFDF5' : '#FEF2F2', border: redeemMessage.success ? '1px solid #A7F3D0' : '1px solid #FCA5A5', color: redeemMessage.success ? '#047857' : '#991B1B', fontSize: '0.707rem', fontWeight: '700' }}>
+                                        {redeemMessage.message}
+                                    </div>
+                                )}
                             </div>
 
                             {/* Reward Conversion Rules Box */}
@@ -591,4 +664,7 @@ const BusinessReferral = () => {
     );
 };
 
-export default BusinessReferral;
+export default function Referral() {
+    const { user } = useAuth();
+    return <BusinessReferral key={user?.id ?? user?.email} />;
+}

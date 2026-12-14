@@ -49,7 +49,6 @@ const TestShell = () => {
             {profileOpen && (
                 <div data-testid="profile-dropdown">
                     <button type="button" data-tour="profile-manage-account">Manage your account</button>
-                    <button type="button" data-tour="profile-manage-branches">Manage Branches</button>
                     <button type="button" data-tour="profile-manage-subids">Manage SubIDs</button>
                     <button type="button" data-tour="profile-add-account">Add another account</button>
                     <button type="button" data-tour="profile-sign-out-all">Sign out of all accounts</button>
@@ -182,7 +181,7 @@ describe('Automated 12-Stage Onboarding Walkthrough', () => {
         const totalMs = WELCOME_DURATION_MS + DASHBOARD_PAUSE_MS + stepsMs;
         const guidanceSteps = MAIN_TOUR_STEPS.filter((s) => !s.clickOnly);
 
-        expect(guidanceSteps).toHaveLength(37);
+        expect(guidanceSteps).toHaveLength(36);
         expect(totalMs).toBeGreaterThanOrEqual(150000);
         expect(totalMs).toBeLessThanOrEqual(185000);
 
@@ -234,7 +233,7 @@ describe('Automated 12-Stage Onboarding Walkthrough', () => {
 
         expect(screen.getByTestId('profile-dropdown')).toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Manage Your Account' })).toBeInTheDocument();
-        expect(screen.getByText(/Step 1 of 37/i)).toBeInTheDocument();
+        expect(screen.getByText(/Step 1 of 36/i)).toBeInTheDocument();
         expect(document.querySelector('[data-tour-ripple="true"]')).not.toBeInTheDocument();
 
         // Advance through remaining steps

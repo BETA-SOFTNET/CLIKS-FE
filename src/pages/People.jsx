@@ -1455,15 +1455,6 @@ const BusinessPeople = () => {
                 </div>
 
                 <div className="people-wrap-actions">
-                    {activeTab === 'groups' && (
-                        <button
-                            onClick={() => setIsCreateGroupModalOpen(true)}
-                            style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', padding: '0.589rem 1.133rem', borderRadius: '12px', background: 'var(--primary)', color: 'white', border: 'none', fontWeight: '750', cursor: 'pointer', flexShrink: 0, boxShadow: '0 4px 10px rgba(6, 78, 59, 0.2)' }}
-                        >
-                            <Plus size={16} /> New Financial Group
-                        </button>
-                    )}
-
                     {activeTab === 'contacts' && activeConfig.partyGroup && (
                         <select
                             value={groupFilter}

@@ -119,8 +119,8 @@ const CrownIcon = () => {
         <canvas
             ref={canvasRef}
             style={{
-                width: '23px',
-                height: '23px',
+                width: '20px',
+                height: '20px',
                 objectFit: 'contain',
                 display: 'block'
             }}
@@ -444,7 +444,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
             </div>
 
             <div className="sidebar-scroll-container" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
-                <nav className="sidebar-nav" style={{ paddingTop: '0.4rem', display: 'flex', flexDirection: 'column', gap: '1px' }}>
+                <nav className="sidebar-nav" style={showBooksSidebar ? { flex: 'none', overflow: 'visible' } : showPublicSidebar ? { paddingTop: '2.25rem' } : undefined}>
                 {showFinanceSidebar && (
                     <>
                         {/* 1. Add Transaction */}
@@ -457,20 +457,20 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                                 }
                             }}
                             style={{
-                                width: 'calc(100% - 1rem)',
-                                margin: '0.15rem 0.5rem 0.45rem 0.5rem',
+                                width: 'calc(100% - 2rem)',
+                                margin: '0.5rem 1rem 1.5rem',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                gap: '0.4rem',
-                                padding: '0.5rem 0.75rem',
+                                gap: '0.5rem',
+                                padding: '0.65rem 1rem',
                                 background: 'var(--primary-gradient)',
                                 color: '#FFFFFF',
                                 borderRadius: '8px',
                                 border: 'none',
                                 cursor: 'pointer',
                                 fontWeight: '800',
-                                fontSize: '0.8rem',
+                                fontSize: '0.82rem',
                                 boxShadow: '0 3px 10px rgba(27, 107, 58, 0.18)',
                                 transition: 'all 0.2s ease',
                                 flexShrink: 0
@@ -478,11 +478,8 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                             onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-1px)'}
                             onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
                         >
-                            <Plus size={14} strokeWidth={3} /> Add Transaction
+                            <Plus size={15} strokeWidth={3} /> Add Transaction
                         </button>
-
-                        {/* Divider Line */}
-                        <div style={{ height: '1px', background: '#E2E8F0', margin: '0.1rem 0.5rem 0.35rem 0.5rem' }} />
 
                         {/* 2. People */}
                         <button
@@ -548,6 +545,17 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
 
                 {showBooksSidebar && (
                     <>
+                        {/* 1. Dashboard */}
+                        <button
+                            className={`sidebar-item ${activeItem === 'Dashboard' || activeItem === 'Books Dashboard' ? 'active' : ''}`}
+                            onClick={() => handleItemClick('Dashboard', '/books/dashboard')}
+                        >
+                            <div className="flex items-center gap-3">
+                                <Home size={20} style={{ color: (activeItem === 'Dashboard' || activeItem === 'Books Dashboard') ? '#ffffff' : 'var(--accent-ink)' }} />
+                                <span className="sidebar-label">Dashboard</span>
+                            </div>
+                        </button>
+
                         {/* Action Buttons: Add Income & Add Expense */}
                         <div data-tour="sidebar-books-quick-entry" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem', margin: '0.15rem 0.5rem 0.45rem 0.5rem' }}>
                             <button
@@ -604,19 +612,8 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                             </button>
                         </div>
 
-                        {/* 1. Dashboard */}
-                        <button
-                            className={`sidebar-item ${activeItem === 'Dashboard' || activeItem === 'Books Dashboard' ? 'active' : ''}`}
-                            onClick={() => handleItemClick('Dashboard', '/books/dashboard')}
-                        >
-                            <div className="flex items-center gap-3">
-                                <Home size={20} style={{ color: (activeItem === 'Dashboard' || activeItem === 'Books Dashboard') ? '#ffffff' : 'var(--accent-ink)' }} />
-                                <span className="sidebar-label">Dashboard</span>
-                            </div>
-                        </button>
-
                         {/* Divider Line */}
-                        <div style={{ height: '1px', background: '#E2E8F0', margin: '0.2rem 0.5rem' }} />
+                        <div style={{ flex: 'none', height: '1px', background: '#E2E8F0', margin: '4px 0.75rem 10px', opacity: 0.6 }} />
                         {/* 2. Accounts */}
                         <button
                             data-tour="sidebar-accounts"
@@ -716,24 +713,24 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                             className={`sidebar-item ${(activeItem === 'PARTNER LAUNCH DESK') ? 'active' : ''}`}
                             onClick={() => handleItemClick('PARTNER LAUNCH DESK', '/social/meetup')}
                         >
-                            <div className="flex w-full min-w-0 items-center gap-2">
+                            <div className="flex w-full min-w-0 items-center gap-3">
                                 <CrownIcon />
-                                <span className="sidebar-label sidebar-item-beta-club-text" style={{ marginLeft: 0, minWidth: 0 }}>PARTNER LAUNCH DESK</span>
-                                <span style={{
-                                    marginLeft: 'auto',
-                                    flexShrink: 0,
-                                    whiteSpace: 'nowrap',
-                                    padding: '3px 7px',
-                                    borderRadius: '999px',
-                                    backgroundColor: '#FEF3C7',
-                                    color: '#B45309',
-                                    fontSize: '0.65rem',
-                                    fontWeight: 700,
-                                    lineHeight: 1.3,
-                                }}>
-                                    Coming Soon
-                                </span>
+                                <span className="sidebar-label sidebar-item-beta-club-text">PARTNER <br />LAUNCH DESK</span>
                             </div>
+                            <span style={{
+                                marginLeft: '0.25rem',
+                                flexShrink: 0,
+                                whiteSpace: 'nowrap',
+                                padding: '3px 5px',
+                                borderRadius: '999px',
+                                backgroundColor: '#FEF3C7',
+                                color: '#B45309',
+                                fontSize: '0.6rem',
+                                fontWeight: 700,
+                                lineHeight: 1.3,
+                            }}>
+                                Coming Soon
+                            </span>
                         </button>
 
                         {/* Trading docs */}
@@ -755,28 +752,20 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
             </div>
 
             {/* Refer & Earn Block */}
-            <div style={{ padding: '0 0.75rem', marginBottom: '0.4rem', flexShrink: 0 }}>
+            <div style={{ padding: '0 1rem', marginBottom: '0.75rem', flexShrink: 0 }}>
                 <button
                     data-tour="sidebar-refer-earn"
                     className="cliks-referral-trigger"
                     aria-current={referralActive ? 'page' : undefined}
                     onClick={() => onReferralClick?.()}
                 >
-                    <Gift size={16} strokeWidth={2.5} style={{ color: '#8B5CF6', flexShrink: 0 }} />
+                    <Gift size={18} strokeWidth={2.5} style={{ color: '#8B5CF6', flexShrink: 0 }} />
                     <span>Refer &amp; Earn</span>
                 </button>
             </div>
 
             {/* Fixed Sidebar Footer */}
-            <div data-tour="sidebar-footer-system" className="sidebar-footer-container" style={{ 
-                padding: '0.55rem 0.75rem 0.65rem 0.75rem', 
-                borderTop: '1px solid #F1F5F9', 
-                display: 'flex', 
-                flexDirection: 'column', 
-                gap: '0.4rem',
-                flexShrink: 0,
-                background: '#FFFFFF'
-            }}>
+            <div data-tour="sidebar-footer-system" className="sidebar-footer-container">
                 <StorageCard />
                 {/* Subscription Badge: BOOKS dynamic subscription card (FIN-PRO temporarily hidden) */}
                 {(() => {

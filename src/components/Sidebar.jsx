@@ -454,8 +454,8 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                 <h2 className="app-title">CLIKS</h2>
             </div>
 
-            <div className="sidebar-scroll-container" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto', overflowX: 'hidden' }}>
-                <nav className="sidebar-nav" style={{ flex: 'none', overflowY: 'visible', padding: '0.68rem' }}>
+            <div className="sidebar-scroll-container" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflowY: 'auto', overflowX: 'hidden' }}>
+                <nav className="sidebar-nav" style={{ flex: 'none', overflowY: 'visible', padding: '0.5rem 0.68rem 0.65rem' }}>
                 {showFinanceSidebar && (
                     <>
                         {/* 1. Add Transaction */}

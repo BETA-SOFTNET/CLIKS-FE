@@ -1,9 +1,11 @@
-﻿import { act, render, screen, within } from '@testing-library/react';
+﻿import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import App from '../App';
 import { CurrencyProvider } from '../context/CurrencyContext';
 import { LanguageProvider } from '../context/LanguageContext';
+import { peopleService } from '../services/peopleService';
+import { expensesService } from '../services/expensesService';
 import { caService } from '../services/caService';
 import { splitExpenseService } from '../services/splitExpenseService';
 import { storageService } from '../services/storageService';
@@ -167,7 +169,7 @@ it('does not show storage data returned for another account', async () => {
     expect(within(dialog).queryByText('1.00 GB (20%)')).not.toBeInTheDocument();
 });
 
-it('keeps usage unavailable without a verified CLIKS session', async () => {
+it('shows an unverified sidebar placeholder without a verified CLIKS session', async () => {
     window.history.replaceState(null, '', '/books/storage');
     auth.token = null;
     localStorage.removeItem('books_auth_token');
@@ -177,11 +179,67 @@ it('keeps usage unavailable without a verified CLIKS session', async () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Storage Allocation & Content' });
     const card = screen.getByRole('link', { name: 'Storage' });
-    expect(within(card).getByText('0%')).toBeInTheDocument();
-    expect(within(card).getByText('Usage unavailable')).toBeInTheDocument();
-    expect(card).toHaveAccessibleDescription(/0% is unverified/i);
+    expect(within(card).getByText('0%')).toBeVisible();
+    expect(within(card).getByText('0 KB of 5.00 GB used')).toBeVisible();
+    expect(card).toHaveAccessibleDescription(/unverified placeholder/i);
     expect(ringOffset(card)).toBeCloseTo(2 * Math.PI * 15);
     expect(within(dialog).getByRole('status')).toHaveTextContent('unavailable without a verified CLIKS account session');
     expect(within(dialog).queryByText('Total Capacity')).not.toBeInTheDocument();
     expect(fetchSpy.mock.calls.some(([url]) => new URL(url).pathname.endsWith('/storage'))).toBe(false);
+});
+
+it.each([[240 * 1024, '240 KB'], [1.5 * 1024 ** 2, '1.50 MB']])('formats %i persisted bytes despite stale labels', async (usedBytes, label) => {
+    vi.stubGlobal('fetch', async () => response({ success: true, data: {
+        ...usage(), usedBytes, totalCapacityFormatted: '1.00 GB',
+    } }));
+    renderApp();
+    expect(await screen.findByText(label + ' of 5.00 GB used')).toBeVisible();
+});
+
+it('keeps verified usage after a failed refresh only for the current account', async () => {
+    let offline = false;
+    vi.stubGlobal('fetch', async url => offline && new URL(url).pathname.endsWith('/storage')
+        ? response({ success: false }, { status: 503 })
+        : response({ success: true, data: usage() }));
+    const page = renderApp();
+    const card = await screen.findByRole('link', { name: 'Storage' });
+    expect(await within(card).findByText('20%')).toBeVisible();
+    offline = true;
+    await act(() => storageService.deleteFile(7));
+    await waitFor(() => expect(card).toHaveAccessibleDescription(/last verified usage/i));
+    expect(within(card).getByText('1.00 GB of 5.00 GB used')).toBeVisible();
+    expect(within(card).getByText('20%')).toBeVisible();
+    expect(ringOffset(card)).toBeCloseTo(2 * Math.PI * 15 * 0.8);
+    setAccount('2', 'second@example.com');
+    page.update();
+    expect(within(card).getByText('0 KB of 5.00 GB used')).toBeVisible();
+    expect(within(card).getByText('0%')).toBeVisible();
+    expect(card).toHaveAccessibleDescription(/unverified placeholder/i);
+});
+
+it('refreshes the sidebar after successful people and expense mutations only', async () => {
+    let used = 0;
+    let reads = 0;
+    vi.stubGlobal('fetch', async (url, options) => {
+        if (new URL(url).pathname.endsWith('/storage')) {
+            reads += 1;
+            return response({ success: true, data: usage({ used }) });
+        }
+        if (options.method === 'POST') used += 1;
+        if (options.method === 'DELETE') used -= 1;
+        return response({ success: true, data: {} });
+    });
+    renderApp();
+    const card = await screen.findByRole('link', { name: 'Storage' });
+    expect(await within(card).findByText('0 KB of 5.00 GB used')).toBeVisible();
+    await waitFor(() => expect(card).not.toHaveAccessibleDescription(/unverified/i));
+    await act(() => peopleService.createRecord(7, { file_name: 'proof.pdf', file_data: 'YQ==' }));
+    expect(await within(card).findByText('20%')).toBeVisible();
+    await act(() => expensesService.createExpense({ file_name: 'bill.pdf', file_data: 'Yg==' }));
+    expect(await within(card).findByText('40%')).toBeVisible();
+    await act(() => peopleService.deleteRecord(7, 1));
+    expect(await within(card).findByText('20%')).toBeVisible();
+    const before = reads;
+    await expect(storageService.uploadFile(null)).rejects.toThrow();
+    expect(reads).toBe(before);
 });

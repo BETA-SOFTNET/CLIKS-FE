@@ -9,7 +9,7 @@ const STORAGE_MANAGEMENT_URL = 'https://storage.beta-softnet.com/';
 
 export default function StorageCard() {
     const queryClient = useQueryClient();
-    const { data: usage, isPending, isError } = useStorageUsage();
+    const { data: usage, isError } = useStorageUsage();
 
     useEffect(() => {
         const refresh = () => queryClient.invalidateQueries({ queryKey: storageUsageKey });
@@ -22,15 +22,16 @@ export default function StorageCard() {
     const percent = usage?.usedPercent ?? 0;
     const strokeOffset = circumference * (1 - Math.min(100, percent) / 100);
     const usageLabel = usage
-        ? `${usage.usedFormatted} of ${usage.totalCapacityFormatted} used${isError ? ' (last known)' : ''}`
-        : isPending ? 'Loading usage?' : 'Usage unavailable';
-    const usageDescription = usage ? `${usageLabel}, ${Math.round(percent)}%` : `${usageLabel}. 0% is unverified.`;
+        ? `${usage.usedFormatted} of ${usage.totalCapacityFormatted} used`
+        : '0 KB of 5.00 GB used';
+    const status = !usage ? 'Unverified placeholder' : isError ? 'Last verified usage' : '';
+    const usageDescription = [status, usageLabel, Math.round(percent) + '%'].filter(Boolean).join(', ');
     return (
         <a
             className="sidebar-storage-card"
             style={{ textDecoration: 'none' }}
             aria-label="Storage"
-            title="Open Beta Storage Management"
+            title={status ? status + '. Open Beta Storage Management' : 'Open Beta Storage Management'}
             aria-description={usageDescription}
             href={STORAGE_MANAGEMENT_URL}
             target="_blank"

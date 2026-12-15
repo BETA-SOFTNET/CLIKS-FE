@@ -3,9 +3,9 @@ import { unwrapApiUpdate } from '../lib/apiResponse';
 
 export const STORAGE_CHANGED_EVENT = 'cliks:storage-changed';
 
-export async function withStorageRefresh(request) {
+export async function withStorageRefresh(request, transform = unwrapApiUpdate) {
     const token = localStorage.getItem('books_auth_token');
-    const data = unwrapApiUpdate(await request());
+    const data = transform(await request());
     if (token && localStorage.getItem('books_auth_token') === token) {
         window.dispatchEvent(new Event(STORAGE_CHANGED_EVENT));
     }
@@ -25,12 +25,13 @@ export const storageService = {
         requireIndividualSession();
         const form = new FormData();
         if (file instanceof FormData) {
+            if (file.has('module')) form.append('module', file.get('module'));
             for (const [key, value] of file) {
-                if (key !== 'userEmail') form.append(key, value);
+                if (key !== 'userEmail' && key !== 'module') form.append(key, value);
             }
         } else if (file instanceof Blob) {
-            form.append('file', file);
             if (module) form.append('module', module);
+            form.append('file', file);
         } else {
             throw new Error('Choose a file to upload.');
         }

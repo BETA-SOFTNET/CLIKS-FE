@@ -270,11 +270,12 @@
     border: 1px solid #e2e8f0;
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     gap: 0.55rem;
-    align-items: flex-start;
-    justify-content: space-between;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
 }
 .individual-free-forever-badge {
-    align-self: flex-start;
+    align-self: center;
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
@@ -942,18 +943,27 @@ button.individual-action:disabled { opacity: .65; cursor: wait; }
 .all-plans-th-plan {
     width: 17%;
     text-align: center;
-    padding: 0.75rem 0.75rem;
-    background: #FFFFFF;
-    border-bottom: 1px solid #E2E8F0;
-    border-left: 1px solid #F1F5F9;
+    padding: 0.95rem 0.75rem;
+    color: #FFFFFF;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    border-left: 1px solid rgba(255, 255, 255, 0.18);
     vertical-align: middle;
 }
 
+.all-plans-plan-header-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    min-height: 92px;
+}
+
 .all-plans-plan-name {
-    font-size: 0.94rem;
+    font-size: 0.98rem;
     font-weight: 850;
+    color: #FFFFFF;
     line-height: 1.2;
-    margin-bottom: 0.2rem;
 }
 
 .all-plans-plan-price {
@@ -961,13 +971,52 @@ button.individual-action:disabled { opacity: .65; cursor: wait; }
     align-items: baseline;
     justify-content: center;
     gap: 0.2rem;
-    color: #0F172A;
+    color: #FFFFFF;
 }
 
 .all-plans-plan-price strong {
-    font-size: 1.35rem;
+    font-size: 1.5rem;
     font-weight: 900;
+    color: #FFFFFF;
     line-height: 1.1;
+}
+
+.all-plans-header-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0.4rem 0.75rem;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    background: #FFFFFF;
+    color: #0F172A;
+    font-size: 0.73rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.all-plans-header-action:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.all-plans-header-action:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.all-plans-header-action.is-current {
+    background: rgba(255, 255, 255, 0.2);
+    color: #FFFFFF;
+    border-color: rgba(255, 255, 255, 0.45);
+    cursor: default;
+}
+
+.all-plans-header-action-spacer {
+    display: inline-block;
+    height: 30px;
 }
 
 .all-plans-plan-price span {

@@ -4,6 +4,7 @@ import { ArrowLeft, CheckCircle2, Lock, Minus, Plus, Sparkles } from 'lucide-rea
 import { individualPlans, individualMatrixCategories } from '../config/individualSubscription';
 import { formatCurrency } from '../lib/formatCurrency';
 import { resolveSubscriptionWorkspace } from '../lib/workspaceContext';
+import { useSubscriptionCheckout } from '../hooks/useSubscriptionCheckout';
 import '../App.css';
 import './subscription-responsive.css';
 
@@ -41,10 +42,11 @@ export default function SubscriptionAllPlans() {
     const location = useLocation();
     const navigate = useNavigate();
     const activeWorkspace = resolveSubscriptionWorkspace(location);
-    // Yearly selected by default
-    const [billingInterval, setBillingInterval] = useState('yearly');
-    // All categories collapsed by default
-    const [expandedCategories, setExpandedCategories] = useState({});
+    const { awaitingVerification, refetch } = useSubscriptionCheckout();
+
+    const [expandedCategories, setExpandedCategories] = useState(() =>
+        Object.fromEntries(individualMatrixCategories.map((cat) => [cat.id, true]))
+    );
 
     const toggleCategory = (categoryId) => {
         setExpandedCategories((prev) => ({
@@ -76,51 +78,64 @@ export default function SubscriptionAllPlans() {
                 </button>
             </div>
 
+            {awaitingVerification && (
+                <p role="status" className="cliks-alert-banner cliks-alert-status">
+                    Payment is awaiting backend verification.{' '}
+                    <button type="button" onClick={() => refetch()}>Check subscription status</button>
+                </p>
+            )}
+
             <div className="all-plans-table-wrap">
                 <div className="cliks-table-scroll">
                     <table className="all-plans-table">
                         <thead>
                             <tr>
                                 <th scope="col" className="all-plans-th-first">
-                                    <div className="all-plans-th-title">All Plans</div>
-                                    <div
-                                        role="group"
-                                        aria-label="Billing interval"
-                                        className="all-plans-billing-toggle"
-                                    >
-                                        <button
-                                            type="button"
-                                            aria-pressed={billingInterval === 'monthly'}
-                                            className={`all-plans-billing-btn${billingInterval === 'monthly' ? ' active' : ''}`}
-                                            onClick={() => setBillingInterval('monthly')}
-                                        >
-                                            Monthly
-                                        </button>
-                                        <button
-                                            type="button"
-                                            aria-pressed={billingInterval === 'yearly'}
-                                            className={`all-plans-billing-btn${billingInterval === 'yearly' ? ' active' : ''}`}
-                                            onClick={() => setBillingInterval('yearly')}
-                                        >
-                                            Yearly
-                                        </button>
+                                    <div className="all-plans-th-title" style={{ color: '#064E3B' }}>
+                                        Platform Features
                                     </div>
+                                    <div className="all-plans-th-sub">Compare exact quotas &amp; parameters</div>
                                 </th>
-                                {individualPlans.map((plan) => {
-                                    const displayedPrice = billingInterval === 'monthly'
-                                        ? plan.monthly
-                                        : (plan.priceAnnually ?? 0);
-                                    return (
-                                        <th key={plan.name} scope="col" className="all-plans-th-plan">
-                                            <div className="all-plans-plan-name" style={{ color: plan.color }}>
-                                                {displayPlan(plan.name)}
+                                {individualPlans.map((plan) => (
+                                    <th
+                                        key={plan.name}
+                                        scope="col"
+                                        className="all-plans-th-plan"
+                                        style={{ background: plan.color, verticalAlign: 'top', paddingInline: '0.25rem' }}
+                                    >
+                                        <div
+                                            className="all-plans-plan-header-inner"
+                                            style={{
+                                                display: 'grid',
+                                                containerType: 'inline-size',
+                                                gridTemplateColumns: 'minmax(0, 1fr)',
+                                                gridTemplateRows: 'auto 1rem auto auto',
+                                                justifyItems: 'center',
+                                                alignContent: 'start',
+                                                gap: '0.35rem',
+                                            }}
+                                        >
+                                            <div className="all-plans-plan-name">{displayPlan(plan.name)}</div>
+                                            {plan.referenceMonthly != null && (
+                                                <s style={{ fontSize: '0.8rem', fontWeight: 500 }}>
+                                                    {formatCurrency(plan.referenceMonthly)}/mo
+                                                </s>
+                                            )}
+                                            <div className="all-plans-plan-price" style={{ gridRow: 3 }}>
+                                                <strong>{formatCurrency(plan.monthly)}</strong>
+                                                <span style={{ color: 'inherit' }}>/ mo</span>
                                             </div>
-                                            <div className="all-plans-plan-price">
-                                                <strong>{formatCurrency(displayedPrice)}</strong>
-                                            </div>
-                                        </th>
-                                    );
-                                })}
+                                            {plan.priceAnnually > 0 && (
+                                                <div
+                                                    className="all-plans-plan-annual"
+                                                    style={{ color: 'inherit', whiteSpace: 'nowrap', fontSize: 'min(0.68rem, 7cqi)' }}
+                                                >
+                                                    Billed annually at {formatCurrency(plan.priceAnnually)} / yr
+                                                </div>
+                                            )}
+                                        </div>
+                                    </th>
+                                ))}
                             </tr>
                         </thead>
                         <tbody>

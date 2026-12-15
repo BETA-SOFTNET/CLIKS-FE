@@ -25,7 +25,7 @@ import {
     ArrowUpRight,
     ArrowDownLeft,
     Bell,
-    Settings,
+    SlidersHorizontal,
     Activity,
     Plus,
     Clock,
@@ -393,20 +393,25 @@ const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
                         data-tour="dashboard-customize-btn"
                         onClick={openShortcuts}
                         style={{
-                            padding: '0.589rem 1.359rem',
-                            borderRadius: '12px',
+                            height: '36px',
+                            padding: '8px 16px',
+                            borderRadius: '10px',
                             background: 'var(--primary)',
                             color: 'white',
                             border: 'none',
+                            fontSize: '13.5px',
                             fontWeight: '700',
+                            lineHeight: 1,
+                            whiteSpace: 'nowrap',
                             cursor: 'pointer',
-                            display: 'flex',
+                            display: 'inline-flex',
                             alignItems: 'center',
-                            gap: '0.453rem',
-                            boxShadow: '0 4px 12px rgba(27, 107, 58, 0.15)'
+                            justifyContent: 'center',
+                            gap: '8px',
+                            boxShadow: '0 4px 12px rgba(27, 107, 58, 0.18)'
                         }}
                     >
-                        <Settings size={16} /> {t('customise', 'Customise')}
+                        <SlidersHorizontal size={15} strokeWidth={2.2} /> {t('customiseDashboard', 'Customise Dashboard')}
                     </button>
                 </div>
             </div>
@@ -430,25 +435,25 @@ const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
                                 position: 'relative'
                             }}
                         >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.453rem', marginBottom: '0.453rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.4rem', marginBottom: '0.25rem' }}>
                                 <h3
                                     style={{
-                                        fontSize: '0.77rem',
-                                        fontWeight: '700',
+                                        fontSize: '0.72rem',
+                                        fontWeight: '800',
                                         color: '#64748B',
                                         textTransform: 'uppercase',
                                         letterSpacing: '0.04em',
                                         margin: 0,
-                                        lineHeight: 1.25
+                                        lineHeight: 1.2
                                     }}
                                 >
                                     {stat.label}
                                 </h3>
                                 <div
                                     style={{
-                                        width: '36px',
-                                        height: '36px',
-                                        borderRadius: '10px',
+                                        width: '26px',
+                                        height: '26px',
+                                        borderRadius: '50%',
                                         background: `${stat.color}15`,
                                         display: 'flex',
                                         alignItems: 'center',
@@ -457,16 +462,16 @@ const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
                                         flexShrink: 0
                                     }}
                                 >
-                                    <stat.icon size={18} strokeWidth={2.2} />
+                                    <stat.icon size={14} strokeWidth={2.5} />
                                 </div>
                             </div>
 
                             <h2
                                 style={{
-                                    fontSize: '1.359rem',
-                                    fontWeight: '800',
-                                    color: '#1E293B',
-                                    letterSpacing: '-0.02em',
+                                    fontSize: '1.25rem',
+                                    fontWeight: '900',
+                                    color: '#0F172A',
+                                    letterSpacing: '-0.5px',
                                     margin: 0,
                                     lineHeight: 1.2,
                                     whiteSpace: 'nowrap',
@@ -480,7 +485,7 @@ const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
                     ))}
                 </div>
 
-                <div style={{ marginTop: '0.453rem', marginBottom: '0.68rem' }}>
+                <div style={{ marginTop: '1.133rem', marginBottom: '0.68rem' }}>
                     <h2 className="dashboard-quick-actions-title" data-tour="books-dashboard-shortcuts">
                         {t('quickActionCenter', 'Quick Action Center')}
                     </h2>
@@ -526,7 +531,7 @@ const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
                 </div>
 
                 {/* Financial Insights Section */}
-                <div style={{ marginTop: '1.359rem' }}>
+                <div style={{ marginTop: '1.133rem' }}>
                     <div
                         style={{
                             display: 'flex',
@@ -589,7 +594,7 @@ const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
                 </div>
 
                 {/* Main Content Grid */}
-                <div style={{ marginTop: '1.359rem', width: '100%' }}>
+                <div style={{ marginTop: '0.906rem', width: '100%' }}>
                     {/* Goal Targets Widget */}
                     <div style={{ background: 'white', padding: '1.042rem', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: '100%', boxSizing: 'border-box' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.77rem' }}>

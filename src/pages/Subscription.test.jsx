@@ -55,10 +55,12 @@ it('shows the four offers and complete lists without assuming an active plan', a
         const plan = card(name);
         expect(plan.getByText(badge)).toBeVisible();
         expect(plan.getByText('₹' + monthly)).toBeVisible();
-        expect(plan.queryByText(/Billed annually at/i)).toBeNull();
         expect(plan.queryByText(/Equivalent to/i)).toBeNull();
         if (annual === '0') {
             expect(plan.getByText('Free Forever')).toBeVisible();
+            expect(plan.queryByText(/Billed annually at/i)).toBeNull();
+        } else {
+            expect(plan.getByText('Billed annually at ₹' + annual + ' / yr')).toBeVisible();
         }
         if (original) {
             expect(plan.getByText('₹' + original + '/mo').tagName).toBe('S');
@@ -120,7 +122,7 @@ it.each([[149, 'INR'], [1188, 'USD'], [undefined, 'INR']])('blocks unconfirmed c
     expect(load).not.toHaveBeenCalled();
 });
 
-it('renders the separate All Plans page collapsed by default with expandable 10-category, 60-row matrix', async () => {
+it('renders the separate All Plans page expanded by default with colored headers, upgrade buttons, and persistent accordion state', async () => {
     render(
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
             <MemoryRouter initialEntries={['/subscription/all-plans']}>
@@ -132,6 +134,23 @@ it('renders the separate All Plans page collapsed by default with expandable 10-
     expect(screen.getByRole('button', { name: /Back to Subscription/i })).toBeVisible();
     const table = screen.getByRole('table');
     expect(within(table).getByText('All Plans')).toBeVisible();
+
+    // Colored plan headers & Upgrade buttons
+    const planHeaders = table.querySelectorAll('th.all-plans-th-plan');
+    expect(planHeaders).toHaveLength(4);
+    expect(within(table).getAllByRole('button', { name: /Upgrade Plan/i })).toHaveLength(3);
+
+    // All 10 categories expanded by default (60 feature rows visible immediately)
+    const toggles = table.querySelectorAll('button.all-plans-cat-toggle');
+    expect(toggles).toHaveLength(10);
+    toggles.forEach(btn => expect(btn).toHaveAttribute('aria-expanded', 'true'));
+    expect(table.querySelectorAll('tr.all-plans-feature-row')).toHaveLength(60);
+
+    // Collapse first category manually, then switch Monthly <-> Yearly without resetting accordion state
+    fireEvent.click(toggles[0]);
+    expect(toggles[0]).toHaveAttribute('aria-expanded', 'false');
+    const afterCollapseCount = table.querySelectorAll('tr.all-plans-feature-row').length;
+    expect(afterCollapseCount).toBeLessThan(60);
 
     // Default Yearly pricing & labels
     expect(within(table).getByRole('button', { name: 'Yearly' })).toHaveAttribute('aria-pressed', 'true');
@@ -145,24 +164,19 @@ it('renders the separate All Plans page collapsed by default with expandable 10-
     expect(within(table).getByText('₹2,388')).toBeVisible();
     expect(within(table).getByText('₹3,588')).toBeVisible();
 
-    // Switch to Monthly pricing
+    // Switch to Monthly pricing and ensure accordion state persists
     fireEvent.click(within(table).getByRole('button', { name: 'Monthly' }));
     expect(within(table).getByRole('button', { name: 'Monthly' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(table).queryByText('Billed Monthly')).toBeNull();
-    expect(within(table).queryByText('Billed monthly')).toBeNull();
+    expect(toggles[0]).toHaveAttribute('aria-expanded', 'false');
+    expect(table.querySelectorAll('tr.all-plans-feature-row')).toHaveLength(afterCollapseCount);
     expect(within(table).getByText('₹0')).toBeVisible();
     expect(within(table).getByText('₹99')).toBeVisible();
     expect(within(table).getByText('₹199')).toBeVisible();
     expect(within(table).getByText('₹299')).toBeVisible();
 
-    const toggles = table.querySelectorAll('button.all-plans-cat-toggle');
-    expect(toggles).toHaveLength(10);
-    toggles.forEach(btn => expect(btn).toHaveAttribute('aria-expanded', 'false'));
-    expect(table.querySelectorAll('tr.all-plans-feature-row')).toHaveLength(0);
-
-    // Expand all 10 categories
-    toggles.forEach(btn => fireEvent.click(btn));
-    toggles.forEach(btn => expect(btn).toHaveAttribute('aria-expanded', 'true'));
+    // Re-expand first category
+    fireEvent.click(toggles[0]);
+    expect(toggles[0]).toHaveAttribute('aria-expanded', 'true');
     expect(table.querySelectorAll('tr.all-plans-feature-row')).toHaveLength(60);
 
     const matrix = within(table);

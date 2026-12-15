@@ -222,34 +222,36 @@ export default function Renewals() {
     };
 
     return (
-        <div className="page-fade-in renewals-page">
-            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading renewals...</p>}
-            <div className="dashboard-header">
+        <div className="page-fade-in cliks-page renewals-page">
+            <div className="cliks-responsive-header">
                 <div data-tour="renewals-header">
-                    <div className="renewal-header-heading">
-                        <div className="renewal-header-icon">
-                            <CalendarClock size={20} />
+                    <div className="cliks-page-title-row renewal-header-heading">
+                        <div className="cliks-header-icon renewal-header-icon">
+                            <CalendarClock size={22} />
                         </div>
-                        <h1 className="renewal-header-title">Renewal Tracker</h1>
+                        <h1 className="cliks-page-title renewal-header-title">Renewal Tracker</h1>
                     </div>
-                    <p className="renewal-header-subtitle">
+                    <p className="cliks-page-subtitle renewal-header-subtitle">
                         Track documents, insurance policies, subscriptions, and expiry dates with private on-device OCR
                     </p>
                 </div>
-                <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={() => {
-                        setEditingRenewal(null);
-                        setIsFormOpen(true);
-                    }}
-                >
-                    <Plus size={18} />
-                    <span>Add Renewal</span>
-                </button>
+                <div style={{ display: 'flex', gap: '0.68rem' }}>
+                    <button
+                        type="button"
+                        className="cliks-btn-primary"
+                        onClick={() => {
+                            setEditingRenewal(null);
+                            setIsFormOpen(true);
+                        }}
+                    >
+                        <Plus size={18} strokeWidth={2.5} />
+                        <span>Add Renewal</span>
+                    </button>
+                </div>
             </div>
 
-            <div className="content-wrapper">
+            <div className="content-wrapper" style={{ padding: 0 }}>
+                {isLoading && <p role="status" className="cliks-alert-banner cliks-alert-status">Loading renewals...</p>}
                 {isError && (
                     <div role="alert" className="renewal-feedback-banner renewal-feedback-error">
                         <AlertTriangle size={16} />

@@ -337,10 +337,10 @@ const SimpleBilling = () => {
                             <Sparkles size={13} /> Quick Counter
                         </span>
                     </div>
-                    <h1 style={{ fontSize: '1.677rem', fontWeight: 900, color: '#0F172A', margin: 0, letterSpacing: '-0.025em' }}>
+                    <h1 className="cliks-page-title">
                         Simple Billing
                     </h1>
-                    <p style={{ color: '#64748B', fontSize: '0.797rem', margin: '0.227rem 0 0 0' }}>
+                    <p className="cliks-page-subtitle" style={{ marginTop: '0.227rem' }}>
                         Quick-pick products, enter quantities, and generate customer receipts in seconds.
                     </p>
                 </div>

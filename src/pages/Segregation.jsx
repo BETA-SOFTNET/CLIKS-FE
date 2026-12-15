@@ -348,25 +348,15 @@ const Segregation = () => {
             {/* Main Title Bar */}
             <div className="cliks-responsive-header">
                 <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.68rem', flexWrap: 'wrap' }}>
+                    <div className="cliks-page-title-row">
                         <div data-tour="segregation-header" style={{ display: 'flex', alignItems: 'center', gap: '0.68rem' }}>
-                            <div style={{
-                                width: '44px',
-                                height: '44px',
-                                borderRadius: '14px',
-                                background: 'var(--primary-gradient)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: 'white',
-                                boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)'
-                            }}>
-                                <Target size={24} />
+                            <div className="cliks-header-icon">
+                                <Target size={22} />
                             </div>
-                            <h1 style={{ fontSize: '1.812rem', fontWeight: '850', color: 'var(--text-main, #064E3B)', letterSpacing: '-0.02em', margin: 0 }}>Segregation Wallets</h1>
+                            <h1 className="cliks-page-title">Segregation Wallets</h1>
                         </div>
                         
-                        <button 
+                        <button
                             onClick={() => {
                                 setShowSearch(!showSearch);
                                 if (showSearch) setSearchTerm('');
@@ -412,7 +402,7 @@ const Segregation = () => {
                                     }}
                                 />
                                 {searchTerm && (
-                                    <button 
+                                    <button
                                         onClick={() => setSearchTerm('')}
                                         style={{
                                             position: 'absolute',
@@ -431,29 +421,22 @@ const Segregation = () => {
                             </div>
                         )}
                     </div>
-                    <p style={{ color: '#475569', fontSize: '0.952rem', fontWeight: '500', margin: 0 }}>Create target-based wallets to isolate and secure funds for specific business needs.</p>
+                    <p className="cliks-page-subtitle">Create target-based wallets to isolate and secure funds for specific business needs.</p>
                 </div>
-                <button 
-                    data-tour="segregation-create"
-                    onClick={() => setIsCreateModalOpen(true)}
-                    style={{ 
-                        display: 'flex', alignItems: 'center', gap: '0.544rem', 
-                        padding: '0.816rem 1.586rem', borderRadius: '14px', 
-                        background: 'var(--primary-gradient)', color: 'white', border: 'none',
-                        fontWeight: '800', fontSize: '0.906rem', cursor: 'pointer',
-                        boxShadow: '0 10px 20px rgba(27, 107, 58, 0.25)',
-                        transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)'
-                    }}
-                    onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
-                    onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-                >
-                    <Plus size={20} strokeWidth={3} />
-                    Setup Purpose Wallet
-                </button>
+                <div style={{ display: 'flex', gap: '0.68rem' }}>
+                    <button
+                        data-tour="segregation-create"
+                        onClick={() => setIsCreateModalOpen(true)}
+                        className="cliks-btn-primary"
+                    >
+                        <Plus size={18} strokeWidth={2.5} />
+                        Setup Purpose Wallet
+                    </button>
+                </div>
             </div>
 
             {/* Statistics Overhead Panel */}
-            <div className="cliks-metrics-grid-4" style={{ marginBottom: '2.266rem' }}>
+            <div className="cliks-metrics-grid-4" style={{ gap: '1.359rem', marginBottom: '2.266rem', alignItems: 'stretch' }}>
                 {[
                     { label: 'Target Wallets Active', value: activeWallets, icon: Target, color: '#059669', bg: '#ECFDF5' },
                     { label: 'Total Isolated Funds', value: formatCurrency(totalAllocated), icon: CurrencyIcon, color: '#10B981', bg: '#DCF2E4' },
@@ -470,11 +453,13 @@ const Segregation = () => {
                         border: '1px solid #E2E8F0', 
                         boxShadow: '0 4px 20px -4px rgba(0,0,0,0.02)',
                         minWidth: 0,
-                        gap: '0.75rem'
+                        height: '100%',
+                        boxSizing: 'border-box',
+                        gap: '0.68rem'
                     }}>
-                        <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                            <p data-tour={`segregation-stat-heading-${idx}`} style={{ fontSize: '0.68rem', fontWeight: '800', color: '#64748B', margin: '0 0 0.227rem 0', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{stat.label}</p>
-                            <h3 style={{ fontSize: '1.359rem', fontWeight: '950', color: '#0F172A', letterSpacing: '-0.02em', margin: 0, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{stat.value}</h3>
+                        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0, flex: 1 }}>
+                            <p data-tour={`segregation-stat-heading-${idx}`} style={{ fontSize: '0.68rem', fontWeight: '800', color: '#64748B', margin: '0 0 0.227rem 0', textTransform: 'uppercase', letterSpacing: '0.05em', lineHeight: 1.35 }}>{stat.label}</p>
+                            <h3 style={{ fontSize: '1.359rem', fontWeight: '950', color: '#0F172A', letterSpacing: '-0.02em', margin: 0, lineHeight: 1.3 }}>{stat.value}</h3>
                         </div>
                         <div data-tour={`segregation-stat-icon-${idx}`} style={{ width: '48px', height: '48px', borderRadius: '14px', background: stat.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: stat.color, flexShrink: 0 }}>
                             <stat.icon size={22} />
@@ -642,7 +627,7 @@ const Segregation = () => {
                                             </span>
                                         </div>
                                         <div style={{ display: 'flex', gap: '0.453rem', alignItems: 'center' }}>
-                                            <button 
+                                            <button
                                                 onClick={() => { setHistoryWalletId(wallet.id); setIsHistoryModalOpen(true); }}
                                                 style={{ border: 'none', background: 'transparent', color: '#059669', opacity: 0.6, cursor: 'pointer', padding: '4px', transition: 'opacity 0.2s' }}
                                                 onMouseOver={(e) => e.currentTarget.style.opacity = 1}
@@ -653,7 +638,7 @@ const Segregation = () => {
                                             </button>
                                             
                                             <div style={{ position: 'relative', display: 'inline-block' }}>
-                                                <button 
+                                                <button
                                                     onClick={(e) => {
                                                         e.stopPropagation();
                                                         setActiveMenuId(activeMenuId === wallet.id ? null : wallet.id);
@@ -1002,7 +987,7 @@ const Segregation = () => {
                                         />
                                     </div>
 
-                                    <button 
+                                    <button
                                         type="submit"
                                         disabled={isSubmitDisabled}
                                         className={isSubmitDisabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}
@@ -1073,7 +1058,7 @@ const Segregation = () => {
                                 </p>
                             </div>
 
-                            <button 
+                            <button
                                 type="submit"
                                 disabled={addMoneyMutation.isPending || !addAmount || Number(addAmount) <= 0}
                                 className={(!addAmount || Number(addAmount) <= 0) ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}

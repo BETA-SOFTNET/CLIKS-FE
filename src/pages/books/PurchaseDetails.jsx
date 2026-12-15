@@ -437,35 +437,45 @@ const PurchaseDetails = () => {
     }, [viewingInvoiceId, fullInvoiceData, purchases]);
 
     return (
-        <div className="content-wrapper">
-            {(errorPurchases || errorIntegrations || errorMerchants || errorWallet || errorLoyalty) && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', fontSize: '0.75rem' }}>Could not refresh purchases. Values may be from the last successful load or unconfirmed zeros.</p>}
+        <div className="cliks-page">
             {/* Page Header */}
-            <div style={{ padding: '1.812rem 0 0.906rem 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.906rem' }}>
+            <div className="cliks-responsive-header">
                 <div data-tour="purchases-header">
-                    <h1 style={{ fontSize: '1.586rem', fontWeight: '800', color: '#1E293B', margin: 0 }}>Purchases & Loyalty Points</h1>
-                    <p style={{ color: '#64748B', marginTop: '0.363rem', fontSize: '0.861rem' }}>
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon">
+                            <ShoppingCart size={22} />
+                        </div>
+                        <h1 className="cliks-page-title">Purchases & Loyalty Points</h1>
+                    </div>
+                    <p className="cliks-page-subtitle">
                         Track your cross-store purchase bills, store-wise loyalty balances, and warranty products in one place.
                     </p>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.906rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', flexWrap: 'wrap' }}>
                     <button
                         data-tour="purchases-sync-data"
                         onClick={handleSync}
                         disabled={loadingPurchases || isSyncing}
-                        style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', padding: '0.544rem 1.087rem', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '10px', fontWeight: '700', color: 'var(--accent-ink)', cursor: 'pointer', opacity: loadingPurchases || isSyncing ? 0.6 : 1 }}
+                        className="cliks-btn-secondary"
+                        style={{ opacity: loadingPurchases || isSyncing ? 0.6 : 1 }}
                     >
                         <RefreshCcw size={18} className={loadingPurchases || isSyncing ? 'animate-spin' : ''} /> {loadingPurchases || isSyncing ? 'Syncing...' : 'Sync Data'}
                     </button>
                     <button
                         data-tour="purchases-link-store"
                         onClick={() => setIsShopModalOpen(true)}
-                        style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', padding: '0.544rem 1.087rem', background: 'var(--primary)', color: 'white', border: 'none', borderRadius: '10px', fontWeight: '700', cursor: 'pointer', boxShadow: '0 2px 8px rgba(27,107,58,0.2)' }}
+                        className="cliks-btn-primary"
                     >
-                        <ExternalLink size={16} /> Link Store
+                        <ExternalLink size={18} strokeWidth={2.5} /> Link Store
                     </button>
                 </div>
             </div>
-            {syncError && <p role="alert" style={{ color: '#DC2626', marginBottom: '0.906rem' }}>{syncError}</p>}
+            {(errorPurchases || errorIntegrations || errorMerchants || errorWallet || errorLoyalty) && (
+                <p role="alert" className="cliks-alert-banner cliks-alert-error">
+                    Could not refresh purchases. Values may be from the last successful load or unconfirmed zeros.
+                </p>
+            )}
+            {syncError && <p role="alert" className="cliks-alert-banner cliks-alert-error">{syncError}</p>}
 
             {/* Active Integrations & Loyalty Points on TOP for UI Context */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.359rem', marginBottom: '1.586rem' }}>
@@ -599,52 +609,42 @@ const PurchaseDetails = () => {
             </div>
 
             {/* 4 Navigation Sub-Tabs */}
-            <div style={{ display: 'flex', gap: '0.544rem', borderBottom: '2px solid #E2E8F0', paddingBottom: '0.544rem', marginBottom: '1.359rem', flexWrap: 'wrap' }}>
-                {[
-                    { id: 'shop-points', label: '🏪 Store Points & Balances', count: rawMerchants.length },
-                    { id: 'point-history', label: '📜 Point History Ledger', count: (walletData.transactions || []).length },
-                    { id: 'purchases', label: '🧾 Purchase Invoices', count: purchases.length },
-                    { id: 'warranty', label: '🛡️ Warranty Products', count: selectedShopWarrantyProducts.length }
-                ].map(tab => {
-                    const isActive = activeTab === tab.id;
-                    return (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            data-tour={`purchases-tab-${tab.id}`}
-                            onClick={() => setActiveTab(tab.id)}
-                            style={{
-                                padding: '0.544rem 0.997rem',
-                                borderRadius: '12px',
-                                border: 'none',
-                                background: isActive ? 'var(--primary)' : '#F1F5F9',
-                                color: isActive ? '#FFFFFF' : '#475569',
-                                fontWeight: '800',
-                                fontSize: '0.77rem',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                                transition: 'all 0.15s',
-                                boxShadow: isActive ? '0 2px 6px rgba(27,107,58,0.25)' : 'none'
-                            }}
-                        >
-                            <span>{tab.label}</span>
-                            {tab.count !== undefined && tab.count > 0 && (
-                                <span style={{
-                                    fontSize: '0.652rem',
-                                    fontWeight: '850',
-                                    padding: '1px 6px',
-                                    borderRadius: '10px',
-                                    background: isActive ? 'rgba(255,255,255,0.25)' : '#E2E8F0',
-                                    color: isActive ? '#FFFFFF' : '#1E293B'
-                                }}>
-                                    {tab.count}
-                                </span>
-                            )}
-                        </button>
-                    );
-                })}
+            <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '1.359rem' }}>
+                <div className="cliks-tabs-bar" role="tablist" aria-label="Purchases Sections">
+                    {[
+                        { id: 'shop-points', label: '🏪 Store Points & Balances', count: rawMerchants.length },
+                        { id: 'point-history', label: '📜 Point History Ledger', count: (walletData.transactions || []).length },
+                        { id: 'purchases', label: '🧾 Purchase Invoices', count: purchases.length },
+                        { id: 'warranty', label: '🛡️ Warranty Products', count: selectedShopWarrantyProducts.length }
+                    ].map(tab => {
+                        const isActive = activeTab === tab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={isActive}
+                                data-tour={`purchases-tab-${tab.id}`}
+                                className={`cliks-tab-btn${isActive ? ' active' : ''}`}
+                                onClick={() => setActiveTab(tab.id)}
+                            >
+                                <span>{tab.label}</span>
+                                {tab.count !== undefined && tab.count > 0 && (
+                                    <span style={{
+                                        fontSize: '0.652rem',
+                                        fontWeight: '850',
+                                        padding: '1px 6px',
+                                        borderRadius: '10px',
+                                        background: isActive ? 'rgba(255,255,255,0.25)' : '#E2E8F0',
+                                        color: isActive ? '#FFFFFF' : '#1E293B'
+                                    }}>
+                                        {tab.count}
+                                    </span>
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
             </div>
 
             {/* TAB CONTENT 1: STORE POINTS & BALANCES */}

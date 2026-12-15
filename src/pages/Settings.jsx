@@ -768,18 +768,18 @@ const AccountSettings = ({ auth }) => {
     const canSaveActiveTab = canSave && !pending && !advancedBusy;
     /* ══════════════ RENDER ══════════════ */
     return (
-        <div style={{ padding: '1.359rem 1.812rem', maxWidth: 1100, margin: '0 auto', fontFamily: "'Inter', sans-serif" }}>
+        <div className="cliks-page" style={{ maxWidth: 1140, margin: '0 auto' }}>
 
             {/* ── Page header ── */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.586rem', flexWrap: 'wrap', gap: '0.906rem' }}>
                 <div>
-                    <h1 style={{ fontSize: '1.586rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>Settings</h1>
-                    <p style={{ color: '#64748B', marginTop: '0.317rem', fontSize: '0.816rem', fontWeight: 500 }}>
+                    <h1 className="cliks-page-title">Settings</h1>
+                    <p className="cliks-page-subtitle" style={{ marginTop: '0.317rem' }}>
                         Manage your application preferences and system configuration.
                     </p>
                 </div>
                 <button
-                    className="accent-action"
+                    className="cliks-btn-primary accent-action"
                     onClick={handleSave}
                     disabled={!canSaveActiveTab}
                     style={{
@@ -817,22 +817,10 @@ const AccountSettings = ({ auth }) => {
             {/* ── Tabs ── */}
             <div
                 ref={tabsBarRef}
-                className="hide-scrollbar"
-                style={{
-                    display: 'flex',
-                    gap: '0.317rem',
-                    flexWrap: 'nowrap',
-                    overflowX: 'auto',
-                    overflowY: 'hidden',
-                    scrollbarWidth: 'none',
-                    msOverflowStyle: 'none',
-                    WebkitOverflowScrolling: 'touch',
-                    maxWidth: '100%',
-                    background: '#F1F5F9',
-                    borderRadius: '14px',
-                    padding: '0.317rem',
-                    marginBottom: '1.586rem',
-                }}
+                role="tablist"
+                aria-label="Settings Sections"
+                className="cliks-tabs-bar"
+                style={{ marginBottom: '1.586rem' }}
             >
                 {TABS.map(tab => {
                     const active = activeTab === tab.id;
@@ -841,6 +829,8 @@ const AccountSettings = ({ auth }) => {
                         <button
                             key={tab.id}
                             ref={registerTabRef(tab.id)}
+                            type="button"
+                            aria-pressed={active}
                             onClick={() => { setActiveTab(tab.id); setSuccessMsg(''); }}
                             style={{
                                 display: 'flex', alignItems: 'center', gap: '0.408rem',
@@ -849,7 +839,7 @@ const AccountSettings = ({ auth }) => {
                                 background: active ? '#ffffff' : 'transparent',
                                 color: active ? 'var(--accent-ink)' : 'var(--text-muted)',
                                 fontWeight: active ? 700 : 600,
-                                fontSize: '0.748rem',
+                                fontSize: '0.78rem',
                                 cursor: 'pointer',
                                 boxShadow: active ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
                                 transition: 'all 0.15s ease',
@@ -857,7 +847,7 @@ const AccountSettings = ({ auth }) => {
                             }}
                         >
                             <Icon size={15} />
-                            {tab.label}
+                            <span>{tab.label}</span>
                         </button>
                     );
                 })}

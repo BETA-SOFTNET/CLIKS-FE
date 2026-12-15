@@ -1723,8 +1723,8 @@ const BusinessSplitCollect = () => {
     );
 
     return (
-        <div className="split-page-container" style={{ padding: '1.133rem 1.812rem', background: '#F8FAFC', height: '100%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
-            {splitLoadError && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', fontSize: '0.75rem' }}>Could not refresh splits. Values may be from the last successful load or unconfirmed zeros.</p>}
+        <div className="cliks-page split-page-container" style={{ height: '100%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
+            {/* Split Load Error moved inside content below header */}
             <style>{`
                 @media (max-width: 768px) {
                     .split-page-container {
@@ -1742,20 +1742,20 @@ const BusinessSplitCollect = () => {
                         min-width: 0 !important;
                     }
                     .split-header-text h1 {
-                        font-size: 1.25rem !important;
+                        font-size: var(--page-title-size, 1.812rem) !important;
                         line-height: 1.2 !important;
                     }
                     .split-header-text p {
-                        font-size: 0.75rem !important;
+                        font-size: var(--page-subtitle-size, 0.906rem) !important;
                         line-height: 1.35 !important;
                     }
                     .split-create-btn {
                         flex-shrink: 0 !important;
-                        padding: 0.65rem 0.85rem !important;
-                        font-size: 0.77rem !important;
+                        padding: var(--btn-primary-padding, 0.77rem 1.269rem) !important;
+                        font-size: var(--btn-primary-font-size, 0.834rem) !important;
                         border-radius: 14px !important;
                         white-space: nowrap !important;
-                        max-width: 140px !important;
+                        max-width: none !important;
                     }
                     .split-search-wrapper {
                         max-width: 100% !important;
@@ -1772,26 +1772,26 @@ const BusinessSplitCollect = () => {
             `}</style>
             
             {/* Header Dashboard Banner */}
-            <div className="split-header-wrapper" style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.359rem' }}>
+            <div className="cliks-responsive-header split-header-wrapper">
                 <div className="split-header-text">
-                    <div data-tour="split-heading" style={{ display: 'flex', alignItems: 'center', gap: '0.544rem', marginBottom: '0.181rem' }}>
+                    <div data-tour="split-heading" className="cliks-page-title-row">
                         <div style={{ 
-                            width: '36px', 
-                            height: '36px', 
-                            borderRadius: '12px', 
-                            background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', 
+                            width: '42px',
+                            height: '42px',
+                            borderRadius: '14px',
+                            background: 'var(--primary-gradient)',
                             display: 'flex', 
                             alignItems: 'center', 
                             justifyContent: 'center', 
                             color: 'white', 
-                            boxShadow: '0 4px 10px rgba(27, 107, 58, 0.15)',
+                            boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)',
                             flexShrink: 0
                         }}>
-                            <CreditCard size={18} />
+                            <CreditCard size={22} />
                         </div>
-                        <h1 style={{ fontSize: '1.269rem', fontWeight: '850', color: 'var(--text-main, #064E3B)', letterSpacing: '-0.02em', margin: 0 }}>Splitwise & Collect</h1>
+                        <h1 className="cliks-page-title">Splitwise & Collect</h1>
                     </div>
-                    <p style={{ color: '#64748B', fontSize: '0.725rem', fontWeight: '500', margin: 0 }}>Divide collaborative bills, track expenses, and simplify balances with team members.</p>
+                    <p className="cliks-page-subtitle">Divide collaborative bills, track expenses, and simplify balances with team members.</p>
                 </div>
 
                 {!selectedSplitId && (
@@ -1806,23 +1806,29 @@ const BusinessSplitCollect = () => {
                             setEmailError('');
                             setIsCreateGroupModalOpen(true);
                         }}
-                        className="split-create-btn"
+                        className="cliks-btn-primary split-create-btn"
                         style={{ 
                             display: 'flex', alignItems: 'center', gap: '0.363rem', 
-                            padding: '0.589rem 1.042rem', borderRadius: '12px', 
-                            background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', color: 'white', border: 'none', 
-                            fontWeight: '850', fontSize: '0.743rem', cursor: 'pointer',
-                            boxShadow: '0 4px 12px rgba(27, 107, 58, 0.15)',
+                            padding: '0.77rem 1.269rem', borderRadius: '14px',
+                            background: 'var(--primary-gradient)', color: 'white', border: 'none',
+                            fontWeight: '800', fontSize: '0.834rem', cursor: 'pointer',
+                            boxShadow: '0 10px 20px rgba(27, 107, 58, 0.25)',
                             transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)'
                         }}
                     >
-                        <Plus size={16} strokeWidth={3} />
+                        <Plus size={18} strokeWidth={2.5} />
                         New Split Ticket
                     </button>
                 )}
             </div>
 
             {/* Scrollable Container Wrapper */}
+            {splitLoadError && (
+                <p role="alert" className="cliks-alert-banner cliks-alert-error">
+                    <AlertCircle size={16} />
+                    <span>Could not refresh splits. Values may be from the last successful load or unconfirmed zeros.</span>
+                </p>
+            )}
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
                 <AnimatePresence mode="wait">
                     {!selectedSplitId ? (
@@ -2352,7 +2358,7 @@ const BusinessSplitCollect = () => {
                                                         display: 'flex', alignItems: 'center', gap: '0.363rem', 
                                                         padding: '0.544rem 0.997rem', borderRadius: '12px', 
                                                         background: '#ECFDF5', color: '#065F46', border: '1.5px solid #A7F3D0', 
-                                                        fontWeight: '850', fontSize: '0.743rem', cursor: 'pointer',
+                                                        fontWeight: '800', fontSize: '0.834rem', cursor: 'pointer',
                                                         boxShadow: '0 2px 6px rgba(6, 78, 59, 0.06)'
                                                     }}
                                                 >
@@ -2367,12 +2373,12 @@ const BusinessSplitCollect = () => {
                                                     style={{ 
                                                         display: 'flex', alignItems: 'center', gap: '0.363rem', 
                                                         padding: '0.544rem 1.042rem', borderRadius: '12px', 
-                                                        background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', color: 'white', border: 'none', 
-                                                        fontWeight: '850', fontSize: '0.743rem', cursor: 'pointer',
+                                                        background: 'var(--primary-gradient)', color: 'white', border: 'none',
+                                                        fontWeight: '800', fontSize: '0.834rem', cursor: 'pointer',
                                                         boxShadow: '0 4px 12px rgba(27, 107, 58, 0.15)'
                                                     }}
                                                 >
-                                                    <Plus size={16} strokeWidth={3} />
+                                                    <Plus size={18} strokeWidth={2.5} />
                                                     Add Expense
                                                 </button>
                                             ) : (
@@ -2661,9 +2667,9 @@ const BusinessSplitCollect = () => {
 
                                                                 <div
                                                                     style={{ 
-                                                                        width: '42px', 
-                                                                        height: '42px', 
-                                                                        borderRadius: '12px', 
+                                                                        width: '42px',
+                                                                        height: '42px',
+                                                                        borderRadius: '14px',
                                                                         background: '#F8FAFC', 
                                                                         color: '#475569', 
                                                                         border: '1px solid #E2E8F0',
@@ -4818,7 +4824,7 @@ const BusinessSplitCollect = () => {
                                             style={{ 
                                                 flex: 1.5, 
                                                 padding: '0.725rem', 
-                                                borderRadius: '14px', 
+                                                borderRadius: '14px',
                                                 border: 'none', 
                                                 background: (!customPayAmount || Number(customPayAmount) <= 0 || (customPayDebt && Number(customPayAmount) > customPayDebt.amount)) ? '#94A3B8' : 'linear-gradient(135deg, #059669 0%, #047857 100%)', 
                                                 color: 'white', 

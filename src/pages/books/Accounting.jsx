@@ -303,17 +303,17 @@ const Accounting = () => {
                 }
             `}</style>
 
-            <div className="accounts-heading" style={{ marginBottom: '1.586rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div className="cliks-responsive-header accounts-heading">
                 <div data-tour="accounting-finance-header">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.363rem' }}>
-                        <div style={{ width: 40, height: 40, borderRadius: '12px', background: 'var(--primary-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}><IndianRupee size={20} /></div>
-                        <h1 style={{ fontSize: '1.223rem', fontWeight: 900, color: '#0F172A', margin: 0 }}>Finance</h1>
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon"><IndianRupee size={22} /></div>
+                        <h1 className="cliks-page-title">Finance</h1>
                     </div>
-                    <p style={{ color: '#64748B', fontSize: '0.816rem', fontWeight: 500, margin: 0 }}>Track your income, fixed costs, and daily spending in one place.</p>
+                    <p className="cliks-page-subtitle">Track your income, fixed costs, and daily spending in one place.</p>
                 </div>
 
-                <div data-tour="accounting-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.906rem' }}>
-                    <button data-tour="accounting-tax-deductions" onClick={() => navigate('/books/tax-deductions')} style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', padding: '0.544rem 1.133rem', background: '#FEE2E2', color: '#EF4444', border: 'none', borderRadius: '12px', fontWeight: 700, fontSize: '0.77rem', cursor: 'pointer' }}>
+                <div data-tour="accounting-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.68rem' }}>
+                    <button data-tour="accounting-tax-deductions" onClick={() => navigate('/books/tax-deductions')} className="cliks-btn-danger">
                         <ShieldCheck size={18} /> Tax &amp; Deductions
                     </button>
                 </div>
@@ -321,7 +321,7 @@ const Accounting = () => {
 
             <>
                 {hasBalanceError && (
-                    <p role="status" style={{ color: '#B91C1C', fontSize: '0.75rem', margin: '0 0 0.68rem' }}>
+                    <p role="status" className="cliks-alert-banner cliks-alert-error">
                         Some account data could not be refreshed. Affected values may be from the last successful load or unconfirmed zeros.
                     </p>
                 )}

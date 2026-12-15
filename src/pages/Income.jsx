@@ -79,43 +79,45 @@ const Income = () => {
     const filters = useBookEntryFilters(entries, item => item.title);
 
     return (
-        <div className="page-fade-in income-page">
-            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading income...</p>}
-            <div className="dashboard-header">
+        <div className="page-fade-in cliks-page income-page">
+            <div className="cliks-responsive-header">
                 <div data-tour="income-header">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.363rem' }}>
-                        <div style={{ width: 40, height: 40, borderRadius: '12px', background: 'linear-gradient(135deg,#1B6B3A 0%,#064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
-                            <TrendingUp size={20} />
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon">
+                            <TrendingUp size={22} />
                         </div>
-                        <h1 style={{ margin: 0, fontSize: '1.586rem', fontWeight: 900, color: 'var(--text-main, #0F172A)', lineHeight: 1.1 }}>Income</h1>
+                        <h1 className="cliks-page-title">Income</h1>
                     </div>
-                    <p style={{ margin: 0, color: 'var(--text-muted, #64748B)', fontSize: '0.816rem', fontWeight: 500 }}>Track and manage your revenue streams</p>
+                    <p className="cliks-page-subtitle">Track and manage your revenue streams</p>
                 </div>
-                <button
-                    type="button"
-                    className="btn-primary"
-                    data-tour="income-record-button"
-                    onClick={() => {
-                        if (activeTab === 'income') {
-                            openBookEntry('income');
-                        } else {
-                            setIsTabAddOpen(true);
-                        }
-                    }}
-                >
-                    <Plus size={18} />
-                    <span>
-                        {activeTab === 'fixed-income'
-                            ? 'Add Fixed Income'
-                            : activeTab === 'additional-income'
-                            ? 'Add Additional Income'
-                            : 'Add Income'}
-                    </span>
-                </button>
+                <div style={{ display: 'flex', gap: '0.68rem' }}>
+                    <button
+                        type="button"
+                        className="cliks-btn-primary"
+                        data-tour="income-record-button"
+                        onClick={() => {
+                            if (activeTab === 'income') {
+                                openBookEntry('income');
+                            } else {
+                                setIsTabAddOpen(true);
+                            }
+                        }}
+                    >
+                        <Plus size={18} strokeWidth={2.5} />
+                        <span>
+                            {activeTab === 'fixed-income'
+                                ? 'Add Fixed Income'
+                                : activeTab === 'additional-income'
+                                ? 'Add Additional Income'
+                                : 'Add Income'}
+                        </span>
+                    </button>
+                </div>
             </div>
 
-            <div className="content-wrapper">
-                {isError && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', marginBottom: '1rem' }}>{error?.message || 'Unable to load entries.'}{dataUnavailable && ' Displayed totals are unconfirmed.'}</p>}
+            <div className="content-wrapper" style={{ padding: 0 }}>
+                {isLoading && <p role="status" className="cliks-alert-banner cliks-alert-status">Loading income...</p>}
+                {isError && <p role="alert" className="cliks-alert-banner cliks-alert-error">{error?.message || 'Unable to load entries.'}{dataUnavailable && ' Displayed totals are unconfirmed.'}</p>}
                 {/* Stats Grid */}
                 <div className="income-stats-grid">
                     <IncomeStr
@@ -148,23 +150,9 @@ const Income = () => {
                 <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '1.1rem' }}>
                     <div
                         ref={tabsBarRef}
-                        className="hide-scrollbar"
+                        className="cliks-tabs-bar"
                         role="tablist"
                         aria-label="Income Sections"
-                        style={{
-                            display: 'inline-flex',
-                            flexWrap: 'nowrap',
-                            gap: '4px',
-                            background: 'var(--bg-muted, #F1F5F9)',
-                            padding: '4px',
-                            borderRadius: '11px',
-                            border: '1px solid var(--border-color, #E2E8F0)',
-                            overflowX: 'auto',
-                            overflowY: 'hidden',
-                            scrollbarWidth: 'none',
-                            msOverflowStyle: 'none',
-                            maxWidth: '100%',
-                        }}
                     >
                         {[
                             { id: 'income', label: 'Income' },
@@ -179,22 +167,10 @@ const Income = () => {
                                     type="button"
                                     role="tab"
                                     aria-selected={selected}
+                                    className={`cliks-tab-btn${selected ? ' active' : ''}`}
                                     onClick={() => {
                                         setActiveTab(tab.id);
                                         setIsTabAddOpen(false);
-                                    }}
-                                    style={{
-                                        padding: '0.4rem 0.9rem',
-                                        borderRadius: '8px',
-                                        border: 'none',
-                                        background: selected ? '#1B6B3A' : 'transparent',
-                                        color: selected ? '#FFFFFF' : 'var(--text-muted, #64748B)',
-                                        fontWeight: 800,
-                                        fontSize: '0.78rem',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.15s ease',
-                                        whiteSpace: 'nowrap',
-                                        flexShrink: 0,
                                     }}
                                 >
                                     {tab.label}

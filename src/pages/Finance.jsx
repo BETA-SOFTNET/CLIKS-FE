@@ -396,26 +396,26 @@ const BusinessPayments = () => {
             {/* Header */}
             <div className="cliks-responsive-header">
                 <div data-tour="transactions-header">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.453rem' }}>
-                        <div style={{ width: '42px', height: '42px', borderRadius: '14px', background: 'var(--primary-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)' }}>
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon">
                             <CreditCard size={22} />
                         </div>
-                        <h1 style={{ fontSize: '1.812rem', fontWeight: '850', color: 'var(--text-main, #064E3B)', letterSpacing: '-0.02em', margin: 0 }}>Transactions</h1>
+                        <h1 className="cliks-page-title">Transactions</h1>
                     </div>
-                    <p style={{ color: '#475569', fontSize: '0.906rem', fontWeight: '500', margin: 0 }}>Record and track all your money entries, income, expenses, and accounts.</p>
+                    <p className="cliks-page-subtitle">Record and track all your money entries, income, expenses, and accounts.</p>
                 </div>
                 <div style={{ display: 'flex', gap: '0.68rem' }}>
                     <button 
                         data-tour="finance-add-transaction"
                         onClick={() => setIsAddTransactionModalOpen(true)}
-                        style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', padding: '0.77rem 1.269rem', borderRadius: '14px', background: 'var(--primary-gradient)', color: 'white', border: 'none', fontWeight: '800', cursor: 'pointer', boxShadow: '0 10px 20px rgba(27, 107, 58, 0.25)', fontSize: '0.834rem', transition: 'all 0.2s' }}
+                        className="cliks-btn-primary"
                     >
                         <Plus size={18} strokeWidth={2.5} /> Add Transaction
                     </button>
                 </div>
             </div>
 
-            {reportsError && <p role="alert" style={{ color: '#B91C1C', fontSize: '0.75rem' }}>Could not refresh finance data. Values may be from the last successful load or unconfirmed zeros.</p>}
+            {reportsError && <p role="alert" className="cliks-alert-banner cliks-alert-error"><AlertCircle size={16} /><span>Could not refresh finance data. Values may be from the last successful load or unconfirmed zeros.</span></p>}
             {/* Quick Metrics Cards */}
             <div className="transactions-summary">
                 {[
@@ -438,36 +438,33 @@ const BusinessPayments = () => {
 
             {/* Tabs Row & Global Search */}
             <div className="transactions-controls">
-                <div className="transactions-tabs">
+                <div className="cliks-tabs-bar" role="tablist" aria-label="Transaction Sections">
                     {[
                         { id: 'receivables', label: 'Income (Inflow)', icon: ArrowDownRight },
                         { id: 'payables', label: 'Expenses (Outflow)', icon: ArrowUpRight },
                         { id: 'bank', label: 'Bank & Cash Registers', icon: Wallet },
                         { id: 'reminders', label: 'Overdue Reminders', icon: Clock }
-                    ].map(tab => (
-                        <button 
-                            data-tour={`finance-tab-${tab.id}`}
-                            key={tab.id}
-                            className="accent-action"
-                            aria-pressed={activeTab === tab.id}
-                            onClick={() => {
-                                if (tab.id === activeTab) return;
-                                setColFilters({});
-                                setActiveTab(tab.id);
-                            }}
-                            style={{ 
-                                borderRadius: '12px',
-                                background: activeTab === tab.id ? 'var(--primary)' : 'white',
-                                color: activeTab === tab.id ? 'white' : '#475569',
-                                border: '1px solid #E2E8F0', fontWeight: '700', cursor: 'pointer',
-                                display: 'flex', alignItems: 'center', gap: '0.453rem',
-                                boxShadow: activeTab === tab.id ? '0 8px 16px rgba(6, 78, 59, 0.15)' : 'none',
-                                fontSize: '0.797rem'
-                            }}
-                        >
-                            <tab.icon size={16} aria-hidden="true" /> <span>{tab.label}</span>
-                        </button>
-                    ))}
+                    ].map(tab => {
+                        const isActive = activeTab === tab.id;
+                        return (
+                            <button
+                                data-tour={`finance-tab-${tab.id}`}
+                                key={tab.id}
+                                type="button"
+                                role="tab"
+                                className={`cliks-tab-btn${isActive ? ' active' : ''}`}
+                                aria-selected={isActive}
+                                aria-pressed={isActive}
+                                onClick={() => {
+                                    if (tab.id === activeTab) return;
+                                    setColFilters({});
+                                    setActiveTab(tab.id);
+                                }}
+                            >
+                                <tab.icon size={15} aria-hidden="true" /> <span>{tab.label}</span>
+                            </button>
+                        );
+                    })}
                 </div>
 
                 {(activeTab === 'receivables' || activeTab === 'payables') && (

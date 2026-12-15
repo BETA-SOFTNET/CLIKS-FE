@@ -1056,36 +1056,41 @@ const BusinessPeople = () => {
     }, [transactions, searchTerm]);
 
     return (
-        <div className="people-page" style={{ fontFamily: "'Inter', sans-serif" }}>
-            {(peopleError || peopleTransactionsError) && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', fontSize: '0.75rem' }}>Could not refresh lending data. Values may be from the last successful load or unconfirmed zeros.</p>}
+        <div className="cliks-page people-page">
             {/* Header */}
-            <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.042rem', flexWrap: 'wrap', gap: '0.68rem' }}>
+            <div className="cliks-responsive-header">
                 <div data-tour="people-header">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.317rem' }}>
-                        <div style={{ width: '42px', height: '42px', borderRadius: '14px', background: 'var(--primary-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)' }}>
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon">
                             <Users size={22} />
                         </div>
-                        <h1 style={{ fontSize: '1.812rem', fontWeight: '850', color: 'var(--text-main, #064E3B)', letterSpacing: '-0.02em' }}>People Network</h1>
+                        <h1 className="cliks-page-title">People Network</h1>
                     </div>
-                    <p style={{ color: '#475569', fontSize: '0.952rem', fontWeight: '500' }}>Track peer-to-peer relationships, log personal advances, track friendly loans, and set ledger alerts.</p>
+                    <p className="cliks-page-subtitle">Track peer-to-peer relationships, log personal advances, track friendly loans, and set ledger alerts.</p>
                 </div>
-                <div className="people-wrap-actions" style={{ display: 'flex', gap: '0.68rem' }}>
+                <div className="people-wrap-actions" style={{ display: 'flex', gap: '0.68rem', flexWrap: 'wrap' }}>
                     <button
                         data-tour="people-log-transaction"
                         onClick={() => setIsTxModalOpen(true)}
-                        style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', padding: '0.544rem 0.906rem', borderRadius: '10px', background: 'white', fontSize: '0.77rem', whiteSpace: 'nowrap', color: 'var(--accent-ink)', border: '1px solid #DCF2E4', fontWeight: '700', cursor: 'pointer', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}
+                        className="cliks-btn-secondary"
                     >
                         <ArrowLeftRight size={16} /> Log Transaction
                     </button>
                     <button
                         data-tour="people-add-contact"
                         onClick={() => setIsContactModalOpen(true)}
-                        style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', padding: '0.544rem 0.906rem', borderRadius: '10px', fontSize: '0.77rem', whiteSpace: 'nowrap', background: 'var(--primary-gradient)', color: 'white', border: 'none', fontWeight: '700', cursor: 'pointer', boxShadow: '0 10px 20px rgba(27, 107, 58, 0.25)' }}
+                        className="cliks-btn-primary"
                     >
-                        <Plus size={16} /> Add People Contact
+                        <Plus size={18} strokeWidth={2.5} /> Add People Contact
                     </button>
                 </div>
             </div>
+
+            {(peopleError || peopleTransactionsError) && (
+                <p role="alert" className="cliks-alert-banner cliks-alert-error">
+                    Could not refresh lending data. Values may be from the last successful load or unconfirmed zeros.
+                </p>
+            )}
 
             {/* Receivables & Payables Summary (Compact Minimized Strip matching reference) */}
             {(() => {
@@ -1427,7 +1432,7 @@ const BusinessPeople = () => {
 
             {/* Tabs Row & Global Tools */}
             <div className={activeTab === 'contacts' ? 'people-toolbar contacts-toolbar' : 'people-toolbar'}>
-                <div className="people-network-tabs">
+                <div className="cliks-tabs-bar people-network-tabs" role="tablist" aria-label="People Network Sections">
                     {[
                         { id: 'contacts', label: 'Contacts', icon: Users },
                         { id: 'groups', label: `Financial Groups ${groupsList && groupsList.length > 0 ? `(${groupsList.length})` : ''}`, icon: FolderKanban },
@@ -1439,19 +1444,27 @@ const BusinessPeople = () => {
                         },
                         { id: 'transactions', label: 'Global Ledger', icon: ArrowLeftRight },
                         { id: 'reminders', label: 'Repayment Alerts', icon: Bell }
-                    ].map(tab => (
-                        <button
-                            data-tour={`people-tab-${tab.id}`}
-                            key={tab.id}
-                            onClick={() => setActiveTab(tab.id)}
-                            aria-pressed={activeTab === tab.id}
-                        >
-                            <tab.icon size={18} /> {tab.label}
-                            {tab.badge > 0 && activeTab !== tab.id && (
-                                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#EF4444', position: 'absolute', top: '6px', right: '6px' }} />
-                            )}
-                        </button>
-                    ))}
+                    ].map(tab => {
+                        const isActive = activeTab === tab.id;
+                        return (
+                            <button
+                                data-tour={`people-tab-${tab.id}`}
+                                key={tab.id}
+                                type="button"
+                                role="tab"
+                                className={`cliks-tab-btn${isActive ? ' active' : ''}`}
+                                onClick={() => setActiveTab(tab.id)}
+                                aria-selected={isActive}
+                                aria-pressed={isActive}
+                            >
+                                <tab.icon size={15} />
+                                <span>{tab.label}</span>
+                                {tab.badge > 0 && !isActive && (
+                                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#EF4444', marginLeft: '2px' }} />
+                                )}
+                            </button>
+                        );
+                    })}
                 </div>
 
                 <div className="people-wrap-actions">
@@ -1459,7 +1472,7 @@ const BusinessPeople = () => {
                         <select
                             value={groupFilter}
                             onChange={(e) => setGroupFilter(e.target.value)}
-                            style={{ padding: '0.453rem 0.906rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: 'white', fontSize: '0.77rem', fontWeight: '700', color: '#475569', outline: 'none', cursor: 'pointer' }}
+                            className="cliks-select"
                         >
                             <option value="All">All Groups</option>
                             {uniqueGroups.map(g => (
@@ -1472,7 +1485,7 @@ const BusinessPeople = () => {
                         <select
                             value={statusFilter}
                             onChange={(e) => setStatusFilter(e.target.value)}
-                            style={{ padding: '0.453rem 0.906rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: 'white', fontSize: '0.77rem', fontWeight: '700', color: '#475569', outline: 'none', cursor: 'pointer' }}
+                            className="cliks-select"
                         >
                             <option value="All">All Statuses</option>
                             <option value="active">Active</option>
@@ -1481,7 +1494,7 @@ const BusinessPeople = () => {
                     )}
 
                     {activeTab === 'contacts' && (
-                        <select className="contact-classification" aria-label="Contact classification"
+                        <select className="cliks-select contact-classification" aria-label="Contact classification"
                             value={classification} onChange={event => setClassification(event.target.value)}>
                             {options.map(option => (
                                 <option key={option.value} value={option.value}>{option.label}</option>

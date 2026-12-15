@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
     CreditCard,
@@ -18,7 +18,9 @@ import {
     Calendar,
     Sparkles,
     Minus,
-    Plus
+    Plus,
+    Lock,
+    CheckCircle2
 } from 'lucide-react';
 import { load } from '@cashfreepayments/cashfree-js';
 import { apiClient } from '../api/client';
@@ -30,11 +32,14 @@ import './subscription-responsive.css';
 import { formatCurrency } from '../lib/formatCurrency';
 import { useAuth } from '../context';
 
-import { individualPlans, matchIndividualPlan } from '../config/individualSubscription';
+import { individualPlans, individualMatrixCategories, matchIndividualPlan } from '../config/individualSubscription';
+import { resolveSubscriptionWorkspace } from '../lib/workspaceContext';
 
 const displayPlan = name => name === 'Starter' ? 'Free' : name;
 
 function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
+    const location = useLocation();
+    const activeWorkspace = resolveSubscriptionWorkspace(location);
     const strip = useRef(null);
     const [edges, setEdges] = useState({ start: true, end: true });
 
@@ -89,14 +94,26 @@ function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
                             </div>
                             <h4>{displayPlan(plan.name)}</h4>
                             <p>{plan.desc}</p>
-                            <div className="individual-price">
-                                {plan.referenceMonthly
-                                    ? <s>{formatCurrency(plan.referenceMonthly)}/mo</s>
-                                    : <b>Free Forever</b>}
-                                <div><strong>{formatCurrency(plan.monthly)}</strong> / mo</div>
-                                <span>Billed annually at {formatCurrency(plan.priceAnnually)} / yr</span>
-                                <small>(Equivalent to {formatCurrency(plan.monthly)} per month)</small>
-                            </div>
+                            {!plan.referenceMonthly && plan.monthly === 0 ? (
+                                <div className="individual-price individual-price-free">
+                                    <span className="individual-free-forever-badge">
+                                        <Sparkles size={13} aria-hidden="true" />
+                                        <span>Free Forever</span>
+                                    </span>
+                                    <div className="individual-free-price-row">
+                                        <strong>{formatCurrency(plan.monthly)}</strong>
+                                        <span>/ mo</span>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="individual-price">
+                                    {plan.referenceMonthly
+                                        ? <s>{formatCurrency(plan.referenceMonthly)}/mo</s>
+                                        : <b>Free Forever</b>}
+                                    <div><strong>{formatCurrency(plan.monthly)}</strong> / mo</div>
+                                    <span>Billed annually at {formatCurrency(plan.priceAnnually)} / yr</span>
+                                </div>
+                            )}
                             {current ? (
                                 <span className="individual-action">Current Plan</span>
                             ) : plan.priceAnnually ? (
@@ -111,7 +128,7 @@ function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
                                     {plan.highlights.map(feature => (
                                         <li key={feature}>
                                             <Check size={14} strokeWidth={3} aria-hidden="true" />
-                                            {feature.includes('Falc') ? (
+                                            {feature.includes('Financial Calculators') ? (
                                                 <details>
                                                     <summary>{feature}</summary>
                                                     <ul>{plan.calculators.map(item => <li key={item}>{item}</li>)}</ul>
@@ -120,23 +137,139 @@ function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
                                         </li>
                                     ))}
                                 </ul>
-                                <details className="individual-full-details">
-                                    <summary>View full plan details</summary>
-                                    <ul>
-                                        {plan.features.map(item => (
-                                            <li key={item}>
-                                                <Check size={12} strokeWidth={3} aria-hidden="true" />
-                                                <span>{item}</span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </details>
+                                <Link
+                                    to={`/subscription/all-plans?workspace=${activeWorkspace}`}
+                                    state={{ workspace: activeWorkspace }}
+                                    className="individual-more-link"
+                                >
+                                    and a lot more
+                                </Link>
                             </section>
                         </article>
                     );
                 })}
             </div>
         </>
+    );
+}
+
+function MatrixCellValue({ value }) {
+    if (value === 'Available') {
+        return (
+            <span className="cmp-pill-available">
+                <CheckCircle2 size={13} strokeWidth={2.5} aria-hidden="true" />
+                <span>Available</span>
+            </span>
+        );
+    }
+    if (value === 'Locked') {
+        return (
+            <span className="cmp-pill-locked">
+                <Lock size={12} strokeWidth={2.5} aria-hidden="true" />
+                <span>Locked</span>
+            </span>
+        );
+    }
+    if (value === 'Unlimited') {
+        return (
+            <span className="cmp-pill-unlimited">
+                <Sparkles size={12} aria-hidden="true" />
+                <span>Unlimited</span>
+            </span>
+        );
+    }
+    return <span className="cmp-cell-val">{value}</span>;
+}
+
+function IndividualComparisonMatrix() {
+    return (
+        <section className="cmp-table-container individual-matrix-section" aria-labelledby="individual-matrix-heading">
+            <div className="cmp-matrix-header">
+                <div className="cmp-header-icon-wrap">
+                    <ShieldCheck size={24} aria-hidden="true" />
+                </div>
+                <div>
+                    <h3 id="individual-matrix-heading" className="cmp-title">
+                        Full Subscription Features &amp; Limit Allocation Matrix
+                    </h3>
+                    <p className="cmp-desc">
+                        Comprehensive breakdown across {individualMatrixCategories.length} categories ({individualMatrixCategories.reduce((sum, cat) => sum + cat.rows.length, 0)} platform features) for CLIKS Individual.
+                    </p>
+                </div>
+            </div>
+
+            <div className="cmp-table-inner-wrap">
+                <div className="cliks-table-scroll">
+                    <table className="cmp-table individual-matrix-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" className="cmp-th-feature">
+                                    <div className="cmp-th-feature-title">Platform Features</div>
+                                    <div className="cmp-th-feature-sub">Compare exact quotas &amp; parameters</div>
+                                </th>
+                                {individualPlans.map(plan => (
+                                    <th
+                                        key={plan.name}
+                                        scope="col"
+                                        className="cmp-th-plan"
+                                        style={{ background: plan.color }}
+                                    >
+                                        <div className="cmp-th-plan-name">{displayPlan(plan.name)}</div>
+                                        <div className="cmp-th-plan-annual">
+                                            {formatCurrency(plan.priceAnnually)}
+                                            <span> / yr</span>
+                                        </div>
+                                        <div className="cmp-th-plan-monthly">
+                                            {formatCurrency(plan.monthly)} / mo
+                                        </div>
+                                    </th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {individualMatrixCategories.map(category => {
+                                const CategoryIcon = category.icon;
+                                return (
+                                    <React.Fragment key={category.id}>
+                                        <tr className="cmp-cat-header individual-matrix-category">
+                                            <th colSpan={5} scope="colgroup">
+                                                <div className="cmp-cat-header-inner">
+                                                    <span className="cmp-cat-icon-box">
+                                                        <CategoryIcon size={15} strokeWidth={2.2} aria-hidden="true" />
+                                                    </span>
+                                                    <span className="cmp-cat-title">{category.title}</span>
+                                                    <span className="cmp-cat-count">
+                                                        {category.rows.length} {category.rows.length === 1 ? 'Feature' : 'Features'}
+                                                    </span>
+                                                </div>
+                                            </th>
+                                        </tr>
+                                        {category.rows.map((row, fIdx) => (
+                                            <tr
+                                                key={`${category.id}-${row.feature}`}
+                                                className={`cmp-row individual-matrix-row ${fIdx % 2 === 0 ? 'cmp-row-even' : 'cmp-row-odd'}`}
+                                            >
+                                                <th scope="row" className="cmp-feature-name">
+                                                    <div className="cmp-feature-name-inner">
+                                                        <span className="cmp-feature-bullet" aria-hidden="true" />
+                                                        <span>{row.feature}</span>
+                                                    </div>
+                                                </th>
+                                                {individualPlans.map(plan => (
+                                                    <td key={plan.name} className="cmp-value-cell">
+                                                        <MatrixCellValue value={row.values[plan.name]} />
+                                                    </td>
+                                                ))}
+                                            </tr>
+                                        ))}
+                                    </React.Fragment>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
     );
 }
 
@@ -487,7 +620,7 @@ const Subscription = () => {
     const renewal = getRenewalDetails();
 
     return (
-        <div className="sub-page-container" style={{ padding: '1.133rem 2.266rem 0 2.266rem', background: '#F8FAFC', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
+        <div className="cliks-page sub-page-container" style={{ paddingBottom: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box' }}>
             <style>{`
                 .sub-tab-btn {
                     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -501,13 +634,13 @@ const Subscription = () => {
             {/* Header */}
             <div className="sub-header-wrapper" style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.359rem' }}>
                 <div className="sub-header-text">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.68rem' }}>
-                        <div style={{ width: '42px', height: '42px', borderRadius: '14px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white' }}>
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon">
                             <CreditCard size={22} />
                         </div>
-                        <h1 data-tour="subscription-heading" style={{ fontSize: '1.812rem', fontWeight: '850', color: '#064E3B' }}>Subscription & Billing</h1>
+                        <h1 data-tour="subscription-heading" className="cliks-page-title">Subscription & Billing</h1>
                     </div>
-                    <p style={{ color: '#475569', fontWeight: '500' }}>Manage your subscription, features and billing history.</p>
+                    <p className="cliks-page-subtitle">Manage your subscription, features and billing history.</p>
                 </div>
 
                 {/* Billing Badge */}

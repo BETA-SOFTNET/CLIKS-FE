@@ -198,38 +198,32 @@ const FinancialPlan = () => {
     }, [plans, searchTerm, activeFilter]);
 
     return (
-        <div className="planner-page-container" style={plannerTab === 'my-plans'
+        <div className="cliks-page planner-page-container" style={plannerTab === 'my-plans'
             ? { height: 'auto', minHeight: '100%', overflow: 'visible', paddingBottom: '1rem' }
-            : { padding: '1.133rem 2.266rem 5.5rem' }}>
+            : { paddingBottom: '5.5rem' }}>
             {/* Header */}
-            <div className="planner-header-wrapper" style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1rem' }}>
+            <div className="cliks-responsive-header planner-header-wrapper">
                 <div data-tour="planner-header" className="planner-header-text">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.68rem' }}>
-                        <div className="planner-header-icon-box" style={{ width: '42px', height: '42px', minWidth: '42px', minHeight: '42px', borderRadius: '14px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)', flexShrink: 0 }}>
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon planner-header-icon-box">
                             <CalendarIcon size={22} />
                         </div>
-                        <h1 style={{ fontSize: '1.812rem', fontWeight: '850', color: '#064E3B', letterSpacing: '-0.02em' }}>Planner</h1>
+                        <h1 className="cliks-page-title">Planner</h1>
                     </div>
-                    {plannerTab === 'payments' && <p style={{ color: '#475569', fontSize: '0.952rem', fontWeight: '500' }}>Schedule and manage upcoming transfers and collections with ease.</p>}
+                    {plannerTab === 'payments' && <p className="cliks-page-subtitle">Schedule and manage upcoming transfers and collections with ease.</p>}
                 </div>
-                {plannerTab === 'payments' && <button
-                    data-tour="planner-actions"
-                    onClick={() => setIsModalOpen(true)}
-                    className="planner-schedule-btn"
-                    style={{ 
-                        display: 'flex', alignItems: 'center', gap: '0.544rem', 
-                        padding: '0.77rem 1.586rem', borderRadius: '14px', 
-                        background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', color: 'white', border: 'none', 
-                        fontWeight: '700', cursor: 'pointer',
-                        boxShadow: '0 10px 20px rgba(27, 107, 58, 0.25)',
-                        transition: 'transform 0.2s'
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
-                    onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-                >
-                    <Plus size={20} />
-                    Schedule Payment
-                </button>}
+                {plannerTab === 'payments' && (
+                    <div style={{ display: 'flex', gap: '0.68rem' }}>
+                        <button
+                            data-tour="planner-actions"
+                            onClick={() => setIsModalOpen(true)}
+                            className="cliks-btn-primary planner-schedule-btn"
+                        >
+                            <Plus size={18} strokeWidth={2.5} />
+                            Schedule Payment
+                        </button>
+                    </div>
+                )}
             </div>
 
             {/* Segmented Navigation Tabs */}
@@ -237,14 +231,7 @@ const FinancialPlan = () => {
                 <div
                     role="tablist"
                     aria-label="Planner Sections"
-                    style={{
-                        display: 'inline-flex',
-                        background: '#FFFFFF',
-                        padding: '4px',
-                        borderRadius: '12px',
-                        border: '1px solid #E2E8F0',
-                        gap: '4px',
-                    }}
+                    className="cliks-tabs-bar"
                 >
                     {[
                         { id: 'payments', label: 'Payment Planner' },
@@ -257,19 +244,8 @@ const FinancialPlan = () => {
                                 type="button"
                                 role="tab"
                                 aria-selected={active}
+                                className={`cliks-tab-btn${active ? ' active' : ''}`}
                                 onClick={() => setSearchParams(tab.id === 'payments' ? {} : { tab: tab.id })}
-                                style={{
-                                    padding: '0.52rem 1.05rem',
-                                    borderRadius: '9px',
-                                    border: 'none',
-                                    background: active ? '#1B6B3A' : 'transparent',
-                                    color: active ? '#FFFFFF' : '#475569',
-                                    fontWeight: 800,
-                                    fontSize: '0.82rem',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.15s ease',
-                                    whiteSpace: 'nowrap',
-                                }}
                             >
                                 {tab.label}
                             </button>

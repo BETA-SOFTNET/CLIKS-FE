@@ -166,8 +166,8 @@ const FAQ = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.453rem', marginTop: '0.453rem' }}>
                     <span style={{ background: 'linear-gradient(135deg, #059669, #064E3B)', color: 'white', padding: '4px 10px', borderRadius: '8px', fontSize: '0.589rem', fontWeight: 900, letterSpacing: '1px' }}>HELP CENTER</span>
                 </div>
-                <h1 style={{ fontSize: '2.266rem', fontWeight: 850, color: '#0F172A', margin: 0 }}>Help & Customer Support</h1>
-                <p style={{ color: '#64748B', margin: '0.453rem 0 0 0', fontWeight: 500 }}>Access common guides or log direct tickets to our dedicated customer support squad.</p>
+                <h1 className="cliks-page-title">Help & Customer Support</h1>
+                <p className="cliks-page-subtitle" style={{ margin: '0.453rem 0 0 0' }}>Access common guides or log direct tickets to our dedicated customer support squad.</p>
             </div>
 
             <div className="faq-main-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.812rem', alignItems: 'start' }}>

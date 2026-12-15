@@ -310,7 +310,7 @@ const LoyaltyRewards = () => {
                     </div>
                     <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.544rem' }}>
-                            <h1 style={{ fontSize: '1.359rem', fontWeight: '850', color: '#0F172A', letterSpacing: '-0.02em', margin: 0 }}>
+                            <h1 className="cliks-page-title">
                                 Customer Loyalty & Store Points
                             </h1>
                             <span style={{ 

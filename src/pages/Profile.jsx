@@ -238,8 +238,8 @@ const Profile = () => {
                         <div className="content-wrapper" style={{ maxWidth: '1000px', margin: '0 auto', padding: '1.359rem 1.812rem', height: '100%' }}>
                             <div style={{ marginBottom: '1.359rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                 <div>
-                                    <h1 data-tour="profile-heading" style={{ fontSize: '1.586rem', fontWeight: 800, color: '#1E293B', letterSpacing: '-0.02em', marginBottom: '0.227rem', width: 'fit-content' }}>Account Settings</h1>
-                                    <p style={{ color: '#64748B', fontSize: '0.816rem' }}>Manage your data and personal information.</p>
+                                    <h1 data-tour="profile-heading" className="cliks-page-title" style={{ marginBottom: '0.227rem', width: 'fit-content' }}>Account Settings</h1>
+                                    <p className="cliks-page-subtitle">Manage your data and personal information.</p>
                                 </div>
                                 <button
                                     onClick={() => navigate(-1)}

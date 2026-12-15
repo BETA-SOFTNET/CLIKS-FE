@@ -77,10 +77,10 @@ const BillingRecords = () => {
                         <Receipt size={22} />
                         <span style={{ fontSize: '0.77rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Track Module</span>
                     </div>
-                    <h1 style={{ fontSize: '1.677rem', fontWeight: 800, color: '#0F172A', margin: 0, letterSpacing: '-0.02em' }}>
+                    <h1 className="cliks-page-title">
                         Billing Records
                     </h1>
-                    <p style={{ color: '#64748B', fontSize: '0.816rem', margin: '0.227rem 0 0 0' }}>
+                    <p className="cliks-page-subtitle" style={{ marginTop: '0.227rem' }}>
                         View, search, and manage all your submitted customer bills.
                     </p>
                 </div>
@@ -88,21 +88,7 @@ const BillingRecords = () => {
                 <div style={{ display: 'flex', gap: '0.68rem', flexWrap: 'wrap' }}>
                     <button
                         onClick={() => navigate('/books/track/simple-billing')}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.453rem',
-                            padding: '0.589rem 1.133rem',
-                            background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)',
-                            color: '#FFFFFF',
-                            border: 'none',
-                            borderRadius: '12px',
-                            fontWeight: 700,
-                            fontSize: '0.793rem',
-                            cursor: 'pointer',
-                            transition: 'all 0.2s ease',
-                            boxShadow: '0 4px 12px rgba(27, 107, 58, 0.2)'
-                        }}
+                        className="cliks-btn-primary"
                         onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-1px)'}
                         onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
                     >

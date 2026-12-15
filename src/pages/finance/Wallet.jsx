@@ -215,28 +215,18 @@ const Wallet = () => {
     });
 
     return (
-        <div style={{ padding: '1.133rem 2.266rem', background: '#F0F9F4', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
+        <div className="cliks-page" style={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box' }}>
             
             {/* Simple Header Block */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.266rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.906rem' }}>
-                    <div style={{ 
-                        width: '46px', 
-                        height: '46px', 
-                        borderRadius: '16px', 
-                        background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        justifyContent: 'center', 
-                        color: 'white',
-                        boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)'
-                    }}>
-                        <WalletIcon size={22} />
+            <div className="cliks-responsive-header">
+                <div>
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon">
+                            <WalletIcon size={22} />
+                        </div>
+                        <h1 className="cliks-page-title">Beta Wallet</h1>
                     </div>
-                    <div>
-                        <h1 style={{ fontSize: '1.812rem', fontWeight: '850', color: '#064E3B', margin: 0, letterSpacing: '-0.02em' }}>Beta Wallet</h1>
-                        <p style={{ color: '#475569', fontSize: '0.861rem', margin: '0.227rem 0 0 0', fontWeight: '500' }}>Manage stored value balances and load funds securely.</p>
-                    </div>
+                    <p className="cliks-page-subtitle">Manage stored value balances and load funds securely.</p>
                 </div>
             </div>
 

@@ -6,6 +6,7 @@ import { load } from '@cashfreepayments/cashfree-js';
 import { apiClient } from '../api/client';
 import { profileService } from '../services/profileService';
 import Subscription from './Subscription';
+import SubscriptionAllPlans from './SubscriptionAllPlans';
 
 vi.mock('../context', () => ({ useAuth: () => ({ user: { id: 1 } }) }));
 vi.mock('../services', () => ({ caService: {} }));
@@ -41,21 +42,40 @@ async function open(account = {}) {
 it('shows the four offers and complete lists without assuming an active plan', async () => {
     await open();
     expect(screen.queryByText('Current Plan')).toBeNull();
-    for (const [name, badge, monthly, annual, original, savings, count] of [
-        ['Free', 'GET STARTED', '0', '0', null, null, 6],
-        ['Standard', 'EVERYDAY FINANCE', '99', '1,188', '149', '600', 7],
-        ['Growth', 'SMART INVESTING', '199', '2,388', '499', '3,600', 8],
-        ['Elite', 'PREMIUM ACCESS', '299', '3,588', '699', '4,800', 10],
+    expect(screen.queryByText('View full plan details')).toBeNull();
+    expect(screen.queryByText(/Cloud Storage/i)).toBeNull();
+    expect(screen.queryByText(/Equivalent to/i)).toBeNull();
+    expect(screen.queryByRole('region', { name: /Full Subscription Features/i })).toBeNull();
+    for (const [name, badge, monthly, annual, original, savings, count, calcSummary, sampleCalc] of [
+        ['Free', 'GET STARTED', '0', '0', null, null, 8, 'Basic Financial Calculators', 'EMI Calculator'],
+        ['Standard', 'EVERYDAY FINANCE', '99', '1,188', '149', '600', 10, 'Standard Financial Calculators', 'Home Loan'],
+        ['Growth', 'SMART INVESTING', '199', '2,388', '499', '3,600', 12, 'Advanced Financial Calculators', 'Loan Prepayment'],
+        ['Elite', 'PREMIUM ACCESS', '299', '3,588', '699', '4,800', 15, 'Full Access to Financial Calculators', 'Gold Purchase Calculator'],
     ]) {
         const plan = card(name);
         expect(plan.getByText(badge)).toBeVisible();
         expect(plan.getByText('₹' + monthly)).toBeVisible();
-        expect(plan.getByText('Billed annually at ₹' + annual + ' / yr')).toBeVisible();
+        if (annual === '0') {
+            expect(plan.getByText('Free Forever')).toBeVisible();
+            expect(plan.queryByText('Billed annually at ₹0 / yr')).toBeNull();
+            expect(plan.queryByText(/Equivalent to ₹0 per month/i)).toBeNull();
+        } else {
+            expect(plan.getByText('Billed annually at ₹' + annual + ' / yr')).toBeVisible();
+        }
         if (original) {
             expect(plan.getByText('₹' + original + '/mo').tagName).toBe('S');
             expect(plan.getByText('Save ₹' + savings)).toBeVisible();
         }
         expect(screen.getByRole('article', { name }).querySelectorAll('section > ul > li')).toHaveLength(count);
+        const summary = plan.getByText(calcSummary);
+        const details = summary.closest('details');
+        expect(details).not.toBeNull();
+        expect(details.open).toBe(false);
+        fireEvent.click(summary);
+        expect(within(details).getByText(sampleCalc)).toBeVisible();
+        expect(screen.getByRole('article', { name }).querySelectorAll('section > ul > li')).toHaveLength(count);
+        const moreLink = plan.getByRole('link', { name: 'and a lot more' });
+        expect(moreLink.getAttribute('href')).toMatch(/^\/subscription\/all-plans\?workspace=/);
     }
 });
 
@@ -100,4 +120,79 @@ it.each([[149, 'INR'], [1188, 'USD'], [undefined, 'INR']])('blocks unconfirmed c
     upgrade('Standard');
     await waitFor(() => expect(alert).toHaveBeenCalled());
     expect(load).not.toHaveBeenCalled();
+});
+
+it('renders the separate All Plans page collapsed by default with expandable 10-category, 60-row matrix', async () => {
+    render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            <MemoryRouter initialEntries={['/subscription/all-plans']}>
+                <SubscriptionAllPlans />
+            </MemoryRouter>
+        </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: /Back to Subscription/i })).toBeVisible();
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('All Plans')).toBeVisible();
+
+    // Default Yearly pricing & labels
+    expect(within(table).getByRole('button', { name: 'Yearly' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(table).getByText('Price per month')).toBeVisible();
+    expect(within(table).queryByText('Billed Annually')).toBeNull();
+    expect(within(table).queryByText(/Billed annually at/i)).toBeNull();
+    expect(within(table).getByText('₹99')).toBeVisible();
+    expect(within(table).getByText('₹199')).toBeVisible();
+    expect(within(table).getByText('₹299')).toBeVisible();
+
+    // Switch to Monthly pricing
+    fireEvent.click(within(table).getByRole('button', { name: 'Monthly' }));
+    expect(within(table).getByRole('button', { name: 'Monthly' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(table).queryByText('Billed Monthly')).toBeNull();
+    expect(within(table).queryByText('Billed monthly')).toBeNull();
+    expect(within(table).getByText('₹149')).toBeVisible();
+    expect(within(table).getByText('₹499')).toBeVisible();
+    expect(within(table).getByText('₹699')).toBeVisible();
+
+    const toggles = table.querySelectorAll('button.all-plans-cat-toggle');
+    expect(toggles).toHaveLength(10);
+    toggles.forEach(btn => expect(btn).toHaveAttribute('aria-expanded', 'false'));
+    expect(table.querySelectorAll('tr.all-plans-feature-row')).toHaveLength(0);
+
+    // Expand all 10 categories
+    toggles.forEach(btn => fireEvent.click(btn));
+    toggles.forEach(btn => expect(btn).toHaveAttribute('aria-expanded', 'true'));
+    expect(table.querySelectorAll('tr.all-plans-feature-row')).toHaveLength(60);
+
+    const matrix = within(table);
+    const rowValues = label => {
+        const row = matrix.getByText(label).closest('tr');
+        return Array.from(row.querySelectorAll('td')).map(td => td.textContent.trim());
+    };
+
+    expect(rowValues('Accounts')).toEqual(['Available', 'Available', 'Available', 'Available']);
+    expect(matrix.queryByText('Accounts & Net Worth')).toBeNull();
+    expect(matrix.queryByText('Debt-Free Date')).toBeNull();
+    expect(matrix.queryByText('Bulk Voucher Audit')).toBeNull();
+
+    expect(rowValues('Active Loans')).toEqual(['3', '5', '10', 'Unlimited']);
+    expect(rowValues('Store Linking')).toEqual(['5 Stores', '10 Stores', '20 Stores', 'Unlimited']);
+    expect(rowValues('Segregation Wallets')).toEqual(['5', '15', 'Unlimited', 'Unlimited']);
+    expect(rowValues('Document Upload')).toEqual(['Locked', 'Locked', 'Available', 'Available']);
+    expect(rowValues('Reminders')).toEqual(['Locked', 'Locked', 'Available', 'Available']);
+    expect(rowValues('People Network')).toEqual(['Locked', 'Locked', 'Connected', 'Full Access']);
+    expect(rowValues('Help & Support')).toEqual(['Available', 'Available', 'Available', 'Available']);
+    expect(rowValues('Calculator')).toEqual(['Available', 'Available', 'Available', 'Available']);
+    expect(rowValues('Keyboard Shortcuts')).toEqual(['Available', 'Available', 'Available', 'Available']);
+    expect(rowValues('My Plans')).toEqual(['Available', 'Available', 'Available', 'Available']);
+    expect(rowValues('Payment Planner')).toEqual(['Available', 'Available', 'Available', 'Available']);
+    expect(rowValues('Financial Calculators (Falc)')).toEqual(['Basic', 'Standard', 'Advanced', 'Full Access']);
+
+    expect(matrix.queryByRole('searchbox')).toBeNull();
+    expect(matrix.queryByText('All Categories')).toBeNull();
+    expect(matrix.queryByText('Expand All')).toBeNull();
+    expect(matrix.queryByText('Cloud Storage')).toBeNull();
+    expect(matrix.queryByText('Renewals Planner')).toBeNull();
+    expect(matrix.queryByText('CA Tax Pack')).toBeNull();
+    expect(matrix.queryByText('Financial Tools Hub')).toBeNull();
+    expect(matrix.queryByText('Financial Planner')).toBeNull();
 });

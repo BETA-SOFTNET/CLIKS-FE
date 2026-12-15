@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import BookEntryDialog from './BookEntryDialog';
 import { BOOK_ENTRY_EVENT, extractBookEntries, findMatchingTransaction, normalizeBookEntry, refreshBookEntryViews } from '../lib/bookEntry';
 import StorageCard, { STORAGE_PATH } from './StorageCard';
+import { detectWorkspaceFromPath, persistWorkspace, resolveSubscriptionWorkspace } from '../lib/workspaceContext';
 import { getBooksSubscriptionDetails } from '../utils/subscriptionUtils';
 import { Tooltip } from './common';
 import {
@@ -170,11 +171,11 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
             // Support /social/:page path-based routing
             if (path === '/social/beta-club') return 'PARTNER LAUNCH DESK';
             if (path === '/social/meetup') return 'PARTNER LAUNCH DESK';
-            if (path === '/social/trading') return 'Trading docs';
+            if (path === '/social/trading') return 'Trading Docs';
             // Legacy ?page= query param support
             if (qpage === 'investors') return 'PARTNER LAUNCH DESK';
             if (qpage === 'meetup') return 'PARTNER LAUNCH DESK';
-            if (qpage === 'trading') return 'Trading docs';
+            if (qpage === 'trading') return 'Trading Docs';
         }
 
         return 'Dashboard';
@@ -400,10 +401,20 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
         if (onItemClick) onItemClick();
     };
 
-    // Show Finance sidebar for root, home (redirect), and finance/payments paths
-    const showFinanceSidebar = location.pathname === '/' || location.pathname.startsWith('/home') || location.pathname.startsWith('/finance') || location.pathname.startsWith('/payments');
-    const showBooksSidebar = (location.pathname.startsWith('/books') && location.pathname !== '/books/profile') || location.pathname === '/auditor' || location.pathname.startsWith('/ca') || location.pathname === '/subscription' || location.pathname.startsWith('/manage-subids') || location.pathname.startsWith('/inventory/branches') || location.pathname === '/branches' || location.pathname.startsWith('/settings/branches') || location.pathname.startsWith('/customization');
-    const showPublicSidebar = location.pathname.startsWith('/public') || location.pathname.startsWith('/social');
+    // Determine active workspace (persisted across /subscription and /subscription/all-plans)
+    const detectedWorkspace = detectWorkspaceFromPath(location.pathname);
+    useEffect(() => {
+        if (detectedWorkspace) {
+            persistWorkspace(detectedWorkspace);
+        }
+    }, [detectedWorkspace]);
+
+    const isSubscriptionRoute = location.pathname === '/subscription' || location.pathname.startsWith('/subscription/');
+    const subscriptionWorkspace = isSubscriptionRoute ? resolveSubscriptionWorkspace(location) : null;
+
+    const showFinanceSidebar = detectedWorkspace === 'payments' || subscriptionWorkspace === 'payments';
+    const showBooksSidebar = detectedWorkspace === 'books' || subscriptionWorkspace === 'books';
+    const showPublicSidebar = detectedWorkspace === 'social' || subscriptionWorkspace === 'social';
 
 
     return (
@@ -443,8 +454,8 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                 <h2 className="app-title">CLIKS</h2>
             </div>
 
-            <div className="sidebar-scroll-container" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
-                <nav className="sidebar-nav" style={showBooksSidebar ? { flex: 'none', overflow: 'visible' } : showPublicSidebar ? { paddingTop: '2.25rem' } : undefined}>
+            <div className="sidebar-scroll-container" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto', overflowX: 'hidden' }}>
+                <nav className="sidebar-nav" style={{ flex: 'none', overflowY: 'visible', padding: '0.68rem' }}>
                 {showFinanceSidebar && (
                     <>
                         {/* 1. Add Transaction */}
@@ -457,20 +468,20 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                                 }
                             }}
                             style={{
-                                width: 'calc(100% - 2rem)',
-                                margin: '0.5rem 1rem 1.5rem',
+                                width: 'calc(100% - 1.812rem)',
+                                margin: '0.453rem 0.906rem 1.359rem',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                gap: '0.5rem',
-                                padding: '0.65rem 1rem',
+                                gap: '0.453rem',
+                                padding: '0.589rem 0.906rem',
                                 background: 'var(--primary-gradient)',
                                 color: '#FFFFFF',
-                                borderRadius: '8px',
+                                borderRadius: '10px',
                                 border: 'none',
                                 cursor: 'pointer',
                                 fontWeight: '800',
-                                fontSize: '0.82rem',
+                                fontSize: '0.743rem',
                                 boxShadow: '0 3px 10px rgba(27, 107, 58, 0.18)',
                                 transition: 'all 0.2s ease',
                                 flexShrink: 0
@@ -613,7 +624,7 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                         </div>
 
                         {/* Divider Line */}
-                        <div style={{ flex: 'none', height: '1px', background: '#E2E8F0', margin: '4px 0.75rem 10px', opacity: 0.6 }} />
+                        <div style={{ flex: 'none', height: '1px', background: '#E2E8F0', margin: '4px 0.68rem 10px', opacity: 0.6 }} />
                         {/* 2. Accounts */}
                         <button
                             data-tour="sidebar-accounts"
@@ -700,59 +711,84 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                             </div>
                         </button>
 
-                        <div style={{ height: '1px', background: '#E2E8F0', margin: '0.25rem 0.75rem' }} />
+                        <div style={{ height: '1px', background: '#E2E8F0', margin: '0.227rem 0.68rem' }} />
 
                         
                     </>
                 )}
 
                 {showPublicSidebar && (
-                    <>
+                    <div style={{ paddingTop: '1.359rem' }}>
                         {/* PARTNER LAUNCH DESK */}
                         <button
-                            className={`sidebar-item ${(activeItem === 'PARTNER LAUNCH DESK') ? 'active' : ''}`}
+                            className={`sidebar-item sidebar-item-pld ${(activeItem === 'PARTNER LAUNCH DESK') ? 'active' : ''}`}
                             onClick={() => handleItemClick('PARTNER LAUNCH DESK', '/social/meetup')}
                         >
-                            <div className="flex w-full min-w-0 items-center gap-3">
-                                <CrownIcon />
-                                <span className="sidebar-label sidebar-item-beta-club-text">PARTNER <br />LAUNCH DESK</span>
+                            <div className="flex items-center" style={{ gap: '6px', minWidth: 0, flex: 1 }}>
+                                <UsersRound size={14} strokeWidth={2} />
+                                <span
+                                    className="sidebar-label"
+                                    style={{
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                        whiteSpace: 'nowrap',
+                                    }}
+                                >
+                                    PARTNER LAUNCH DESK
+                                </span>
                             </div>
-                            <span style={{
-                                marginLeft: '0.25rem',
-                                flexShrink: 0,
-                                whiteSpace: 'nowrap',
-                                padding: '3px 5px',
-                                borderRadius: '999px',
-                                backgroundColor: '#FEF3C7',
-                                color: '#B45309',
-                                fontSize: '0.6rem',
-                                fontWeight: 700,
-                                lineHeight: 1.3,
-                            }}>
+                            <span
+                                className="sidebar-pld-badge"
+                                style={{
+                                    marginLeft: '4px',
+                                    flexShrink: 0,
+                                    whiteSpace: 'nowrap',
+                                    padding: '1.5px 5px',
+                                    borderRadius: '999px',
+                                    backgroundColor: '#FFFBEB',
+                                    color: '#C27832',
+                                    border: '1px solid rgba(217, 119, 6, 0.22)',
+                                    fontSize: '0.56rem',
+                                    fontWeight: 600,
+                                    lineHeight: 1.25,
+                                }}
+                            >
                                 Coming Soon
                             </span>
                         </button>
 
-                        {/* Trading docs */}
+                        {/* Trading Docs */}
                         <button
-                            className={`sidebar-item ${activeItem === 'Trading docs' ? 'active' : ''}`}
+                            className={`sidebar-item ${activeItem === 'Trading Docs' ? 'active' : ''}`}
                             data-tour="social-trading-dock"
-                            onClick={() => handleItemClick('Trading docs', '/social/trading')}
+                            onClick={() => handleItemClick('Trading Docs', '/social/trading')}
                         >
-                            <div className="flex items-center gap-3">
-                                <LineChart size={20} style={{ color: activeItem === 'Trading docs' ? '#ffffff' : 'var(--accent-ink)' }} />
-                                <span className="sidebar-label">Trading docs</span>
+                            <div className="flex items-center gap-3" style={{ minWidth: 0, flex: 1 }}>
+                                <LineChart size={20} style={{ color: activeItem === 'Trading Docs' ? '#ffffff' : 'var(--accent-ink)' }} />
+                                <span
+                                    className="sidebar-label"
+                                    style={{
+                                        fontWeight: activeItem === 'Trading Docs' ? '800' : 'inherit',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                        whiteSpace: 'nowrap',
+                                    }}
+                                >
+                                    Trading Docs
+                                </span>
                             </div>
                         </button>
-                    </>
+                        <div style={{ height: '1px', backgroundColor: '#E2E8F0', margin: '10px 0.68rem', opacity: 0.6 }} />
+                    </div>
                 )}
 
 
                 </nav>
+                <div style={{ flex: 1 }} />
             </div>
 
             {/* Refer & Earn Block */}
-            <div style={{ padding: '0 1rem', marginBottom: '0.75rem', flexShrink: 0 }}>
+            <div style={{ padding: '0 0.77rem', marginBottom: '0.35rem', flexShrink: 0 }}>
                 <button
                     data-tour="sidebar-refer-earn"
                     className="cliks-referral-trigger"
@@ -794,7 +830,11 @@ const Sidebar = ({ isOpen, onReferralClick, onItemClick, onLogoClick }) => {
                         >
                             <button
                                 type="button"
-                                onClick={() => handleItemClick('Subscription', '/subscription')}
+                                onClick={() => {
+                                    const activeWs = detectedWorkspace || subscriptionWorkspace || 'books';
+                                    persistWorkspace(activeWs);
+                                    handleItemClick('Subscription', `/subscription?workspace=${activeWs}`);
+                                }}
                                 aria-label="Books Subscription"
                                 style={{
                                     display: 'flex',

@@ -24,7 +24,6 @@ import {
     ArrowRight,
     ArrowUpRight,
     ArrowDownLeft,
-    Search,
     Bell,
     Settings,
     Activity,
@@ -42,7 +41,8 @@ import { useQuery } from '@tanstack/react-query';
 import { goalWalletService, homeService, investmentsService, peopleService, transactionsService } from '../../services';
 import { bookEntriesQuery } from '../../hooks/useBookEntries';
 import { isWalletClaimed } from '../../services/goalWalletService';
-import { extractFinancialRows, parseEntryAmount } from '../../lib/bookEntry';
+import { extractFinancialRows, normalizeEntryDate, parseEntryAmount } from '../../lib/bookEntry';
+import { localDateKey } from '../../lib/walletDeadline';
 import AnalyticsSection from '../../components/AnalyticsSection';
 import DashboardWidgetsSection from './widgets/DashboardWidgetsSection';
 import '../../App.css';
@@ -86,6 +86,36 @@ function sumAmounts(rows, getAmount) {
     return amounts.length === 0 ? null : amounts.reduce((sum, amount) => sum + amount, 0);
 }
 
+function getCurrentIndianFY(now = new Date()) {
+    const year = now.getFullYear();
+    const startYear = now.getMonth() >= 3 ? year : year - 1;
+    return {
+        startYear,
+        label: `FY ${startYear}-${String(startYear + 1).slice(-2)}`,
+        from: `${startYear}-04-01`,
+        to: `${startYear + 1}-03-31`,
+    };
+}
+
+function isDateInDashboardPeriod(rawDate, period, customFrom, customTo, now = new Date()) {
+    if (period === 'all_time') return true;
+    const dateStr = normalizeEntryDate(rawDate);
+    if (!dateStr) return false;
+    const todayKey = localDateKey(now);
+    if (period === 'today') return dateStr === todayKey;
+    if (period === 'this_month') return dateStr.slice(0, 7) === todayKey.slice(0, 7);
+    if (period === 'financial_year') {
+        const fy = getCurrentIndianFY(now);
+        return dateStr >= fy.from && dateStr <= fy.to;
+    }
+    if (period === 'custom') {
+        if (customFrom && dateStr < customFrom) return false;
+        if (customTo && dateStr > customTo) return false;
+        return true;
+    }
+    return true;
+}
+
 const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
     const navigate = useNavigate();
     const { currency, formatCurrency } = useCurrency();
@@ -94,8 +124,15 @@ const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
     const [savedShortcuts, setSavedShortcuts] = useState(() => readSavedShortcuts(storageKey));
     const [draftShortcuts, setDraftShortcuts] = useState(null);
     const [shortcutSaveError, setShortcutSaveError] = useState('');
-    const [searchTerm, setSearchTerm] = useState('');
     const [isAddCardsOpen, setIsAddCardsOpen] = useState(false);
+
+    const now = new Date();
+    const todayStr = localDateKey(now);
+    const firstDayOfMonthStr = `${todayStr.slice(0, 8)}01`;
+    const currentFY = getCurrentIndianFY(now);
+    const [dashboardPeriod, setDashboardPeriod] = useState('financial_year');
+    const [customFromDate, setCustomFromDate] = useState(firstDayOfMonthStr);
+    const [customToDate, setCustomToDate] = useState(todayStr);
 
     useEffect(() => {
         const syncSavedSelection = (event) => {
@@ -213,8 +250,19 @@ const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
 
     const txRows = Array.isArray(transactionsQuery.data) ? transactionsQuery.data : [];
     const contactsCount = peopleQuery.data ?? summaryPeopleCount;
-    const income = isSwitchingAccount ? null : sumFinancialActivity(reconcileFinancialActivity('income', incomeQuery.data, txRows)) ?? summaryIncome;
-    const expenses = isSwitchingAccount ? null : sumFinancialActivity(reconcileFinancialActivity('expense', expenseQuery.data, txRows)) ?? summaryExpenses;
+    const reconciledIncome = reconcileFinancialActivity('income', incomeQuery.data, txRows);
+    const reconciledExpenses = reconcileFinancialActivity('expense', expenseQuery.data, txRows);
+    const filteredIncomeRows = Array.isArray(reconciledIncome)
+        ? reconciledIncome.filter(row => isDateInDashboardPeriod(row.date, dashboardPeriod, customFromDate, customToDate))
+        : undefined;
+    const filteredExpenseRows = Array.isArray(reconciledExpenses)
+        ? reconciledExpenses.filter(row => isDateInDashboardPeriod(row.date, dashboardPeriod, customFromDate, customToDate))
+        : undefined;
+    const filteredTxRows = txRows.filter(tx =>
+        isDateInDashboardPeriod(tx?.date || tx?.created_at || tx?.transaction_date, dashboardPeriod, customFromDate, customToDate)
+    );
+    const income = isSwitchingAccount ? null : sumFinancialActivity(filteredIncomeRows) ?? summaryIncome;
+    const expenses = isSwitchingAccount ? null : sumFinancialActivity(filteredExpenseRows) ?? summaryExpenses;
     const balance = income == null || expenses == null ? null : income - expenses;
     const activeInvestments = investmentQuery.data?.filter(record =>
         !['closed', 'sold', 'inactive'].includes(String(record.status ?? '').trim().toLowerCase()),
@@ -288,16 +336,57 @@ const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
                     <h1>{t('booksConsole', 'Books Console')}</h1>
                     <p>{t('booksSubtitle', 'Monitor your personal finance & operational intelligence suite.')}</p>
                 </div>
-                <div className="dashboard-header-actions">
-                    <div className="dashboard-search-wrapper">
-                        <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
-                        <input
-                            type="text"
-                            placeholder={t('findModulesPlaceholder', 'Find modules, assets...')}
-                            className="dashboard-search-input"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
+                <div className="dashboard-header-actions books-header-actions">
+                    <div className="books-period-controls">
+                        <div className="books-period-switcher" role="group" aria-label="Dashboard date range">
+                            {[
+                                { id: 'today', label: t('today', 'Today') },
+                                { id: 'this_month', label: t('thisMonth', 'This Month') },
+                                { id: 'financial_year', label: currentFY.label },
+                                { id: 'all_time', label: t('allTime', 'All Time') },
+                                { id: 'custom', label: t('calendar', 'Calendar'), icon: Calendar },
+                            ].map(p => {
+                                const isSelected = dashboardPeriod === p.id;
+                                const IconComponent = p.icon;
+                                return (
+                                    <button
+                                        key={p.id}
+                                        type="button"
+                                        aria-pressed={isSelected}
+                                        onClick={() => setDashboardPeriod(p.id)}
+                                        className={`books-period-btn ${isSelected ? 'active' : ''}`}
+                                    >
+                                        {IconComponent && <IconComponent size={13} color={isSelected ? 'white' : '#64748B'} />}
+                                        {p.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {dashboardPeriod === 'custom' && (
+                            <div className="books-custom-range">
+                                <Calendar size={13} color="#1B6B3A" />
+                                <span className="books-custom-range-label">From:</span>
+                                <input
+                                    type="date"
+                                    aria-label="From date"
+                                    value={customFromDate}
+                                    max={customToDate || todayStr}
+                                    onChange={(e) => setCustomFromDate(e.target.value)}
+                                    className="books-custom-date-input"
+                                />
+                                <span className="books-custom-range-label">To:</span>
+                                <input
+                                    type="date"
+                                    aria-label="To date"
+                                    value={customToDate}
+                                    min={customFromDate || undefined}
+                                    max={todayStr}
+                                    onChange={(e) => setCustomToDate(e.target.value)}
+                                    className="books-custom-date-input"
+                                />
+                            </div>
+                        )}
                     </div>
 
                     <button
@@ -341,25 +430,25 @@ const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
                                 position: 'relative'
                             }}
                         >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.4rem', marginBottom: '0.25rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.453rem', marginBottom: '0.453rem' }}>
                                 <h3
                                     style={{
-                                        fontSize: '0.72rem',
-                                        fontWeight: '800',
+                                        fontSize: '0.77rem',
+                                        fontWeight: '700',
                                         color: '#64748B',
                                         textTransform: 'uppercase',
                                         letterSpacing: '0.04em',
                                         margin: 0,
-                                        lineHeight: 1.2
+                                        lineHeight: 1.25
                                     }}
                                 >
                                     {stat.label}
                                 </h3>
                                 <div
                                     style={{
-                                        width: '26px',
-                                        height: '26px',
-                                        borderRadius: '50%',
+                                        width: '36px',
+                                        height: '36px',
+                                        borderRadius: '10px',
                                         background: `${stat.color}15`,
                                         display: 'flex',
                                         alignItems: 'center',
@@ -368,16 +457,16 @@ const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
                                         flexShrink: 0
                                     }}
                                 >
-                                    <stat.icon size={14} strokeWidth={2.5} />
+                                    <stat.icon size={18} strokeWidth={2.2} />
                                 </div>
                             </div>
 
                             <h2
                                 style={{
-                                    fontSize: '1.25rem',
-                                    fontWeight: '900',
-                                    color: '#0F172A',
-                                    letterSpacing: '-0.5px',
+                                    fontSize: '1.359rem',
+                                    fontWeight: '800',
+                                    color: '#1E293B',
+                                    letterSpacing: '-0.02em',
                                     margin: 0,
                                     lineHeight: 1.2,
                                     whiteSpace: 'nowrap',
@@ -391,66 +480,53 @@ const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
                     ))}
                 </div>
 
-                <div style={{ marginTop: '1.133rem', marginBottom: '0.68rem' }}>
+                <div style={{ marginTop: '0.453rem', marginBottom: '0.68rem' }}>
                     <h2 className="dashboard-quick-actions-title" data-tour="books-dashboard-shortcuts">
                         {t('quickActionCenter', 'Quick Action Center')}
                     </h2>
 
                     {(() => {
-                        const q = searchTerm.trim().toLowerCase();
-                        const visibleShortcuts = MASTER_SHORTCUTS
-                            .filter(s => savedShortcuts.includes(s.id))
-                            .filter(s => !q || s.label.toLowerCase().includes(q));
+                        const visibleShortcuts = MASTER_SHORTCUTS.filter(s => savedShortcuts.includes(s.id));
 
                         return (
-                            <>
-                                {q && visibleShortcuts.length === 0 ? (
-                                    <div style={{ padding: '1.359rem 0', color: '#94A3B8', fontSize: '0.816rem', fontWeight: 600 }}>
-                                        {t('noMatchingModules', 'No matching modules found.')}
-                                    </div>
-                                ) : (
-                                    <div className="dashboard-shortcuts-container">
-                                        {visibleShortcuts.map(shortcut => {
-                                            const Icon = shortcut.icon;
-                                            return (
-                                                <button
-                                                    key={shortcut.id}
-                                                    onClick={() => handleShortcutClick(shortcut)}
-                                                    className="dashboard-shortcut-btn"
-                                                    style={{ '--shortcut-color': shortcut.color }}
-                                                >
-                                                    <div
-                                                        className="dashboard-shortcut-btn-icon-wrapper"
-                                                        style={{
-                                                            background: `${shortcut.color}12`,
-                                                            color: shortcut.color
-                                                        }}
-                                                    >
-                                                        <Icon size={16} strokeWidth={2.5} />
-                                                    </div>
-                                                    <span className="dashboard-shortcut-btn-label">{t(shortcut.id, shortcut.label)}</span>
-                                                </button>
-                                            );
-                                        })}
-
-                                        {!q && (
-                                            <button
-                                                onClick={openShortcuts}
-                                                className="dashboard-manage-shortcuts-btn"
+                            <div className="dashboard-shortcuts-container">
+                                {visibleShortcuts.map(shortcut => {
+                                    const Icon = shortcut.icon;
+                                    return (
+                                        <button
+                                            key={shortcut.id}
+                                            onClick={() => handleShortcutClick(shortcut)}
+                                            className="dashboard-shortcut-btn"
+                                            style={{ '--shortcut-color': shortcut.color }}
+                                        >
+                                            <div
+                                                className="dashboard-shortcut-btn-icon-wrapper"
+                                                style={{
+                                                    background: `${shortcut.color}12`,
+                                                    color: shortcut.color
+                                                }}
                                             >
-                                                <Plus size={16} strokeWidth={2.5} />
-                                                <span style={{ fontWeight: '750', fontSize: '0.816rem' }}>Manage Shortcuts</span>
-                                            </button>
-                                        )}
-                                    </div>
-                                )}
-                            </>
+                                                <Icon size={16} strokeWidth={2.5} />
+                                            </div>
+                                            <span className="dashboard-shortcut-btn-label">{t(shortcut.id, shortcut.label)}</span>
+                                        </button>
+                                    );
+                                })}
+
+                                <button
+                                    onClick={openShortcuts}
+                                    className="dashboard-manage-shortcuts-btn"
+                                >
+                                    <Plus size={16} strokeWidth={2.5} />
+                                    <span style={{ fontWeight: '750', fontSize: '0.816rem' }}>Manage Shortcuts</span>
+                                </button>
+                            </div>
                         );
                     })()}
                 </div>
 
                 {/* Financial Insights Section */}
-                <div style={{ marginTop: '1.133rem' }}>
+                <div style={{ marginTop: '1.359rem' }}>
                     <div
                         style={{
                             display: 'flex',
@@ -494,7 +570,7 @@ const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
                     <div data-tour="report-finance-analytics">
                         <AnalyticsSection
                             currencySymbol={currency?.symbol}
-                            transactions={txRows}
+                            transactions={filteredTxRows}
                             dataAvailable={Array.isArray(transactionsQuery.data)}
                             isLoading={transactionsQuery.isLoading}
                             isFetching={transactionsQuery.isFetching}
@@ -513,7 +589,7 @@ const AccountBooksDashboard = ({ uid, isSwitchingAccount }) => {
                 </div>
 
                 {/* Main Content Grid */}
-                <div style={{ marginTop: '0.906rem', width: '100%' }}>
+                <div style={{ marginTop: '1.359rem', width: '100%' }}>
                     {/* Goal Targets Widget */}
                     <div style={{ background: 'white', padding: '1.042rem', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: '100%', boxSizing: 'border-box' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.77rem' }}>

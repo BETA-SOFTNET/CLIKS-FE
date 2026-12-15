@@ -137,22 +137,12 @@ const BusinessReferral = () => {
             <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.133rem' }}>
                 <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.272rem' }}>
-                        <div style={{ 
-                            width: '40px', 
-                            height: '40px', 
-                            borderRadius: '12px', 
-                            background: 'linear-gradient(135deg, #064E3B 0%, #047857 100%)', 
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            justifyContent: 'center', 
-                            color: 'white',
-                            boxShadow: '0 8px 16px rgba(6, 78, 59, 0.2)'
-                        }}>
+                        <div className="cliks-header-icon">
                             <Gift size={22} />
                         </div>
-                        <h1 style={{ fontSize: '1.677rem', fontWeight: '850', color: '#1E293B', letterSpacing: '-0.02em', margin: 0 }}>Refer. Grow. Earn Premium.</h1>
+                        <h1 className="cliks-page-title">Refer. Grow. Earn Premium.</h1>
                     </div>
-                    <p style={{ color: '#64748B', fontSize: '0.861rem', fontWeight: '500', margin: 0 }}>
+                    <p className="cliks-page-subtitle">
                         Refer a business owner → They join Cliks → They become active → You both earn rewards.
                     </p>
                 </div>

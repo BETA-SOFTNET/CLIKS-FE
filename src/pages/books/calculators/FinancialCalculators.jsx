@@ -24,33 +24,22 @@ const FinancialCalculators = () => {
     }, [activeCategory, searchTerm]);
 
     return (
-        <div className="content-wrapper" style={{ paddingTop: '1.5rem', paddingBottom: '4rem' }}>
+        <div className="cliks-page" style={{ paddingBottom: '4rem' }}>
             {/* Page Heading */}
-            <div style={{ marginBottom: '1.35rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.35rem' }}>
-                    <div
-                        style={{
-                            width: 40,
-                            height: 40,
-                            borderRadius: '11px',
-                            background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: '#FFFFFF',
-                            boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)',
-                            flexShrink: 0,
-                        }}
-                    >
-                        <Calculator size={20} />
+            <div className="cliks-responsive-header">
+                <div>
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon">
+                            <Calculator size={22} />
+                        </div>
+                        <h1 className="cliks-page-title">
+                            Falc
+                        </h1>
                     </div>
-                    <h1 style={{ fontSize: '1.5rem', fontWeight: 850, color: 'var(--text-main, #0F172A)', margin: 0 }}>
-                        Falc
-                    </h1>
+                    <p className="cliks-page-subtitle">
+                        Calculate, compare and plan your personal finances.
+                    </p>
                 </div>
-                <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-muted, #64748B)', fontWeight: 500 }}>
-                    Calculate, compare and plan your personal finances.
-                </p>
             </div>
 
             {/* Search */}
@@ -77,23 +66,9 @@ const FinancialCalculators = () => {
             <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '1.35rem' }}>
                 <div
                     ref={tabsBarRef}
-                    className="hide-scrollbar"
+                    className="cliks-tabs-bar"
                     role="tablist"
                     aria-label="Calculator Categories"
-                    style={{
-                        display: 'inline-flex',
-                        flexWrap: 'nowrap',
-                        gap: '4px',
-                        background: 'var(--bg-muted, #F1F5F9)',
-                        padding: '4px',
-                        borderRadius: '11px',
-                        border: '1px solid var(--border-color, #E2E8F0)',
-                        overflowX: 'auto',
-                        overflowY: 'hidden',
-                        scrollbarWidth: 'none',
-                        msOverflowStyle: 'none',
-                        maxWidth: '100%',
-                    }}
                 >
                     {CALCULATOR_CATEGORIES.map((cat) => {
                         const active = activeCategory === cat.id;
@@ -104,20 +79,8 @@ const FinancialCalculators = () => {
                                 type="button"
                                 role="tab"
                                 aria-selected={active}
+                                className={`cliks-tab-btn${active ? ' active' : ''}`}
                                 onClick={() => setActiveCategory(cat.id)}
-                                style={{
-                                    padding: '0.42rem 0.9rem',
-                                    borderRadius: '8px',
-                                    border: 'none',
-                                    background: active ? '#1B6B3A' : 'transparent',
-                                    color: active ? '#FFFFFF' : 'var(--text-muted, #64748B)',
-                                    fontWeight: 800,
-                                    fontSize: '0.78rem',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.15s ease',
-                                    whiteSpace: 'nowrap',
-                                    flexShrink: 0,
-                                }}
                             >
                                 {cat.label}
                             </button>

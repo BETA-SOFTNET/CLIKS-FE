@@ -197,14 +197,14 @@ const TaxDeductions = () => {
   };
 
   return (
-    <div style={{ padding: '1.812rem', maxWidth: '1000px', margin: '0 auto', fontFamily: "'Inter', sans-serif" }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.812rem', flexWrap: 'wrap', gap: '0.906rem' }}>
+    <div className="cliks-page" style={{ maxWidth: '1100px', margin: '0 auto' }}>
+      <div className="cliks-responsive-header">
         <div>
-          <div data-tour="tax-deductions-heading" style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.453rem', width: 'fit-content' }}>
-            <div style={{ width: 42, height: 42, borderRadius: '12px', background: '#FEE2E2', color: '#EF4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><ShieldCheck size={24} /></div>
-            <h1 style={{ fontSize: '1.586rem', fontWeight: 900, color: '#0F172A', margin: 0 }}>Tax & Deductions</h1>
+          <div data-tour="tax-deductions-heading" className="cliks-page-title-row" style={{ width: 'fit-content' }}>
+            <div className="cliks-header-icon" style={{ '--cliks-header-icon-bg': '#FEE2E2', color: '#EF4444', boxShadow: '0 8px 16px rgba(239, 68, 68, 0.14)' }}><ShieldCheck size={22} /></div>
+            <h1 className="cliks-page-title">Tax & Deductions</h1>
           </div>
-          <p style={{ color: '#64748B', fontSize: '0.861rem', margin: 0 }}>Calculate and manage your annual tax liability</p>
+          <p className="cliks-page-subtitle">Calculate and manage your annual tax liability</p>
         </div>
         <div style={{ display: 'flex', gap: '0.906rem', flexWrap: 'wrap' }}>
             <select

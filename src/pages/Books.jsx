@@ -332,24 +332,26 @@ const Books = () => {
         : REPORT_CATEGORIES.filter((c) => c.id === activeCategory);
 
     return (
-        <div className="content-wrapper financial-reports-page" style={{ paddingTop: '1.5rem', paddingBottom: '4rem' }}>
+        <div className="cliks-page financial-reports-page" style={{ paddingBottom: '4rem' }}>
             {/* Heading and Subheading */}
-            <div style={{ marginBottom: '1.5rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.4rem' }}>
-                    <div style={{ width: '40px', height: '40px', borderRadius: '11px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)', flexShrink: 0 }}>
-                        <BarChart3 size={20} />
+            <div className="cliks-responsive-header">
+                <div>
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon">
+                            <BarChart3 size={22} />
+                        </div>
+                        <h1 className="cliks-page-title">
+                            Financial Reports
+                        </h1>
                     </div>
-                    <h1 style={{ fontSize: '1.5rem', fontWeight: 850, color: 'var(--text-main, #0F172A)', letterSpacing: '-0.02em', margin: 0 }}>
-                        Financial Reports
-                    </h1>
+                    <p className="cliks-page-subtitle">
+                        Comprehensive insights into your personal finances, spending, savings, investments and financial commitments.
+                    </p>
                 </div>
-                <p style={{ color: 'var(--text-muted, #64748B)', fontSize: '0.86rem', fontWeight: 500, margin: 0 }}>
-                    Comprehensive insights into your personal finances, spending, savings, investments and financial commitments.
-                </p>
             </div>
 
             {(incomeQuery.isError || expensesQuery.isError || transactionsQuery.isError) && (
-                <p role="status" style={{ color: '#92400E', fontSize: '0.75rem', marginBottom: '0.75rem' }}>
+                <p role="status" className="cliks-alert-banner cliks-alert-warning">
                     Could not refresh financial activity. Values may be from the last successful load or unconfirmed zeros.
                 </p>
             )}
@@ -398,7 +400,7 @@ const Books = () => {
             </div>
 
             {/* Category Navigation Tabs */}
-            <div ref={tabsBarRef} className="financial-tabs-bar hide-scrollbar" role="tablist" aria-label="Report Categories">
+            <div ref={tabsBarRef} className="cliks-tabs-bar financial-tabs-bar" role="tablist" aria-label="Report Categories" style={{ marginBottom: '1.75rem' }}>
                 {REPORT_CATEGORIES.map((cat) => {
                     const TabIcon = cat.icon;
                     const active = activeCategory === cat.id;
@@ -410,7 +412,7 @@ const Books = () => {
                             role="tab"
                             aria-selected={active}
                             onClick={() => setActiveCategory(cat.id)}
-                            className={`financial-tab-btn${active ? ' active' : ''}`}
+                            className={`cliks-tab-btn${active ? ' active' : ''}`}
                         >
                             <TabIcon size={15} />
                             <span>{cat.label}</span>

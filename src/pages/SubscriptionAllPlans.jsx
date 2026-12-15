@@ -105,20 +105,18 @@ export default function SubscriptionAllPlans() {
                                             Yearly
                                         </button>
                                     </div>
-                                    <div className="all-plans-th-meta">Price per month</div>
                                 </th>
                                 {individualPlans.map((plan) => {
-                                    const displayedMonthly = billingInterval === 'monthly'
-                                        ? (plan.referenceMonthly ?? plan.monthly)
-                                        : plan.monthly;
+                                    const displayedPrice = billingInterval === 'monthly'
+                                        ? plan.monthly
+                                        : (plan.priceAnnually ?? 0);
                                     return (
                                         <th key={plan.name} scope="col" className="all-plans-th-plan">
                                             <div className="all-plans-plan-name" style={{ color: plan.color }}>
                                                 {displayPlan(plan.name)}
                                             </div>
                                             <div className="all-plans-plan-price">
-                                                <strong>{formatCurrency(displayedMonthly)}</strong>
-                                                <span> / mo</span>
+                                                <strong>{formatCurrency(displayedPrice)}</strong>
                                             </div>
                                         </th>
                                     );

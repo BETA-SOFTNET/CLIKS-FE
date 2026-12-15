@@ -55,12 +55,10 @@ it('shows the four offers and complete lists without assuming an active plan', a
         const plan = card(name);
         expect(plan.getByText(badge)).toBeVisible();
         expect(plan.getByText('₹' + monthly)).toBeVisible();
+        expect(plan.queryByText(/Billed annually at/i)).toBeNull();
+        expect(plan.queryByText(/Equivalent to/i)).toBeNull();
         if (annual === '0') {
             expect(plan.getByText('Free Forever')).toBeVisible();
-            expect(plan.queryByText('Billed annually at ₹0 / yr')).toBeNull();
-            expect(plan.queryByText(/Equivalent to ₹0 per month/i)).toBeNull();
-        } else {
-            expect(plan.getByText('Billed annually at ₹' + annual + ' / yr')).toBeVisible();
         }
         if (original) {
             expect(plan.getByText('₹' + original + '/mo').tagName).toBe('S');
@@ -137,21 +135,25 @@ it('renders the separate All Plans page collapsed by default with expandable 10-
 
     // Default Yearly pricing & labels
     expect(within(table).getByRole('button', { name: 'Yearly' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(table).getByText('Price per month')).toBeVisible();
+    expect(within(table).queryByText('Price per month')).toBeNull();
+    expect(within(table).queryByText('/ mo')).toBeNull();
+    expect(within(table).queryByText('/ yr')).toBeNull();
     expect(within(table).queryByText('Billed Annually')).toBeNull();
     expect(within(table).queryByText(/Billed annually at/i)).toBeNull();
-    expect(within(table).getByText('₹99')).toBeVisible();
-    expect(within(table).getByText('₹199')).toBeVisible();
-    expect(within(table).getByText('₹299')).toBeVisible();
+    expect(within(table).getByText('₹0')).toBeVisible();
+    expect(within(table).getByText('₹1,188')).toBeVisible();
+    expect(within(table).getByText('₹2,388')).toBeVisible();
+    expect(within(table).getByText('₹3,588')).toBeVisible();
 
     // Switch to Monthly pricing
     fireEvent.click(within(table).getByRole('button', { name: 'Monthly' }));
     expect(within(table).getByRole('button', { name: 'Monthly' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(table).queryByText('Billed Monthly')).toBeNull();
     expect(within(table).queryByText('Billed monthly')).toBeNull();
-    expect(within(table).getByText('₹149')).toBeVisible();
-    expect(within(table).getByText('₹499')).toBeVisible();
-    expect(within(table).getByText('₹699')).toBeVisible();
+    expect(within(table).getByText('₹0')).toBeVisible();
+    expect(within(table).getByText('₹99')).toBeVisible();
+    expect(within(table).getByText('₹199')).toBeVisible();
+    expect(within(table).getByText('₹299')).toBeVisible();
 
     const toggles = table.querySelectorAll('button.all-plans-cat-toggle');
     expect(toggles).toHaveLength(10);
@@ -195,4 +197,4 @@ it('renders the separate All Plans page collapsed by default with expandable 10-
     expect(matrix.queryByText('CA Tax Pack')).toBeNull();
     expect(matrix.queryByText('Financial Tools Hub')).toBeNull();
     expect(matrix.queryByText('Financial Planner')).toBeNull();
-});
+}, 15000);

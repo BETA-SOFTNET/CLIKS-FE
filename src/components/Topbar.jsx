@@ -390,7 +390,7 @@ const Topbar = ({ onToggleSidebar, onToggleAudit, onToggleToolbar, isToolbarOpen
                         <img src={logoPng} alt="CLIKS Logo" style={{ height: '75%', width: '75%', objectFit: 'contain' }} />
                     </div>
                     <span className="topbar-brand-text" style={{ color: '#ffffff', fontSize: '1.042rem', fontWeight: '700', letterSpacing: '0.4px' }}>
-                        CLIKS
+                        Cliks
                     </span>
                 </div>
             </div>

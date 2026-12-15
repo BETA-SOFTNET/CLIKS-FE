@@ -111,7 +111,6 @@ function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
                                         ? <s>{formatCurrency(plan.referenceMonthly)}/mo</s>
                                         : <b>Free Forever</b>}
                                     <div><strong>{formatCurrency(plan.monthly)}</strong> / mo</div>
-                                    <span>Billed annually at {formatCurrency(plan.priceAnnually)} / yr</span>
                                 </div>
                             )}
                             {current ? (

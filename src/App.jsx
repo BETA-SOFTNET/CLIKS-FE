@@ -6,6 +6,7 @@ import { ProtectedRoute } from './routes/ProtectedRoute';
 import { ErrorBoundary } from './components/common';
 import AuditorLayout from './layouts/AuditorLayout';
 import Landing from './pages/Landing';
+import PrivacyPolicy from './pages/PrivacyPolicy';
 import { STORAGE_PATH } from './components/StorageCard';
 
 
@@ -227,6 +228,8 @@ function AppContent() {
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<Landing />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+        <Route path="/subscription" element={<Suspense fallback={null}><Subscription /></Suspense>} />
         <Route path="/join" element={
           <Suspense fallback={<PageLoader />}>
             <Join />

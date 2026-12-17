@@ -82,44 +82,6 @@ const measureTightContentRect = (target, highlightFullContainer = false) => {
     };
 };
 
-const getScrimPanels = (holes, viewportWidth, viewportHeight) => {
-    const xs = new Set([0, viewportWidth]);
-    const ys = new Set([0, viewportHeight]);
-
-    holes.forEach((hole) => {
-        xs.add(Math.max(0, Math.min(viewportWidth, hole.left)));
-        xs.add(Math.max(0, Math.min(viewportWidth, hole.left + hole.width)));
-        ys.add(Math.max(0, Math.min(viewportHeight, hole.top)));
-        ys.add(Math.max(0, Math.min(viewportHeight, hole.top + hole.height)));
-    });
-
-    const xPoints = [...xs].sort((a, b) => a - b);
-    const yPoints = [...ys].sort((a, b) => a - b);
-    const panels = [];
-
-    for (let xIndex = 0; xIndex < xPoints.length - 1; xIndex += 1) {
-        for (let yIndex = 0; yIndex < yPoints.length - 1; yIndex += 1) {
-            const left = xPoints[xIndex];
-            const top = yPoints[yIndex];
-            const width = xPoints[xIndex + 1] - left;
-            const height = yPoints[yIndex + 1] - top;
-            const centerX = left + width / 2;
-            const centerY = top + height / 2;
-            const isHole = holes.some((hole) =>
-                centerX >= hole.left &&
-                centerX <= hole.left + hole.width &&
-                centerY >= hole.top &&
-                centerY <= hole.top + hole.height
-            );
-
-            if (width > 0 && height > 0 && !isHole) {
-                panels.push({ left, top, width, height });
-            }
-        }
-    }
-
-    return panels;
-};
 
 /**
  * Lightweight, accessible spotlight tour overlay with automatic viewport clamping,

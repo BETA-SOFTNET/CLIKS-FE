@@ -105,8 +105,8 @@ const Rewards = () => {
                         <Gift size={20} />
                     </div>
                     <div>
-                        <h1 style={{ fontSize: '1.359rem', fontWeight: '850', color: '#0F172A', letterSpacing: '-0.02em', margin: 0 }}>{t('rewardsOffers', 'Rewards & Offers')}</h1>
-                        <p style={{ color: '#64748B', fontSize: '0.748rem', fontWeight: '500', margin: '0.091rem 0 0 0' }}>{t('rewardsSubtitle', 'Unlock special platform deals, discounts, and premium tier unlocks.')}</p>
+                        <h1 className="cliks-page-title">{t('rewardsOffers', 'Rewards & Offers')}</h1>
+                        <p className="cliks-page-subtitle" style={{ margin: '0.181rem 0 0 0' }}>{t('rewardsSubtitle', 'Unlock special platform deals, discounts, and premium tier unlocks.')}</p>
                     </div>
                 </div>
             </div>

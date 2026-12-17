@@ -1,3 +1,6 @@
+import { useSearchParams } from 'react-router-dom';
+import MyPlans from '../books/MyPlans';
+import { useCurrency } from '../../context';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
@@ -26,12 +29,13 @@ import '../../App.css';
 import './financial-plan-responsive.css';
 
 const FinancialPlan = () => {
+    const [searchParams, setSearchParams] = useSearchParams();
+    const plannerTab = searchParams.get('tab') === 'my-plans' ? 'my-plans' : 'payments';
+    const { currency, formatCurrency } = useCurrency();
     const queryClient = useQueryClient();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [activeFilter, setActiveFilter] = useState('ALL'); // ALL, SEND, RECEIVE
-    const filterType = activeFilter;
-    const setFilterType = setActiveFilter;
 
     const [formData, setFormData] = useState({
         person_id: '',
@@ -44,7 +48,7 @@ const FinancialPlan = () => {
     });
 
     // Queries
-    const { data: plans = [], isLoading } = useQuery({
+    const { data: plans = [], isLoading, isError } = useQuery({
         queryKey: ['planned-payments'],
         queryFn: async () => {
             const res = await plannedPaymentsService.getPayments();
@@ -194,44 +198,72 @@ const FinancialPlan = () => {
     }, [plans, searchTerm, activeFilter]);
 
     return (
-        <div className="planner-page-container" style={{ padding: '1.133rem 2.266rem 5.5rem 2.266rem', background: '#F8FAFC', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
+        <div className="cliks-page planner-page-container" style={plannerTab === 'my-plans'
+            ? { height: 'auto', minHeight: '100%', overflow: 'visible', paddingBottom: '1rem' }
+            : { paddingBottom: '5.5rem' }}>
             {/* Header */}
-            <div className="planner-header-wrapper" style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.359rem' }}>
+            <div className="cliks-responsive-header planner-header-wrapper">
                 <div data-tour="planner-header" className="planner-header-text">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.68rem' }}>
-                        <div className="planner-header-icon-box" style={{ width: '42px', height: '42px', minWidth: '42px', minHeight: '42px', borderRadius: '14px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)', flexShrink: 0 }}>
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon planner-header-icon-box">
                             <CalendarIcon size={22} />
                         </div>
-                        <h1 style={{ fontSize: '1.812rem', fontWeight: '850', color: '#064E3B', letterSpacing: '-0.02em' }}>Payment Planner</h1>
+                        <h1 className="cliks-page-title">Planner</h1>
                     </div>
-                    <p style={{ color: '#475569', fontSize: '0.952rem', fontWeight: '500' }}>Schedule and manage upcoming transfers and collections with ease.</p>
+                    {plannerTab === 'payments' && <p className="cliks-page-subtitle">Schedule and manage upcoming transfers and collections with ease.</p>}
                 </div>
-                <button 
-                    data-tour="planner-actions"
-                    onClick={() => setIsModalOpen(true)}
-                    className="planner-schedule-btn"
-                    style={{ 
-                        display: 'flex', alignItems: 'center', gap: '0.544rem', 
-                        padding: '0.77rem 1.586rem', borderRadius: '14px', 
-                        background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', color: 'white', border: 'none', 
-                        fontWeight: '700', cursor: 'pointer',
-                        boxShadow: '0 10px 20px rgba(27, 107, 58, 0.25)',
-                        transition: 'transform 0.2s'
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
-                    onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-                >
-                    <Plus size={20} />
-                    Schedule Payment
-                </button>
+                {plannerTab === 'payments' && (
+                    <div style={{ display: 'flex', gap: '0.68rem' }}>
+                        <button
+                            data-tour="planner-actions"
+                            onClick={() => setIsModalOpen(true)}
+                            className="cliks-btn-primary planner-schedule-btn"
+                        >
+                            <Plus size={18} strokeWidth={2.5} />
+                            Schedule Payment
+                        </button>
+                    </div>
+                )}
             </div>
 
+            {/* Segmented Navigation Tabs */}
+            <div style={{ marginBottom: '1.25rem', flexShrink: 0 }}>
+                <div
+                    role="tablist"
+                    aria-label="Planner Sections"
+                    className="cliks-tabs-bar"
+                >
+                    {[
+                        { id: 'payments', label: 'Payment Planner' },
+                        { id: 'my-plans', label: 'My Plans' },
+                    ].map((tab) => {
+                        const active = plannerTab === tab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={active}
+                                className={`cliks-tab-btn${active ? ' active' : ''}`}
+                                onClick={() => setSearchParams(tab.id === 'payments' ? {} : { tab: tab.id })}
+                            >
+                                {tab.label}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {plannerTab === 'my-plans' ? (
+                <MyPlans />
+            ) : (
+            <>
             {/* Quick Stats */}
             <div className="planner-stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1.133rem', marginBottom: '1.812rem' }}>
                 {[
                     { label: 'Total Scheduled', value: stats.totalScheduled, icon: CalendarIcon, color: '#1B6B3A', bg: '#DCF2E4' },
-                    { label: 'Total sended', value: `₹${stats.toSend.toLocaleString()}`, icon: ArrowUpRight, color: '#EF4444', bg: '#FEE2E2' },
-                    { label: 'Total received', value: `₹${stats.toReceive.toLocaleString()}`, icon: ArrowDownRight, color: '#10B981', bg: '#D1FAE5' },
+                    { label: 'Total sended', value: formatCurrency(stats.toSend), icon: ArrowUpRight, color: '#EF4444', bg: '#FEE2E2' },
+                    { label: 'Total received', value: formatCurrency(stats.toReceive), icon: ArrowDownRight, color: '#10B981', bg: '#D1FAE5' },
                     { label: 'Pending Task', value: stats.pendingCount, icon: Clock, color: '#F59E0B', bg: '#FEF3C7' }
                 ].map((stat, idx) => (
                     <div key={idx} className="planner-stat-card" style={{ background: 'white', padding: '1.133rem', borderRadius: '20px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -380,6 +412,7 @@ const FinancialPlan = () => {
                 </div>
 
                 <div style={{ flex: 1, overflowY: 'auto', padding: '0.906rem' }}>
+                    {isError && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', fontSize: '0.75rem' }}>Could not refresh payments. Values may be from the last successful load or unconfirmed zeros.</p>}
                     {isLoading ? (
                         <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Loader2 className="animate-spin" color="#1B6B3A" /></div>
                     ) : filteredPlans.length === 0 ? (
@@ -398,7 +431,6 @@ const FinancialPlan = () => {
                                 const displayTitle = plan.referenceName || plan.name || 'Untitled Plan';
                                 const displayDate = plan.scheduledDate || plan.due_date;
                                 const statusText = (plan.status || 'PENDING').toUpperCase();
-                                const formattedAmount = parseFloat(plan.amount || 0).toLocaleString();
 
                                 return (
                                 <div key={plan.id} className="planner-list-item" style={{ padding: '1.133rem', background: '#F8FAFC', borderRadius: '20px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -437,7 +469,7 @@ const FinancialPlan = () => {
                                         <div className="planner-item-amount-box">
                                             <p style={{ margin: 0, fontSize: '0.634rem', fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase' }}>Amount</p>
                                             <h4 style={{ margin: '0.091rem 0 0 0', fontSize: '1.133rem', fontWeight: '900', color: isSend ? '#E11D48' : '#10B981' }}>
-                                                ₹{formattedAmount}
+                                                {formatCurrency(plan.amount)}
                                             </h4>
                                         </div>
                                         <div className="planner-item-actions" style={{ display: 'flex', gap: '0.453rem' }}>
@@ -571,7 +603,7 @@ const FinancialPlan = () => {
 
                                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                                         <div>
-                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Amount (₹)</label>
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Amount ({currency.symbol})</label>
                                             <input 
                                                 required 
                                                 type="number" 
@@ -627,6 +659,8 @@ const FinancialPlan = () => {
                     )}
                 </AnimatePresence>,
                 document.body
+            )}
+            </>
             )}
         </div>
     );

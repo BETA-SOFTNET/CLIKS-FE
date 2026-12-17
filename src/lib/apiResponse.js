@@ -24,3 +24,13 @@ export function unwrapApiData(res) {
     }
     return res;
 }
+
+export function confirmApiResponse(response) {
+    const failed = [response, response?.data].find(value => value?.success === false);
+    if (failed) throw new Error(failed.message || 'The server rejected the update.');
+    return response;
+}
+
+export function unwrapApiUpdate(response) {
+    return unwrapApiData(confirmApiResponse(response));
+}

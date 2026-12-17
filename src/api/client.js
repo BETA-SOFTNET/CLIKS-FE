@@ -36,12 +36,12 @@ import { ApiError, normalizeError } from './errors';
 export function buildUrl(endpoint, params = null) {
     let baseUrl = API_BASE_URL;
     if (!baseUrl) {
-        if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+        if (import.meta.env.DEV && typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
             baseUrl = 'http://localhost:3000/api/v1';
         } else if (typeof window !== 'undefined') {
             baseUrl = `${window.location.origin}/api/v1`;
         } else {
-            baseUrl = 'http://localhost:3000/api/v1';
+            throw new Error('An API base URL is required outside the browser.');
         }
     }
     
@@ -144,9 +144,16 @@ async function request(endpoint, options = {}) {
         credentials: 'same-origin', // Include cookies for same-origin requests
     };
 
-    // Add body for non-GET requests
+    // Let the browser set the multipart boundary for file uploads.
     if (body && method !== 'GET') {
-        fetchOptions.body = JSON.stringify(body);
+        if (typeof FormData !== 'undefined' && body instanceof FormData) {
+            for (const key of Object.keys(requestHeaders)) {
+                if (key.toLowerCase() === 'content-type') delete requestHeaders[key];
+            }
+            fetchOptions.body = body;
+        } else {
+            fetchOptions.body = JSON.stringify(body);
+        }
     }
 
     let response;

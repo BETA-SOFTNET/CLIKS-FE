@@ -4,7 +4,7 @@ import {
   Map, Camera, Heart, Clock, FileText, ChevronRight, Check, X, Plane, Sparkles,
   Award, Briefcase, Smile, Tent, Trees, Sunset, Bike, GraduationCap, ArrowUpRight
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { financePlusService } from '../../services';
 
 // Categories list
@@ -72,94 +72,6 @@ const MoneyTracker = () => {
   }, []);
 
   // Pre-seed demo trackers if the database is completely empty
-  const handleSeedDemos = async () => {
-    const demos = [
-      {
-        category: 'Trips',
-        name: 'Goa Trip',
-        place: 'Goa, India',
-        date: '2026-11-12',
-        budget: 45000,
-        details: { hotel: 'Goa Beach Resort', flight: 'IndiGo 204' },
-        expenses: [
-          { name: 'Flight tickets', category: 'Travel', amount: 15000, date: '2026-11-12' },
-          { name: 'Hotel booking', category: 'Stay', amount: 18000, date: '2026-11-12' },
-          { name: 'Dinner at Shack', category: 'Food', amount: 3500, date: '2026-11-13' }
-        ],
-        locations: [
-          { name: 'Baga Beach', notes: 'Sunset views and shacks' },
-          { name: 'Aguada Fort', notes: 'Historical lighthouse' }
-        ],
-        timeline: [
-          { time: '10:00 AM', description: 'Boarded flight from Mumbai' },
-          { time: '02:00 PM', description: 'Checked into resort' }
-        ],
-        memories: [
-          { title: 'Sunset at shacks', note: 'Beautiful calm sunset with nice music.', date: '2026-11-12' }
-        ]
-      },
-      {
-        category: 'God Worship',
-        name: 'Tirupati Temple',
-        place: 'Tirupati, AP',
-        date: '2026-09-05',
-        budget: 15000,
-        details: { temple_name: 'Venkateswara Swamy', darshan_time: '08:00 AM', offerings: 'Laddus & Hair tonsure' },
-        expenses: [
-          { name: 'Special Entry Darshan ticket', category: 'Tickets', amount: 1200, date: '2026-09-05' },
-          { name: 'Accommodation', category: 'Accommodation', amount: 5000, date: '2026-09-04' },
-          { name: 'Laddu Prasad purchase', category: 'Offerings', amount: 800, date: '2026-09-05' }
-        ],
-        locations: [
-          { name: 'Alipiri Footpath', notes: 'Start point of walkway' },
-          { name: 'Tirumala Shrine', notes: 'Main deity location' }
-        ],
-        timeline: [
-          { time: '07:30 AM', description: 'Stood in the Special Entry queue' },
-          { time: '09:45 AM', description: 'Amazing darshan of Venkateswara Swamy' }
-        ],
-        memories: [
-          { title: 'Divine vibes', note: 'Felt an immense peace standing inside the sanctum.', date: '2026-09-05' }
-        ]
-      },
-      {
-        category: 'Work',
-        name: 'Bangalore Office Visit',
-        place: 'Bangalore, India',
-        date: '2026-08-10',
-        budget: 20000,
-        details: { company_name: 'TechCorp Solutions', client: 'RetailGroup Corp', hotel: 'Silicon Valley Suites' },
-        expenses: [
-          { name: 'Cab to Airport', category: 'Taxi', amount: 1500, date: '2026-08-10' },
-          { name: 'Hotel stay 2 nights', category: 'Hotel', amount: 9000, date: '2026-08-10' },
-          { name: 'Team lunch billing', category: 'Food', amount: 4800, date: '2026-08-11' }
-        ],
-        locations: [
-          { name: 'Bangalore Airport', notes: 'Arrival' },
-          { name: 'TechCorp HQ Office', notes: 'Main conference hall' }
-        ],
-        timeline: [
-          { time: '09:00 AM', description: 'Kickoff meeting with RetailGroup stakeholders' },
-          { time: '01:00 PM', description: 'Business working lunch' }
-        ],
-        memories: [
-          { title: 'Deal closed', note: 'Clients loved the new dashboard demo, contract extension is likely.', date: '2026-08-11' }
-        ]
-      }
-    ];
-
-    try {
-      setLoading(true);
-      for (const d of demos) {
-        await financePlusService.createMoneyTracker(d);
-      }
-      await loadTrackers();
-    } catch (err) {
-      console.error('Error seeding demos:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // Create custom field inputs handler
   const handleCustomFieldChange = (index, keyOrValue, val) => {
@@ -360,7 +272,7 @@ const MoneyTracker = () => {
         {/* 1. ACTIVE TRACKER STATE */}
         {/* ========================================================================= */}
         {activeTracker ? (
-          <motion.div
+          <Motion.div
             key="active-tracker"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
@@ -909,13 +821,13 @@ const MoneyTracker = () => {
               )}
 
             </div>
-          </motion.div>
+          </Motion.div>
         ) : (
           
           // =========================================================================
           // 2. LANDING PAGE STATE
           // =========================================================================
-          <motion.div
+          <Motion.div
             key="landing-dashboard"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -1071,7 +983,7 @@ const MoneyTracker = () => {
                 </div>
               </div>
             </div>
-          </motion.div>
+          </Motion.div>
         )}
       </AnimatePresence>
 
@@ -1081,7 +993,7 @@ const MoneyTracker = () => {
       <AnimatePresence>
         {selectedCategory && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(8px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <motion.div 
+            <Motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -1210,7 +1122,7 @@ const MoneyTracker = () => {
                   <Compass size={18} /> Initialize Tracker Ledger
                 </button>
               </form>
-            </motion.div>
+            </Motion.div>
           </div>
         )}
       </AnimatePresence>

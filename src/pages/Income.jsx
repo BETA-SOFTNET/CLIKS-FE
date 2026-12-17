@@ -1,7 +1,12 @@
+import { useCurrency } from '../context';
+import { isPostedActivity } from '../lib/financialActivity';
+import { useState } from 'react';
 import { TrendingUp, Plus, Calendar, PieChart, IndianRupee } from 'lucide-react';
 import '../App.css';
 import BookEntryFilters, { useBookEntryFilters } from '../components/BookEntryFilters';
 import BookEntriesTable from '../components/BookEntriesTable';
+import SourceEntriesTabPanel from './books/components/SourceEntriesTabPanel';
+import { useHorizontalTabScroll } from '../hooks/useHorizontalTabScroll';
 import useBookEntries from '../hooks/useBookEntries';
 import { openBookEntry, formatBookEntryAmount } from '../lib/bookEntry';
 
@@ -24,14 +29,19 @@ const IncomeStr = (props) => {
 };
 
 const Income = () => {
+    const [activeTab, setActiveTab] = useState('income');
+    const [isTabAddOpen, setIsTabAddOpen] = useState(false);
+    const { containerRef: tabsBarRef, registerTabRef } = useHorizontalTabScroll(activeTab);
+    const { currency } = useCurrency();
     const { data: incomeData, isLoading, isError, error, deleteEntry, isDeleting } = useBookEntries('income');
     const entries = incomeData ?? [];
+    const postedEntries = entries.filter(isPostedActivity);
     const dataUnavailable = isError && incomeData === undefined;
 
-    const totalIncome = dataUnavailable ? null : entries.reduce((sum, item) => sum + (item.amount ?? 0), 0);
+    const totalIncome = dataUnavailable ? null : postedEntries.reduce((sum, item) => sum + (item.amount ?? 0), 0);
     const recurringIncome = dataUnavailable
         ? null
-        : entries.filter(item => item.recurring).reduce((sum, item) => sum + (item.amount ?? 0), 0);
+        : postedEntries.filter(item => item.recurring).reduce((sum, item) => sum + (item.amount ?? 0), 0);
 
     // Compute month-over-month growth from real transaction dates if available
     const momIncomeGrowth = (() => {
@@ -44,9 +54,9 @@ const Income = () => {
 
         let thisMonthSum = 0;
         let lastMonthSum = 0;
-        entries.forEach(item => {
+        postedEntries.forEach(item => {
             if (!item.date) return;
-            const d = new Date(item.date);
+            const d = new Date(`${item.date.slice(0, 10)}T00:00:00`);
             if (isNaN(d.getTime())) return;
             if (d.getFullYear() === thisYear && d.getMonth() === thisMonth) {
                 thisMonthSum += item.amount ?? 0;
@@ -68,53 +78,65 @@ const Income = () => {
     const missingAmounts = entries.filter(entry => entry.amount === null).length;
     const filters = useBookEntryFilters(entries, item => item.title);
 
-    if (isLoading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '400px' }}>
-                <div className="animate-spin" style={{ width: '40px', height: '40px', border: '4px solid #DCF2E4', borderTopColor: '#1B6B3A', borderRadius: '50%' }} />
-            </div>
-        );
-    }
-
     return (
-        <div className="page-fade-in income-page">
-            <div className="dashboard-header">
+        <div className="page-fade-in cliks-page income-page">
+            <div className="cliks-responsive-header">
                 <div data-tour="income-header">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.363rem' }}>
-                        <div style={{ width: 40, height: 40, borderRadius: '12px', background: 'linear-gradient(135deg,#1B6B3A 0%,#064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
-                            <TrendingUp size={20} />
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon">
+                            <TrendingUp size={22} />
                         </div>
-                        <h1 style={{ margin: 0, fontSize: '1.586rem', fontWeight: 900, color: 'var(--text-main, #0F172A)', lineHeight: 1.1 }}>Income</h1>
+                        <h1 className="cliks-page-title">Income</h1>
                     </div>
-                    <p style={{ margin: 0, color: 'var(--text-muted, #64748B)', fontSize: '0.816rem', fontWeight: 500 }}>Track and manage your revenue streams</p>
+                    <p className="cliks-page-subtitle">Track and manage your revenue streams</p>
                 </div>
-                <button type="button" className="btn-primary" data-tour="income-record-button" onClick={() => openBookEntry('income')}>
-                    <Plus size={18} />
-                    <span>Record Income</span>
-                </button>
+                <div style={{ display: 'flex', gap: '0.68rem' }}>
+                    <button
+                        type="button"
+                        className="cliks-btn-primary"
+                        data-tour="income-record-button"
+                        onClick={() => {
+                            if (activeTab === 'income') {
+                                openBookEntry('income');
+                            } else {
+                                setIsTabAddOpen(true);
+                            }
+                        }}
+                    >
+                        <Plus size={18} strokeWidth={2.5} />
+                        <span>
+                            {activeTab === 'fixed-income'
+                                ? 'Add Fixed Income'
+                                : activeTab === 'additional-income'
+                                ? 'Add Additional Income'
+                                : 'Add Income'}
+                        </span>
+                    </button>
+                </div>
             </div>
 
-            <div className="content-wrapper">
-                {isError && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', marginBottom: '1rem' }}>{error?.message || 'Unable to load entries.'}</p>}
+            <div className="content-wrapper" style={{ padding: 0 }}>
+                {isLoading && <p role="status" className="cliks-alert-banner cliks-alert-status">Loading income...</p>}
+                {isError && <p role="alert" className="cliks-alert-banner cliks-alert-error">{error?.message || 'Unable to load entries.'}{dataUnavailable && ' Displayed totals are unconfirmed.'}</p>}
                 {/* Stats Grid */}
                 <div className="income-stats-grid">
                     <IncomeStr
                         label="Total Income"
-                        value={formatBookEntryAmount(dataUnavailable || (entries.length > 0 && missingAmounts === entries.length) ? null : totalIncome)}
+                        value={formatBookEntryAmount(dataUnavailable || (entries.length > 0 && missingAmounts === entries.length) ? 0 : (totalIncome ?? 0), currency.symbol)}
                         subtext={momIncomeGrowth}
                         icon={IndianRupee}
                         colorClass="icon-green"
                     />
                     <IncomeStr
                         label="Recurring Revenue"
-                        value={formatBookEntryAmount(dataUnavailable || (entries.some(entry => entry.recurring) && !entries.some(entry => entry.recurring && entry.amount !== null)) ? null : recurringIncome)}
+                        value={formatBookEntryAmount(dataUnavailable || (entries.some(entry => entry.recurring) && !entries.some(entry => entry.recurring && entry.amount !== null)) ? 0 : (recurringIncome ?? 0), currency.symbol)}
                         subtext="Monthly stable income"
                         icon={Calendar}
                         colorClass="icon-blue"
                     />
                     <IncomeStr
                         label="Active Sources"
-                        value={dataUnavailable ? '—' : entries.length}
+                        value={dataUnavailable ? 0 : entries.length}
                         subtext={dataUnavailable ? 'Unable to load categories' : `Across ${new Set(entries.map(i => i.category).filter(Boolean)).size} categories`}
                         icon={PieChart}
                         colorClass="icon-purple"
@@ -124,8 +146,51 @@ const Income = () => {
                 {/* Filters & Actions */}
                 <BookEntryFilters label="Search income sources..." categoryLabel="All categories" filters={filters} />
 
-                {/* Income Table */}
-                <BookEntriesTable type="income" entries={filters.visibleRecords} onDelete={deleteEntry} isDeleting={isDeleting} isError={dataUnavailable} />
+                {/* Compact Left-Aligned Segmented Tabs: Income, Fixed Income, Additional Income */}
+                <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '1.1rem' }}>
+                    <div
+                        ref={tabsBarRef}
+                        className="cliks-tabs-bar"
+                        role="tablist"
+                        aria-label="Income Sections"
+                    >
+                        {[
+                            { id: 'income', label: 'Income' },
+                            { id: 'fixed-income', label: 'Fixed Income' },
+                            { id: 'additional-income', label: 'Additional Income' },
+                        ].map((tab) => {
+                            const selected = activeTab === tab.id;
+                            return (
+                                <button
+                                    key={tab.id}
+                                    ref={registerTabRef(tab.id)}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={selected}
+                                    className={`cliks-tab-btn${selected ? ' active' : ''}`}
+                                    onClick={() => {
+                                        setActiveTab(tab.id);
+                                        setIsTabAddOpen(false);
+                                    }}
+                                >
+                                    {tab.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {/* Tab Content */}
+                {activeTab === 'fixed-income' || activeTab === 'additional-income' ? (
+                    <SourceEntriesTabPanel
+                        mode={activeTab}
+                        externalSearch={filters.searchTerm}
+                        isAddModalOpen={isTabAddOpen}
+                        onCloseAddModal={() => setIsTabAddOpen(false)}
+                    />
+                ) : (
+                    <BookEntriesTable type="income" entries={filters.visibleRecords} onDelete={deleteEntry} isDeleting={isDeleting} isError={dataUnavailable} />
+                )}
             </div>
 
             <style>{`

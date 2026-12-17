@@ -389,26 +389,34 @@ describe('Add Income and Add Expense synchronization', () => {
         expect(screen.queryByRole('dialog', { name: 'View ' + recordType + ' Details' })).not.toBeInTheDocument();
     }, 15000);
 
-    it('reports incomplete expense data and does not turn a missing amount into a zero amount', async () => {
+    it('shows a display-only zero and reports incomplete expense data', async () => {
         expensesService.getExpenses.mockResolvedValue([{ id: 'incomplete', date: '2026-11-30', amount: '' }]);
         renderWithProviders(<Expenses />);
-        expect(await screen.findByRole('status')).toHaveTextContent(/missing amounts are excluded from totals/i);
+        expect(await screen.findByText(/missing amounts are excluded from totals/i)).toBeInTheDocument();
         const row = screen.getByRole('button', { name: 'View expense details' }).closest('tr');
-        expect(row.cells[4]).toHaveTextContent(String.fromCharCode(8212));
+        expect(row.cells[4]).toHaveTextContent(/^₹0$/);
         expect(row.cells[1]).toHaveTextContent(String.fromCharCode(8212));
         expect(row.cells[3]).toHaveTextContent(String.fromCharCode(8212));
     });
 
     it.each([
-        ['income', Income, incomeService.getIncome, ['Total Income', 'Recurring Revenue', 'Active Sources']],
-        ['expense', Expenses, expensesService.getExpenses, ['Total Spend', 'Daily Average', 'Total Transactions']],
-    ])('does not present failed %s loading as zero-valued records', async (type, Page, getRecords, metrics) => {
+        ['income', Income, incomeService.getIncome, [
+            ['Total Income', '₹0'],
+            ['Recurring Revenue', '₹0'],
+            ['Active Sources', '0'],
+        ]],
+        ['expense', Expenses, expensesService.getExpenses, [
+            ['Total Spend', '₹0'],
+            ['Daily Average', '₹0'],
+            ['Total Transactions', '0'],
+        ]],
+    ])('displays zero defaults alongside error notice when %s loading fails', async (type, Page, getRecords, metrics) => {
         getRecords.mockRejectedValue(new Error(`${type} unavailable`));
         renderWithProviders(<Page />);
 
         expect(await screen.findByRole('alert')).toHaveTextContent(`${type} unavailable`);
-        for (const metric of metrics) {
-            expect(screen.getByText(metric).parentElement).toHaveTextContent('—');
+        for (const [metric, expected] of metrics) {
+            expect(screen.getByText(metric).parentElement).toHaveTextContent(expected);
         }
         expect(screen.getByText(`Unable to load ${type} records.`)).toBeInTheDocument();
     });
@@ -523,6 +531,25 @@ describe('Add Income and Add Expense synchronization', () => {
         expect(screen.getByRole('dialog', { name: 'Edit Expense' })).toBeInTheDocument();
         expect(edit.getByRole('alert')).toHaveTextContent(/Fields could not be verified: amount/i);
         expect(transactionsService.updateTransaction).not.toHaveBeenCalled();
+    });
+
+    it('renders the Method column on the Income page without the missing details banner', async () => {
+        incomeService.getIncome.mockResolvedValue([
+            { id: 'inc-1', source: 'Consulting', category: 'Services', date: '2026-12-07', payment_mode: 'UPI', amount: 5000 },
+            { id: 'inc-2', source: 'Bonus', category: 'Other', date: '2026-12-08', amount: 1500 },
+        ]);
+        renderWithProviders(<Income />);
+
+        const headers = await screen.findAllByRole('columnheader');
+        expect(headers.map(h => h.textContent)).toEqual(['Source Name', 'Category', 'Date', 'Method', 'Amount', 'Action']);
+
+        const firstRow = (await screen.findByRole('button', { name: 'View income details for Consulting' })).closest('tr');
+        expect(firstRow.cells[3]).toHaveTextContent('UPI');
+
+        const secondRow = screen.getByRole('button', { name: 'View income details for Bonus' }).closest('tr');
+        expect(secondRow.cells[3]).toHaveTextContent(String.fromCharCode(8212));
+
+        expect(screen.queryByText(/record(s)? (has|have) missing details/i)).not.toBeInTheDocument();
     });
 
     it('matches a normalized expense on the correct date for the Accounting view', () => {

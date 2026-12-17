@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { branchService, productsService } from '../services';
-import { useCurrency, useAuth } from '../context';
+import { useAuth, useCurrency } from '../context';
 import { getPlanLimit } from '../utils/subscriptionUtils';
 import {
     Building, Plus, Search, MapPin, Phone, Mail, ArrowRightLeft,
@@ -13,24 +13,16 @@ import {
 } from 'lucide-react';
 import '../App.css';
 
-const BusinessBranches = () => {
+const BusinessBranchesContent = ({ user, isOwner, selectedPlan }) => {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const { formatCurrency } = useCurrency();
-    const { user, selectedPlan } = useAuth();
     const activePlan = selectedPlan || user?.tier || 'Free Plan';
     const branchLimit = getPlanLimit(activePlan, 'branches');
 
-    const isOwner = !user?.is_sub_id && user?.role !== 'sub_id' && user?.role !== 'SUB_ID';
-
-    // Strictly Owner Only - immediately redirect managers and staff
-    if (user && !isOwner) {
-        return <Navigate to="/dashboard" replace />;
-    }
-
     const [activeTab, setActiveTab] = useState('branches'); // 'branches' | 'stock' | 'low_stock' | 'transfers'
     const [searchTerm, setSearchTerm] = useState('');
-    const [selectedBranchForStock, setSelectedBranchForStock] = useState(null);
+    const [chosenBranchForStock, setSelectedBranchForStock] = useState(null);
 
     // Modals
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -86,7 +78,7 @@ const BusinessBranches = () => {
     const [isPromoModalOpen, setIsPromoModalOpen] = useState(false);
     const [rejectingPromo, setRejectingPromo] = useState(null);
     const [rejectionReasonText, setRejectionReasonText] = useState('');
-    const [promoForm, setPromoForm] = useState({
+    const [promoForm, setPromoForm] = useState(() => ({
         branch_id: '',
         title: '',
         promotion_type: 'PERCENTAGE',
@@ -98,7 +90,7 @@ const BusinessBranches = () => {
         start_date: new Date().toISOString().split('T')[0],
         end_date: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
         reason: ''
-    });
+    }));
 
     const [isIssueCreditModalOpen, setIsIssueCreditModalOpen] = useState(false);
     const [creditForm, setCreditForm] = useState({
@@ -120,20 +112,15 @@ const BusinessBranches = () => {
     };
 
     // Queries
-    const { data: branches = [], isLoading: isLoadingBranches, refetch: refetchBranches } = useQuery({
+    const { data: branches, isLoading: isLoadingBranches } = useQuery({
         queryKey: ['branches'],
         queryFn: branchService.getBranches
     });
 
-    const activeBranchesList = Array.isArray(branches) ? branches : (branches?.data || []);
+    const activeBranchesList = useMemo(() => Array.isArray(branches) ? branches : (branches?.data || []), [branches]);
 
-    // Set default selected branch for stock tab
-    useEffect(() => {
-        if (activeBranchesList.length > 0 && !selectedBranchForStock) {
-            const assigned = activeBranchesList.find(b => b.id === user?.branch_id) || activeBranchesList[0];
-            setSelectedBranchForStock(assigned);
-        }
-    }, [activeBranchesList, user, selectedBranchForStock]);
+    const selectedBranchForStock = chosenBranchForStock
+        || activeBranchesList.find(branch => branch.id === user?.branch_id) || activeBranchesList[0];
 
     const { data: branchStock = [], isLoading: isLoadingStock, refetch: refetchStock } = useQuery({
         queryKey: ['branchStock', selectedBranchForStock?.id],
@@ -141,7 +128,7 @@ const BusinessBranches = () => {
         enabled: !!selectedBranchForStock?.id
     });
 
-    const { data: transfers = [], isLoading: isLoadingTransfers, refetch: refetchTransfers } = useQuery({
+    const { data: transfers = [], isLoading: isLoadingTransfers } = useQuery({
         queryKey: ['branchTransfers'],
         queryFn: branchService.getTransfers
     });
@@ -159,7 +146,7 @@ const BusinessBranches = () => {
     const mainBranchInfo = lowStockData?.main_branch;
 
     // Sales & Customer Queries
-    const { data: promotionsResponse = [], isLoading: isLoadingPromotions, refetch: refetchPromotions } = useQuery({
+    const { data: promotionsResponse = [], isLoading: isLoadingPromotions } = useQuery({
         queryKey: ['branchPromotions', promoBranchFilter, promoStatusFilter],
         queryFn: () => branchService.getShowroomPromotions({
             branch_id: promoBranchFilter || undefined,
@@ -168,7 +155,7 @@ const BusinessBranches = () => {
     });
     const promotionsList = Array.isArray(promotionsResponse) ? promotionsResponse : (promotionsResponse?.data || []);
 
-    const { data: crossBranchCustomersResponse = [], isLoading: isLoadingCrossCustomers, refetch: refetchCrossCustomers } = useQuery({
+    const { data: crossBranchCustomersResponse = [], isLoading: isLoadingCrossCustomers } = useQuery({
         queryKey: ['crossBranchCustomers', selectedBranchForStock?.id],
         queryFn: () => branchService.getCrossBranchCustomers({
             branch_id: selectedBranchForStock?.id || undefined
@@ -589,7 +576,7 @@ const BusinessBranches = () => {
 
                     <button
                         onClick={() => {
-                            if (branches.length >= branchLimit) {
+                            if (activeBranchesList.length >= branchLimit) {
                                 alert(`Branch limit reached (${branchLimit} internal branch(es) on ${activePlan}). Please upgrade your plan to register additional showrooms.`);
                                 navigate('/subscription');
                                 return;
@@ -3025,5 +3012,10 @@ const BusinessBranches = () => {
     );
 };
 
-export default BusinessBranches;
+export default function BusinessBranches() {
+    const { user, selectedPlan } = useAuth();
+    const isOwner = !user?.is_sub_id && user?.role !== 'sub_id' && user?.role !== 'SUB_ID';
+    if (!isOwner) return <Navigate to="/dashboard" replace />;
+    return <BusinessBranchesContent user={user} isOwner={isOwner} selectedPlan={selectedPlan} />;
+}
 

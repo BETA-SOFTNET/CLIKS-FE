@@ -1,3 +1,4 @@
+import { useCurrency } from '../context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { plannedPaymentsService } from '../services';
 import '../App.css';
@@ -39,13 +40,14 @@ const PaymentStat = (props) => {
 };
 
 const PlannedPayments = () => {
+    const { currency, formatCurrency } = useCurrency();
     const queryClient = useQueryClient();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [formData, setFormData]       = useState(EMPTY_FORM);
     const [formError, setFormError]     = useState('');
 
     // Fetch payments
-    const { data: payments = [], isLoading } = useQuery({
+    const { data: payments = [], isLoading, isError } = useQuery({
         queryKey: ['planned-payments'],
         queryFn: async () => {
             const data = await plannedPaymentsService.getPlannedPayments();
@@ -139,16 +141,9 @@ const PlannedPayments = () => {
         return match ? match.Icon : Home;
     };
 
-    if (isLoading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '400px' }}>
-                <div className="animate-spin" style={{ width: '40px', height: '40px', border: '4px solid #DCF2E4', borderTopColor: '#1B6B3A', borderRadius: '50%' }} />
-            </div>
-        );
-    }
-
     return (
         <div className="page-fade-in">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading planned payments...</p>}
             <div className="dashboard-header">
                 <div>
                     <p className="text-muted text-sm mt-1">Track and manage your upcoming bills</p>
@@ -160,9 +155,10 @@ const PlannedPayments = () => {
             </div>
 
             <div className="content-wrapper">
+                {(isError) && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', fontSize: '0.75rem' }}>Could not refresh planned payments. Values may be from the last successful load or unconfirmed zeros.</p>}
                 {/* Stats */}
                 <div className="payment-stats-grid">
-                    <PaymentStat label="Total Planned" value={`$${totalPlanned.toLocaleString()}`}    subtext="For this month"   icon={DollarSign}  colorClass="icon-blue"  />
+                    <PaymentStat label="Total Planned" value={formatCurrency(totalPlanned)}    subtext="For this month"   icon={DollarSign}  colorClass="icon-blue"  />
                     <PaymentStat label="Overdue"        value={overduePayments.length}                 subtext="Needs attention"  icon={AlertCircle} colorClass="icon-red"   />
                     <PaymentStat label="Upcoming"       value={upcomingPayments.length}                subtext="Next 30 days"     icon={CalendarClock} colorClass="icon-green" />
                 </div>
@@ -209,7 +205,7 @@ const PlannedPayments = () => {
                                         </div>
 
                                         <div className="payment-right">
-                                            <div className="amount-text">${payment.amount.toLocaleString()}</div>
+                                            <div className="amount-text">{formatCurrency(payment.amount)}</div>
                                             <div className="actions-group">
                                                 <button className="btn-icon-soft" title="Delete" onClick={() => handleDelete(payment.id)}>
                                                     <Trash2 size={16} />
@@ -268,7 +264,7 @@ const PlannedPayments = () => {
 
                                 <div className="modal-row">
                                     <div className="modal-field">
-                                        <label className="modal-label">Amount ($)</label>
+                                        <label className="modal-label">Amount ({currency.symbol})</label>
                                         <input
                                             type="number"
                                             className="modal-input"

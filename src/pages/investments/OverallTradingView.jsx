@@ -1,3 +1,7 @@
+import { useCurrency } from '../../context';
+import { formatFinancialCurrency, formatFinancialReturn } from '../../lib/formatCurrency';
+import { getInvestmentPerformance, sumInvestmentValues } from '../../lib/investmentPerformance';
+import { extractFinancialRows } from '../../lib/bookEntry';
 import { useQuery } from '@tanstack/react-query';
 import { investmentsService } from '../../services';
 import {
@@ -7,32 +11,39 @@ import {
 
 const OverallTradingView = () => {
     // Fetch all investments
-    const { data: investments = [], isLoading } = useQuery({
+    const { currency } = useCurrency();
+    const { data, isLoading, isError } = useQuery({
         queryKey: ['investments-overall'],
         queryFn: async () => {
-            return await investmentsService.getInvestments();
+            const response = await investmentsService.getInvestments();
+            return response == null ? null : extractFinancialRows(response, 'investments');
         }
     });
 
-    const totalInvested = investments.reduce((sum, i) => sum + parseFloat(i.amount), 0);
-    const currentValue = totalInvested * 1.15; // Mocking a 15% gain for UI purposes if real value not provided
-    const profitLoss = currentValue - totalInvested;
+    const investments = data?.filter(Boolean) ?? [];
+    const readCost = investment => investment?.amount_invested ?? investment?.amount;
+    const totalInvested = sumInvestmentValues(data, readCost);
+    const currentValue = sumInvestmentValues(data, investment => investment?.current_value);
+    const { profit, returnPct } = getInvestmentPerformance(totalInvested, currentValue);
+    const trend = formatFinancialReturn(returnPct);
+    const positive = returnPct > 0;
+    const formatAmount = (amount, signed = false) => formatFinancialCurrency(amount, currency.symbol, { signed, maximumFractionDigits: 2 });
 
     const summaryCards = [
-        { label: 'Total Portfolio', value: `₹${(currentValue / 100000).toFixed(1)}L`, trend: '+15.0%', positive: true, icon: Briefcase, color: '#1B6B3A', bg: '#DBEAFE' },
-        { label: 'Total Invested', value: `₹${(totalInvested / 100000).toFixed(1)}L`, trend: null, icon: Layers, color: '#7C3AED', bg: '#EDE9FE' },
-        { label: 'Current Value', value: `₹${(currentValue / 100000).toFixed(1)}L`, trend: '+15.0%', positive: true, icon: TrendingUp, color: '#16A34A', bg: '#DCFCE7' },
-        { label: "Total P&L", value: `+₹${profitLoss.toLocaleString()}`, trend: '+15.0%', positive: true, icon: BarChart3, color: '#EA580C', bg: '#FFF7ED' },
+        { label: 'Total Portfolio', value: formatAmount(currentValue), trend, positive, icon: Briefcase, color: '#1B6B3A', bg: '#DBEAFE' },
+        { label: 'Total Invested', value: formatAmount(totalInvested), trend: null, icon: Layers, color: '#7C3AED', bg: '#EDE9FE' },
+        { label: 'Current Value', value: formatAmount(currentValue), trend, positive, icon: TrendingUp, color: '#16A34A', bg: '#DCFCE7' },
+        { label: 'Total P&L', value: formatAmount(profit, true), trend, positive, icon: BarChart3, color: '#EA580C', bg: '#FFF7ED' },
     ];
 
     const types = [...new Set(investments.map(i => i.type))];
     const allocations = types.map(type => {
-        const typeTotal = investments.filter(i => i.type === type).reduce((sum, i) => sum + parseFloat(i.amount), 0);
-        const pct = totalInvested > 0 ? (typeTotal / totalInvested) * 100 : 0;
+        const typeTotal = sumInvestmentValues(investments.filter(i => i.type === type), readCost);
+        const pct = totalInvested > 0 && typeTotal !== null ? (typeTotal / totalInvested) * 100 : 0;
         return {
             name: type,
             pct: `${pct.toFixed(1)}%`,
-            value: `₹${(typeTotal / 100000).toFixed(1)}L`,
+            value: formatAmount(typeTotal),
             color: type === 'Mutual Fund' ? '#1B6B3A' : type === 'Crypto' ? '#EA580C' : type === 'SIP' ? '#16A34A' : '#7C3AED',
             icon: type === 'Mutual Fund' ? PiggyBank : type === 'Crypto' ? Bitcoin : type === 'SIP' ? TrendingUp : LineChart
         };
@@ -40,26 +51,20 @@ const OverallTradingView = () => {
 
     const transactions = investments.slice(0, 4).map(i => ({
         name: `Invest in ${i.name}`,
-        time: new Date(i.created_at).toLocaleDateString(),
-        amount: `₹${parseFloat(i.amount).toLocaleString()}`,
+        time: i.created_at ? new Date(i.created_at).toLocaleDateString() : 'Not set',
+        amount: formatAmount(readCost(i)),
         type: 'buy'
     }));
 
-    if (isLoading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '300px' }}>
-                <div className="animate-spin" style={{ width: '30px', height: '30px', border: '3px solid #DCF2E4', borderTopColor: '#1B6B3A', borderRadius: '50%' }} />
-            </div>
-        );
-    }
-
     return (
         <div className="view-fade-in">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading investments...</p>}
             <div className="inv-view-header">
                 <h2 className="inv-view-title">Overall Trading Dashboard</h2>
                 <p className="inv-view-subtitle">Complete overview of your trading portfolio</p>
             </div>
 
+            {isError && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', fontSize: '0.75rem' }}>Could not refresh investments. Values may be from the last successful load or unconfirmed zeros.</p>}
             <div className="ot-summary-grid">
                 {summaryCards.map((card, i) => (
                     <div key={i} className="ot-summary-card">
@@ -68,8 +73,9 @@ const OverallTradingView = () => {
                                 <p className="ot-summary-label">{card.label}</p>
                                 <h3 className="ot-summary-value">{card.value}</h3>
                                 {card.trend && (
-                                    <span className={`ot-trend ${card.positive ? 'up' : 'down'}`}>
-                                        {card.positive ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
+                                    <span className={`ot-trend ${returnPct ? (card.positive ? 'up' : 'down') : ''}`}>
+                                        {returnPct > 0 && <ArrowUpRight size={13} />}
+                                        {returnPct < 0 && <ArrowDownRight size={13} />}
                                         {card.trend}
                                     </span>
                                 )}
@@ -92,6 +98,7 @@ const OverallTradingView = () => {
                         ))}
                     </div>
                     <div className="ot-alloc-list">
+                        {allocations.length === 0 && <p className="text-muted">No assets to display.</p>}
                         {allocations.map((a, i) => (
                             <div key={i} className="ot-alloc-row">
                                 <div className="ot-alloc-left">
@@ -114,6 +121,7 @@ const OverallTradingView = () => {
                 <div className="ot-panel">
                     <h3 className="inv-section-title">Recent Transactions</h3>
                     <div className="ot-txn-list">
+                        {transactions.length === 0 && <p className="text-muted">No transactions to display.</p>}
                         {transactions.map((t, i) => (
                             <div key={i} className="ot-txn-row">
                                 <div className="ot-txn-left">

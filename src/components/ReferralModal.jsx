@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import ReferralCodeButton from './ReferralCodeButton';
 import React, { useState } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -5,31 +7,23 @@ import {
     X, 
     Copy, 
     Check, 
-    Share2, 
-    Twitter, 
-    Facebook, 
-    Linkedin,
-    Coins,
-    Users,
-    CheckCircle2,
-    MessageSquare,
+    Crown,
     ExternalLink,
-    Sparkles,
-    ShieldCheck
+    Sparkles
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context';
-import referralService from '../services/referralService';
+import { useLocation, useNavigate } from 'react-router-dom';
+import referralService, { STAGE_REWARDS } from '../services/referralService';
 import '../App.css';
+import ReferralMailCard from './ReferralMailCard';
 
-const ReferralModal = ({ isOpen, onClose, availablePoints }) => {
+const ReferralModal = ({ isOpen, onClose }) => {
     const navigate = useNavigate();
-    const { user } = useAuth();
+    const { pathname } = useLocation();
+    const module = /^\/(payments|finance|home)(\/|$)/.test(pathname) || pathname === '/' ? 'payments'
+        : /^\/(social|public)(\/|$)/.test(pathname) ? 'social' : 'books';
     const [copied, setCopied] = useState(false);
     const referralCode = referralService.getUserReferralCode();
     const referralLink = referralService.getReferralLink();
-    const wallet = referralService.getWallet();
-    const displayPoints = availablePoints ?? user?.referral_points ?? wallet?.available_points ?? 100;
 
     const copyToClipboard = () => {
         navigator.clipboard.writeText(referralLink);
@@ -37,23 +31,15 @@ const ReferralModal = ({ isOpen, onClose, availablePoints }) => {
         setTimeout(() => setCopied(false), 2000);
     };
 
-    const shareUrl = (platform) => {
-        const text = `Join Cliks Business and supercharge your ledger today! Use my invite link: ${referralLink}`;
-        let url = '';
-        if (platform === 'whatsapp') {
-            url = `https://wa.me/?text=${encodeURIComponent(text)}`;
-        } else if (platform === 'facebook') {
-            url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(referralLink)}`;
-        } else if (platform === 'linkedin') {
-            url = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(referralLink)}`;
-        } else if (platform === 'twitter') {
-            url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
-        }
-        
-        if (url) window.open(url, '_blank');
-    };
+    React.useEffect(() => {
+        if (!isOpen) return;
+        const containers = document.querySelectorAll('html, body, .main-content-area, .content-scrollable');
+        const previous = Array.from(containers, node => node.style.overflow);
+        containers.forEach(node => { node.style.overflow = 'hidden'; });
+        return () => containers.forEach((node, index) => { node.style.overflow = previous[index]; });
+    }, [isOpen]);
 
-    return (
+    return createPortal(
         <AnimatePresence>
             {isOpen && (
                 <Motion.div
@@ -69,12 +55,13 @@ const ReferralModal = ({ isOpen, onClose, availablePoints }) => {
                         alignItems: 'center',
                         justifyContent: 'center',
                         zIndex: 2000,
-                        padding: '1.359rem',
+                        padding: '.75rem',
+                        boxSizing: 'border-box',
                         fontFamily: "'Inter', sans-serif"
                     }}
                     onClick={onClose}
                 >
-                    <Motion.div
+                    <Motion.div role="dialog" aria-modal="true" aria-label="Refer & Earn"
                         initial={{ scale: 0.9, y: 20, opacity: 0 }}
                         animate={{ scale: 1, y: 0, opacity: 1 }}
                         exit={{ scale: 0.95, y: 10, opacity: 0 }}
@@ -83,7 +70,8 @@ const ReferralModal = ({ isOpen, onClose, availablePoints }) => {
                             background: '#FFFFFF',
                             width: '100%',
                             maxWidth: '520px',
-                            maxHeight: 'min(90vh, 720px)',
+                            maxHeight: '100%',
+                            overscrollBehavior: 'contain',
                             overflowY: 'auto',
                             boxSizing: 'border-box',
                             borderRadius: '20px',
@@ -123,21 +111,21 @@ const ReferralModal = ({ isOpen, onClose, availablePoints }) => {
                         {/* Top Header Banner */}
                         <div style={{
                             background: 'linear-gradient(135deg, #064E3B 0%, #0F766E 100%)',
-                            padding: '2.266rem 1.812rem 1.812rem 1.812rem',
+                            padding: '1rem 1.25rem',
                             textAlign: 'center',
                             position: 'relative',
                             color: '#FFFFFF'
                         }}>
                             <div style={{
-                                width: '60px',
-                                height: '60px',
+                                width: '48px',
+                                height: '48px',
                                 borderRadius: '20px',
                                 background: 'linear-gradient(135deg, #FCD34D 0%, #F59E0B 100%)',
                                 color: '#78350F',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                margin: '0 auto 0.906rem auto',
+                                margin: '0 auto .5rem',
                                 boxShadow: '0 12px 24px rgba(245, 158, 11, 0.3)',
                             }}>
                                 <Gift size={30} />
@@ -149,16 +137,8 @@ const ReferralModal = ({ isOpen, onClose, availablePoints }) => {
                         </div>
 
                         {/* Modal Body */}
-                        <div style={{ padding: '1.586rem 1.812rem' }}>
+                        <div style={{ padding: '1rem clamp(.85rem, 4vw, 1.4rem) 1.2rem' }}>
                             
-                            {/* Key Incentives Box */}
-                            <div className="bg-emerald-50/80 border border-emerald-100 rounded-2xl p-3.5 space-y-1 mb-6">
-                                <p className="text-xs font-semibold text-emerald-900 flex items-center gap-2">
-                                    <span>🎁</span>
-                                    <span>You earn 200 Points when your referral becomes active.</span>
-                                </p>
-                            </div>
-
                             {/* Link Input Section */}
                             <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '850', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.453rem' }}>
                                 YOUR UNIQUE REFERRAL LINK
@@ -172,29 +152,13 @@ const ReferralModal = ({ isOpen, onClose, availablePoints }) => {
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: '0.453rem',
-                                marginBottom: '1.359rem',
+                                marginBottom: '.75rem',
                                 boxSizing: 'border-box',
                                 width: '100%',
                                 maxWidth: '100%',
                                 minWidth: 0
                             }}>
-                                <input
-                                    readOnly
-                                    value={referralLink}
-                                    style={{
-                                        flex: 1,
-                                        minWidth: 0,
-                                        background: 'transparent',
-                                        border: 'none',
-                                        fontSize: '0.77rem',
-                                        fontWeight: '700',
-                                        color: '#064E3B',
-                                        outline: 'none',
-                                        textOverflow: 'ellipsis',
-                                        overflow: 'hidden',
-                                        whiteSpace: 'nowrap'
-                                    }}
-                                />
+                                <span className="cliks-referral-url">{referralLink}</span>
                                 <Motion.button
                                     whileTap={{ scale: 0.95 }}
                                     onClick={copyToClipboard}
@@ -215,54 +179,37 @@ const ReferralModal = ({ isOpen, onClose, availablePoints }) => {
                                         flexShrink: 0
                                     }}
                                 >
-                                    {copied ? <><Check size={15} /> Copied!</> : <><Copy size={15} /> Copy URL</>}
+                                    {copied ? <><Check size={15} /> Copied!</> : <><Copy size={15} /> Copy Link</>}
                                 </Motion.button>
                             </div>
 
-                            {/* Share Buttons */}
-                            <div style={{ marginBottom: '1.359rem' }}>
-                                <span style={{ display: 'block', fontSize: '0.68rem', fontWeight: '850', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.544rem' }}>
-                                    SHARE INSTANTLY
-                                </span>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.544rem' }}>
-                                    {[
-                                        { key: 'whatsapp', label: 'WhatsApp', icon: MessageSquare, bg: '#25D366', color: 'white' },
-                                        { key: 'facebook', label: 'Facebook', icon: Facebook, bg: '#1877F2', color: 'white' },
-                                        { key: 'linkedin', label: 'LinkedIn', icon: Linkedin, bg: '#0A66C2', color: 'white' },
-                                        { key: 'twitter', label: 'Twitter', icon: Twitter, bg: '#1DA1F2', color: 'white' }
-                                    ].map((sns) => (
-                                        <button 
-                                            key={sns.key}
-                                            onClick={() => shareUrl(sns.key)}
-                                            style={{ 
-                                                display: 'flex', 
-                                                flexDirection: 'column',
-                                                alignItems: 'center', 
-                                                justifyContent: 'center',
-                                                gap: '4px',
-                                                padding: '0.544rem 0.363rem', 
-                                                borderRadius: '12px', 
-                                                border: 'none', 
-                                                background: sns.bg, 
-                                                color: sns.color, 
-                                                cursor: 'pointer',
-                                                fontWeight: '800',
-                                                fontSize: '0.652rem'
-                                            }}
-                                        >
-                                            <sns.icon size={16} />
-                                            <span>{sns.label}</span>
-                                        </button>
-                                    ))}
+                            <div className="cliks-referral-share">
+                                <ReferralCodeButton code={referralCode} showCode />
+                                <ReferralMailCard />
+                            </div>
+
+                            <div className="cliks-referral-bonus">
+                                <img src="/ReferralGift.svg" alt="" />
+                                <Crown size={17} fill="#ffdb62" aria-hidden="true" />
+                                <div>
+                                    <h3>Premium Upgrade Bonus</h3>
+                                    Earn <strong>{STAGE_REWARDS.PREMIUM.label}</strong> if they upgrade to Premium.
                                 </div>
                             </div>
 
+                            <div className="bg-emerald-50/80 border border-emerald-100 rounded-2xl p-2.5 mb-3">
+                                <p className="text-xs font-semibold text-emerald-900 flex items-center gap-2">
+                                    <Gift size={16} className="shrink-0" aria-hidden="true" />
+                                    <span>You earn <strong>{STAGE_REWARDS.ACTIVE.label}</strong> when your referral becomes active.</span>
+                                </p>
+                            </div>
+
                             {/* Dashboard Navigation CTA */}
-                            <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '1.133rem', display: 'flex', gap: '0.68rem' }}>
+                            <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '.75rem', display: 'flex', gap: '0.68rem' }}>
                                 <button 
                                     onClick={() => {
                                         onClose();
-                                        navigate('/referral');
+                                        navigate(`/${module}/referral`);
                                     }}
                                     style={{
                                         flex: 1,
@@ -291,7 +238,7 @@ const ReferralModal = ({ isOpen, onClose, availablePoints }) => {
                     </Motion.div>
                 </Motion.div>
             )}
-        </AnimatePresence>
+        </AnimatePresence>, document.body
     );
 };
 

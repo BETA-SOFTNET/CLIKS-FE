@@ -1,3 +1,5 @@
+import { extractFinancialRows, parseEntryAmount } from '../../lib/bookEntry';
+import { useCurrency } from '../../context';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { investmentsService } from '../../services';
@@ -8,29 +10,22 @@ const BitcoinView = () => {
     const [sellAmount, setSellAmount] = useState('');
 
     // Fetch Bitcoin Holdings
-    const { data: btcInfo = {}, isLoading } = useQuery({
-        queryKey: ['investments-bitcoin'],
-        queryFn: async () => {
-            const data = await investmentsService.getInvestments();
-            const btc = data.find(i => i.symbol === 'BTC' || i.name.toLowerCase() === 'bitcoin');
-            return btc || { price: 43250, amount: 0, day_change: '+2.5%' };
-        }
+    const { data: btcInfo = {}, isLoading, isError } = useQuery({
+        queryKey: ['investments'],
+        queryFn: async () => extractFinancialRows(await investmentsService.getInvestments(), 'investments'),
+        select: rows => extractFinancialRows(rows, 'investments')
+            .find(item => item?.symbol === 'BTC' || item?.name?.toLowerCase() === 'bitcoin') ?? {},
     });
 
-    const btcPrice = parseFloat(btcInfo.price || 43250);
-    const btcReceived = buyAmount ? (parseFloat(buyAmount) / btcPrice).toFixed(8) : '0.00000000';
-    const usdReceived = sellAmount ? (parseFloat(sellAmount) * btcPrice).toLocaleString() : '0';
-
-    if (isLoading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '400px' }}>
-                <div className="animate-spin" style={{ width: '40px', height: '40px', border: '4px solid #DCF2E4', borderTopColor: '#F59E0B', borderRadius: '50%' }} />
-            </div>
-        );
-    }
+    const { currency, formatCurrency } = useCurrency();
+    const btcPrice = parseEntryAmount(btcInfo.price) ?? 0;
+    const btcReceived = btcPrice > 0 ? (parseEntryAmount(buyAmount) ?? 0) / btcPrice : 0;
+    const saleValue = btcPrice * (parseEntryAmount(sellAmount) ?? 0);
 
     return (
         <div className="view-fade-in">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading Bitcoin holdings...</p>}
+            {isError && <p role="alert" style={{ color: '#B91C1C', fontSize: '0.75rem' }}>Could not refresh Bitcoin holdings. Displayed zeros without loaded data are unconfirmed.</p>}
             <div className="btc-header-row">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-800">Bitcoin Trading</h1>
@@ -39,10 +34,10 @@ const BitcoinView = () => {
                 <div className="btc-price-box">
                     <div className="btc-curr-price">
                         <span className="btc-price-label">Current Price</span>
-                        <span className="btc-price-val">${btcPrice.toLocaleString()}</span>
+                        <span className="btc-price-val">{formatCurrency(btcPrice)}</span>
                     </div>
                     <span className="btc-change-badge">
-                        <ArrowUpRight size={14} /> {btcInfo.day_change || '+2.5%'}
+                        <ArrowUpRight size={14} /> {btcInfo.day_change || '0%'}
                     </span>
                 </div>
             </div>
@@ -57,19 +52,9 @@ const BitcoinView = () => {
                     </div>
                 </div>
                 <div className="btc-chart-area">
-                    <svg viewBox="0 0 800 200" className="btc-chart-svg">
-                        <defs>
-                            <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="#1B6B3A" stopOpacity="0.3" />
-                                <stop offset="100%" stopColor="#1B6B3A" stopOpacity="0.02" />
-                            </linearGradient>
-                        </defs>
-                        <path d="M0,160 Q50,140 100,120 T200,100 T300,80 T400,90 T500,60 T600,70 T700,40 L800,50 L800,200 L0,200 Z" fill="url(#chartGrad)" />
-                        <path d="M0,160 Q50,140 100,120 T200,100 T300,80 T400,90 T500,60 T600,70 T700,40 L800,50" fill="none" stroke="#1B6B3A" strokeWidth="2.5" />
-                    </svg>
                     <div className="btc-chart-overlay">
                         <BarChart3 size={40} />
-                        <p>Real-time price movements and technical indicators</p>
+                        <p>No historical prices to display</p>
                     </div>
                 </div>
             </div>
@@ -81,15 +66,15 @@ const BitcoinView = () => {
                         <h4>Buy Bitcoin</h4>
                     </div>
                     <div className="btc-trade-field">
-                        <label className="btc-field-label">Amount (USD)</label>
+                        <label className="btc-field-label">Amount ({currency.code})</label>
                         <div className="btc-input-wrap">
-                            <span className="btc-input-prefix">$</span>
+                            <span className="btc-input-prefix">{currency.symbol}</span>
                             <input type="number" placeholder="0.00" value={buyAmount} onChange={e => setBuyAmount(e.target.value)} className="btc-input" />
                         </div>
                     </div>
                     <div className="btc-trade-field">
                         <label className="btc-field-label">You'll receive (BTC)</label>
-                        <div className="btc-calc-val">₿ {btcReceived}</div>
+                        <div className="btc-calc-val">₿ {Number.isFinite(btcReceived) ? btcReceived.toLocaleString('en-IN', { maximumFractionDigits: 8 }) : 0}</div>
                     </div>
                     <button className="btc-action-btn buy-btn">Buy BTC</button>
                 </div>
@@ -107,8 +92,8 @@ const BitcoinView = () => {
                         </div>
                     </div>
                     <div className="btc-trade-field">
-                        <label className="btc-field-label">You'll receive (USD)</label>
-                        <div className="btc-calc-val">$ {usdReceived}</div>
+                        <label className="btc-field-label">You'll receive ({currency.code})</label>
+                        <div className="btc-calc-val">{formatCurrency(saleValue)}</div>
                     </div>
                     <button className="btc-action-btn sell-btn">Sell BTC</button>
                 </div>

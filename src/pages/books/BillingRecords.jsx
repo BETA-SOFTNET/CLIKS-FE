@@ -1,3 +1,4 @@
+import { toFiniteFinancialNumber } from '../../lib/formatCurrency';
 import React, { useState, useEffect } from 'react';
 import { 
     Receipt, 
@@ -76,10 +77,10 @@ const BillingRecords = () => {
                         <Receipt size={22} />
                         <span style={{ fontSize: '0.77rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Track Module</span>
                     </div>
-                    <h1 style={{ fontSize: '1.677rem', fontWeight: 800, color: '#0F172A', margin: 0, letterSpacing: '-0.02em' }}>
+                    <h1 className="cliks-page-title">
                         Billing Records
                     </h1>
-                    <p style={{ color: '#64748B', fontSize: '0.816rem', margin: '0.227rem 0 0 0' }}>
+                    <p className="cliks-page-subtitle" style={{ marginTop: '0.227rem' }}>
                         View, search, and manage all your submitted customer bills.
                     </p>
                 </div>
@@ -87,21 +88,7 @@ const BillingRecords = () => {
                 <div style={{ display: 'flex', gap: '0.68rem', flexWrap: 'wrap' }}>
                     <button
                         onClick={() => navigate('/books/track/simple-billing')}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.453rem',
-                            padding: '0.589rem 1.133rem',
-                            background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)',
-                            color: '#FFFFFF',
-                            border: 'none',
-                            borderRadius: '12px',
-                            fontWeight: 700,
-                            fontSize: '0.793rem',
-                            cursor: 'pointer',
-                            transition: 'all 0.2s ease',
-                            boxShadow: '0 4px 12px rgba(27, 107, 58, 0.2)'
-                        }}
+                        className="cliks-btn-primary"
                         onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-1px)'}
                         onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
                     >
@@ -147,7 +134,7 @@ const BillingRecords = () => {
                         <ShoppingBag size={18} style={{ color: '#0284C7' }} />
                     </div>
                     <div style={{ fontSize: '1.586rem', fontWeight: 900, color: '#0F172A', marginTop: '0.453rem' }}>
-                        {grandTotalItemsSold}
+                        {toFiniteFinancialNumber(grandTotalItemsSold) ?? 0}
                     </div>
                 </div>
 
@@ -164,7 +151,7 @@ const BillingRecords = () => {
                         <FileSpreadsheet size={18} style={{ color: '#1B6B3A' }} />
                     </div>
                     <div style={{ fontSize: '1.586rem', fontWeight: 900, color: '#1B6B3A', marginTop: '0.453rem' }}>
-                        ₹{grandTotalRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        ₹{(toFiniteFinancialNumber(grandTotalRevenue) ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
                 </div>
             </div>
@@ -302,12 +289,12 @@ const BillingRecords = () => {
 
                                     {/* Total Quantity */}
                                     <td className="cell-nowrap" style={{ padding: '0.625rem 0.78rem', textAlign: 'center', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
-                                        {record.totalQuantity}
+                                        {toFiniteFinancialNumber(record.totalQuantity) ?? 0}
                                     </td>
 
                                     {/* Grand Total */}
                                     <td className="cell-num" style={{ padding: '0.625rem 0.78rem', textAlign: 'right', fontWeight: 900, color: '#1B6B3A', fontSize: '0.84rem', whiteSpace: 'nowrap' }}>
-                                        ₹{parseFloat(record.grandTotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        ₹{(toFiniteFinancialNumber(record.grandTotal) ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                     </td>
 
                                     {/* Actions */}
@@ -462,10 +449,10 @@ const BillingRecords = () => {
                                     {selectedRecord.products?.map((item, idx) => (
                                         <tr key={idx} style={{ borderBottom: '1px solid #F1F5F9' }}>
                                             <td style={{ padding: '0.544rem 0.77rem', fontWeight: 700, color: '#0F172A' }}>{item.name}</td>
-                                            <td className="cell-num" style={{ padding: '0.544rem 0.77rem', color: '#475569', textAlign: 'right', whiteSpace: 'nowrap' }}>₹{parseFloat(item.rate).toFixed(2)}</td>
-                                            <td className="cell-nowrap" style={{ padding: '0.544rem 0.77rem', textAlign: 'center', fontWeight: 700, whiteSpace: 'nowrap' }}>{item.quantity}</td>
+                                            <td className="cell-num" style={{ padding: '0.544rem 0.77rem', color: '#475569', textAlign: 'right', whiteSpace: 'nowrap' }}>₹{(toFiniteFinancialNumber(item.rate) ?? 0).toFixed(2)}</td>
+                                            <td className="cell-nowrap" style={{ padding: '0.544rem 0.77rem', textAlign: 'center', fontWeight: 700, whiteSpace: 'nowrap' }}>{toFiniteFinancialNumber(item.quantity) ?? 0}</td>
                                             <td className="cell-num" style={{ padding: '0.544rem 0.77rem', textAlign: 'right', fontWeight: 800, color: '#1B6B3A', whiteSpace: 'nowrap' }}>
-                                                ₹{parseFloat(item.total).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                                ₹{(toFiniteFinancialNumber(item.total) ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                                             </td>
                                         </tr>
                                     ))}
@@ -477,12 +464,12 @@ const BillingRecords = () => {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '2px solid #F1F5F9', paddingTop: '0.906rem' }}>
                             <div>
                                 <span style={{ display: 'block', fontSize: '0.68rem', color: '#64748B', fontWeight: 700 }}>Total Items</span>
-                                <strong style={{ fontSize: '0.997rem', color: '#0F172A' }}>{selectedRecord.totalQuantity}</strong>
+                                <strong style={{ fontSize: '0.997rem', color: '#0F172A' }}>{toFiniteFinancialNumber(selectedRecord.totalQuantity) ?? 0}</strong>
                             </div>
                             <div style={{ textAlign: 'right' }}>
                                 <span style={{ display: 'block', fontSize: '0.68rem', color: '#64748B', fontWeight: 700 }}>Grand Total</span>
                                 <strong style={{ fontSize: '1.269rem', color: '#1B6B3A', fontWeight: 900 }}>
-                                    ₹{parseFloat(selectedRecord.grandTotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                    ₹{(toFiniteFinancialNumber(selectedRecord.grandTotal) ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                                 </strong>
                             </div>
                         </div>

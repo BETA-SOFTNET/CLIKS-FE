@@ -1,3 +1,5 @@
+import { extractFinancialRows, parseEntryAmount } from '../../lib/bookEntry';
+import { useCurrency } from '../../context';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { investmentsService } from '../../services';
@@ -7,22 +9,22 @@ const MutualFundsView = () => {
     const [activeFilter, setActiveFilter] = useState('All Funds');
     const filters = ['All Funds', 'Equity', 'Debt', 'Hybrid', 'Index Funds', 'Tax Saving'];
 
+    const { formatCurrency } = useCurrency();
     // Fetch mutual funds
-    const { data: funds = [], isLoading } = useQuery({
-        queryKey: ['investments-mutual-funds'],
-        queryFn: async () => {
-            const data = await investmentsService.getInvestments();
-            return data.filter(i => i.type === 'Mutual Fund').map(i => ({
-                id: i.id,
-                name: i.name,
-                category: i.category || 'Equity – Large Cap',
-                rating: i.rating || 5,
-                y1: i.y1_returns || '+24.8%',
-                y3: i.y3_returns || '+18.2%',
-                nav: `₹${parseFloat(i.amount).toLocaleString()}`
-            }));
-        }
+    const { data: holdings = [], isLoading, isError } = useQuery({
+        queryKey: ['investments'],
+        queryFn: async () => extractFinancialRows(await investmentsService.getInvestments(), 'investments'),
+        select: rows => extractFinancialRows(rows, 'investments').filter(item => item?.type === 'Mutual Fund'),
     });
+
+    const funds = holdings.map(fund => ({
+        ...fund,
+        category: fund.category || 'Not set',
+        rating: parseEntryAmount(fund.rating) ?? 0,
+        y1: fund.y1_returns || '0%',
+        y3: fund.y3_returns || '0%',
+        nav: formatCurrency(fund.amount),
+    }));
 
     const renderStars = (count) => (
         <div className="mf-stars">
@@ -32,16 +34,10 @@ const MutualFundsView = () => {
         </div>
     );
 
-    if (isLoading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '300px' }}>
-                <div className="animate-spin" style={{ width: '30px', height: '30px', border: '3px solid #DCF2E4', borderTopColor: '#1B6B3A', borderRadius: '50%' }} />
-            </div>
-        );
-    }
-
     return (
         <div className="view-fade-in">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading mutual funds...</p>}
+            {isError && <p role="alert" style={{ color: '#B91C1C', fontSize: '0.75rem' }}>Could not refresh mutual funds. Displayed zeros without loaded data are unconfirmed.</p>}
             <div className="inv-view-header">
                 <h2 className="inv-view-title">Mutual Funds</h2>
                 <p className="inv-view-subtitle">Diversified investment opportunities curated for you</p>
@@ -65,6 +61,7 @@ const MutualFundsView = () => {
             </div>
 
             <div className="mf-list">
+                {funds.length === 0 && <p className="text-muted">No mutual funds to display.</p>}
                 {funds.map((fund, i) => (
                     <div key={i} className="mf-card">
                         <div className="mf-card-left">

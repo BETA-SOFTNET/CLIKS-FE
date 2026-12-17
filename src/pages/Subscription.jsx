@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
     CreditCard,
     Check,
@@ -11,40 +11,286 @@ import {
     Crown,
     History,
     ArrowUpRight,
+    ArrowRight,
+    ChevronLeft,
+    ChevronRight,
     Download,
     Calendar,
     Sparkles,
     Minus,
-    Plus
+    Plus,
+    Lock,
+    CheckCircle2
 } from 'lucide-react';
 import { load } from '@cashfreepayments/cashfree-js';
 import { apiClient } from '../api/client';
 import { caService } from '../services';
 import { profileService } from '../services/profileService';
-import { getPlanDuration, getBooksSubscriptionDetails } from '../utils/subscriptionUtils';
+import { getBooksSubscriptionDetails } from '../utils/subscriptionUtils';
 import '../App.css';
 import './subscription-responsive.css';
 import { formatCurrency } from '../lib/formatCurrency';
 import { useAuth } from '../context';
 
+import { individualPlans, individualMatrixCategories, matchIndividualPlan } from '../config/individualSubscription';
+import { resolveSubscriptionWorkspace } from '../lib/workspaceContext';
+
+const displayPlan = name => name === 'Starter' ? 'Free' : name;
+
+function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
+    const location = useLocation();
+    const activeWorkspace = resolveSubscriptionWorkspace(location);
+    const strip = useRef(null);
+    const [edges, setEdges] = useState({ start: true, end: true });
+
+    useEffect(() => {
+        const row = strip.current;
+        const update = () => setEdges({
+            start: row.scrollLeft <= 1,
+            end: row.scrollLeft + row.clientWidth >= row.scrollWidth - 1,
+        });
+        update();
+        const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
+        observer?.observe(row);
+        row.addEventListener('scroll', update);
+        return () => {
+            observer?.disconnect();
+            row.removeEventListener('scroll', update);
+        };
+    }, []);
+
+    const scrollPlans = direction => {
+        const row = strip.current;
+        const step = row.children[1].offsetLeft - row.children[0].offsetLeft;
+        row.scrollBy({ left: direction * step });
+    };
+
+    return (
+        <>
+            <div className="individual-heading">
+                <h3 data-tour="subscription-plans-heading">Individual Plans</h3>
+                {!(edges.start && edges.end) && (
+                    <div>
+                        <button type="button" aria-label="Previous plan" disabled={edges.start} onClick={() => scrollPlans(-1)}>
+                            <ChevronLeft size={18} />
+                        </button>
+                        <button type="button" aria-label="Next plan" disabled={edges.end} onClick={() => scrollPlans(1)}>
+                            <ChevronRight size={18} />
+                        </button>
+                    </div>
+                )}
+            </div>
+            <div ref={strip} className="sub-pricing-grid individual-plans" role="region" aria-label="Individual plans" tabIndex={0}>
+                {individualPlans.map(plan => {
+                    const Icon = plan.icon;
+                    const current = plan.name === selectedTier;
+                    return (
+                        <article key={plan.name} aria-label={displayPlan(plan.name)} aria-current={current || undefined}
+                            className="plan-card individual-plan" style={{ '--plan-color': plan.color }}>
+                            <span className="individual-badge">{plan.badge}</span>
+                            <div className="individual-symbols">
+                                <span><Icon size={20} aria-hidden="true" /></span>
+                                {plan.savings > 0 && <strong>Save {formatCurrency(plan.savings)}</strong>}
+                            </div>
+                            <h4>{displayPlan(plan.name)}</h4>
+                            <p>{plan.desc}</p>
+                            {!plan.referenceMonthly && plan.monthly === 0 ? (
+                                <div className="individual-price individual-price-free">
+                                    <span className="individual-free-forever-badge">
+                                        <Sparkles size={13} aria-hidden="true" />
+                                        <span>Free Forever</span>
+                                    </span>
+                                    <div className="individual-free-price-row">
+                                        <strong>{formatCurrency(plan.monthly)}</strong>
+                                        <span>/ mo</span>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="individual-price">
+                                    {plan.referenceMonthly
+                                        ? <s>{formatCurrency(plan.referenceMonthly)}/mo</s>
+                                        : <b>Free Forever</b>}
+                                    <div><strong>{formatCurrency(plan.monthly)}</strong> / mo</div>
+                                    <span>Billed annually at {formatCurrency(plan.priceAnnually)} / yr</span>
+                                </div>
+                            )}
+                            {current ? (
+                                <span className="individual-action">Current Plan</span>
+                            ) : plan.priceAnnually ? (
+                                <button type="button" className="individual-action upgrade-btn"
+                                    disabled={disabled} onClick={() => onUpgrade(plan, 'basic')}>
+                                    {processing ? 'Connecting...' : 'Upgrade Plan'} <ArrowRight size={16} />
+                                </button>
+                            ) : <span aria-hidden="true" />}
+                            <section>
+                                <h5>What's Included</h5>
+                                <ul>
+                                    {plan.highlights.map(feature => (
+                                        <li key={feature}>
+                                            <Check size={14} strokeWidth={3} aria-hidden="true" />
+                                            {feature.includes('Financial Calculators') ? (
+                                                <details>
+                                                    <summary>{feature}</summary>
+                                                    <ul>{plan.calculators.map(item => <li key={item}>{item}</li>)}</ul>
+                                                </details>
+                                            ) : <span>{feature}</span>}
+                                        </li>
+                                    ))}
+                                </ul>
+                                <Link
+                                    to={`/subscription/all-plans?workspace=${activeWorkspace}`}
+                                    state={{ workspace: activeWorkspace }}
+                                    className="individual-more-link"
+                                >
+                                    and a lot more
+                                </Link>
+                            </section>
+                        </article>
+                    );
+                })}
+            </div>
+        </>
+    );
+}
+
+function MatrixCellValue({ value }) {
+    if (value === 'Available') {
+        return (
+            <span className="cmp-pill-available">
+                <CheckCircle2 size={13} strokeWidth={2.5} aria-hidden="true" />
+                <span>Available</span>
+            </span>
+        );
+    }
+    if (value === 'Locked') {
+        return (
+            <span className="cmp-pill-locked">
+                <Lock size={12} strokeWidth={2.5} aria-hidden="true" />
+                <span>Locked</span>
+            </span>
+        );
+    }
+    if (value === 'Unlimited') {
+        return (
+            <span className="cmp-pill-unlimited">
+                <Sparkles size={12} aria-hidden="true" />
+                <span>Unlimited</span>
+            </span>
+        );
+    }
+    return <span className="cmp-cell-val">{value}</span>;
+}
+
+function IndividualComparisonMatrix() {
+    return (
+        <section className="cmp-table-container individual-matrix-section" aria-labelledby="individual-matrix-heading">
+            <div className="cmp-matrix-header">
+                <div className="cmp-header-icon-wrap">
+                    <ShieldCheck size={24} aria-hidden="true" />
+                </div>
+                <div>
+                    <h3 id="individual-matrix-heading" className="cmp-title">
+                        Full Subscription Features &amp; Limit Allocation Matrix
+                    </h3>
+                    <p className="cmp-desc">
+                        Comprehensive breakdown across {individualMatrixCategories.length} categories ({individualMatrixCategories.reduce((sum, cat) => sum + cat.rows.length, 0)} platform features) for CLIKS Individual.
+                    </p>
+                </div>
+            </div>
+
+            <div className="cmp-table-inner-wrap">
+                <div className="cliks-table-scroll">
+                    <table className="cmp-table individual-matrix-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" className="cmp-th-feature">
+                                    <div className="cmp-th-feature-title">Platform Features</div>
+                                    <div className="cmp-th-feature-sub">Compare exact quotas &amp; parameters</div>
+                                </th>
+                                {individualPlans.map(plan => (
+                                    <th
+                                        key={plan.name}
+                                        scope="col"
+                                        className="cmp-th-plan"
+                                        style={{ background: plan.color }}
+                                    >
+                                        <div className="cmp-th-plan-name">{displayPlan(plan.name)}</div>
+                                        <div className="cmp-th-plan-annual">
+                                            {formatCurrency(plan.priceAnnually)}
+                                            <span> / yr</span>
+                                        </div>
+                                        <div className="cmp-th-plan-monthly">
+                                            {formatCurrency(plan.monthly)} / mo
+                                        </div>
+                                    </th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {individualMatrixCategories.map(category => {
+                                const CategoryIcon = category.icon;
+                                return (
+                                    <React.Fragment key={category.id}>
+                                        <tr className="cmp-cat-header individual-matrix-category">
+                                            <th colSpan={5} scope="colgroup">
+                                                <div className="cmp-cat-header-inner">
+                                                    <span className="cmp-cat-icon-box">
+                                                        <CategoryIcon size={15} strokeWidth={2.2} aria-hidden="true" />
+                                                    </span>
+                                                    <span className="cmp-cat-title">{category.title}</span>
+                                                    <span className="cmp-cat-count">
+                                                        {category.rows.length} {category.rows.length === 1 ? 'Feature' : 'Features'}
+                                                    </span>
+                                                </div>
+                                            </th>
+                                        </tr>
+                                        {category.rows.map((row, fIdx) => (
+                                            <tr
+                                                key={`${category.id}-${row.feature}`}
+                                                className={`cmp-row individual-matrix-row ${fIdx % 2 === 0 ? 'cmp-row-even' : 'cmp-row-odd'}`}
+                                            >
+                                                <th scope="row" className="cmp-feature-name">
+                                                    <div className="cmp-feature-name-inner">
+                                                        <span className="cmp-feature-bullet" aria-hidden="true" />
+                                                        <span>{row.feature}</span>
+                                                    </div>
+                                                </th>
+                                                {individualPlans.map(plan => (
+                                                    <td key={plan.name} className="cmp-value-cell">
+                                                        <MatrixCellValue value={row.values[plan.name]} />
+                                                    </td>
+                                                ))}
+                                            </tr>
+                                        ))}
+                                    </React.Fragment>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    );
+}
+
+const SHOW_SUBSCRIPTION_CATEGORY_TABS = false;
+
 const Subscription = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
-    const queryClient = useQueryClient();
-    const { data: icaiData } = useQuery({
-        queryKey: ['icaiVerificationStatus'],
-        queryFn: () => caService.getIcaiVerification(),
-        retry: false
-    });
-    const isCaVerified = (icaiData?.data || icaiData || {}).status === 'VERIFIED';
     const currency = { code: 'INR' };
-    const { data: profileRes } = useQuery({
-        queryKey: ['profile'],
+    const { data: profileRes, refetch, isLoading } = useQuery({
+        queryKey: ['profile', user?.id ?? user?.email],
         queryFn: () => profileService.getProfile(),
         retry: false
     });
     const effectiveUser = profileRes?.data || profileRes || user;
-    const booksSub = getBooksSubscriptionDetails(effectiveUser);
+    // The shared Books helper excludes standalone FIN-PRO tiers. The matrix also
+    // uses FIN-PRO GROWTH as an alias for the combined Individual plan.
+    const tierAlias = matchIndividualPlan(effectiveUser?.tier);
+    const booksSub = getBooksSubscriptionDetails(tierAlias
+        ? { ...effectiveUser, tier: tierAlias.name }
+        : effectiveUser);
     let parsedSubs = effectiveUser?.active_subscriptions;
     if (typeof parsedSubs === 'string') {
         try { parsedSubs = JSON.parse(parsedSubs); } catch { parsedSubs = null; }
@@ -59,116 +305,82 @@ const Subscription = () => {
     const initialFinProPlan = legacyFinProPlans[storedFinProPlan] || storedFinProPlan || null;
     const [activeCategory, setActiveCategory] = useState('basic');
     const [betaSubCategory, setBetaSubCategory] = useState('investor');
-    const [selectedTier, setSelectedTier] = useState(booksSub.isActive ? booksSub.planName : null);
-    const [activeFinProPlan, setActiveFinProPlan] = useState(initialFinProPlan);
+    const expiry = businessSub?.expiryDate || businessSub?.valid_until || effectiveUser?.subscription_expiry;
+    const expired = expiry && new Date(expiry).getTime() <= Date.now();
+    const inactive = /^(expired|inactive|cancelled|canceled|pending)$/i.test(businessSub?.status);
+    const activePlan = booksSub.isActive && !expired && !inactive ? booksSub.planName : null;
+    const individualPlan = matchIndividualPlan(activePlan);
+    const selectedTier = individualPlan?.name ?? activePlan;
+    const activeFinProPlan = initialFinProPlan;
     const [firmTeamMembers, setFirmTeamMembers] = useState(3);
     const [isProcessing, setIsProcessing] = useState(false);
     const [showIcaiGuardModal, setShowIcaiGuardModal] = useState(false);
+    const [pendingCheckout, setPendingCheckout] = useState(null);
+    const processing = useRef(false);
+
+    const getActiveModulePlan = (category) => {
+        if (category === 'ca') return activeFinProPlan;
+        if (category === 'betaclub_investor') return parsedSubs?.investor?.plan ?? effectiveUser?.investor_plan;
+        if (category === 'betaclub_product') return parsedSubs?.poster?.plan ?? effectiveUser?.poster_plan;
+        return selectedTier;
+    };
+    const awaitingVerification = pendingCheckout && getActiveModulePlan(pendingCheckout.category) !== pendingCheckout.plan;
+    const checkoutDisabled = isLoading || isProcessing || Boolean(awaitingVerification);
 
     const handleUpgrade = async (tier, categoryKey, teamMemberCount = firmTeamMembers) => {
-        const currentPlan = categoryKey === 'ca' ? activeFinProPlan : selectedTier;
-        if (tier.name === currentPlan) return;
-
-        // Institutional ICAI Verification Guard for FIN-PRO Suite (reference flow)
-        const isFinProTier = categoryKey === 'ca' || (tier.name && tier.name.startsWith('Fin-Pro'));
-        if (isFinProTier) {
-            try {
-                const icaiRes = await caService.getIcaiVerification();
-                const icai = icaiRes?.data || icaiRes;
-                if (!icai || icai.status !== 'VERIFIED') {
+        if (checkoutDisabled || processing.current || tier.name === getActiveModulePlan(categoryKey)) return;
+        processing.current = true;
+        setIsProcessing(true);
+        setPendingCheckout(null);
+        let checkoutOpened = false;
+        const pending = { category: categoryKey, plan: tier.name };
+        try {
+            if (categoryKey === 'ca' || tier.name.startsWith('Fin-Pro')) {
+                const icai = await caService.getIcaiVerification().catch(() => null);
+                if ((icai?.data ?? icai)?.status !== 'VERIFIED') {
                     setShowIcaiGuardModal(true);
                     return;
                 }
-            } catch (e) {
-                setShowIcaiGuardModal(true);
+            }
+
+            const extraTeamMembers = tier.includedTeamMembers
+                ? Math.max(0, teamMemberCount - tier.includedTeamMembers)
+                : 0;
+            const amount = (tier.priceMonthly ?? tier.priceAnnually)
+                + extraTeamMembers * (tier.additionalMemberMonthlyPrice || 0);
+            const order = await apiClient.post('/payments/create-order', {
+                amount,
+                orderId: `SUB_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+                currency: currency?.code || 'INR',
+            });
+            if (categoryKey === 'basic' && (Number(order?.data?.order_amount) !== amount ||
+                order?.data?.order_currency !== currency.code)) {
+                alert('The payment amount or currency could not be confirmed. Checkout was stopped.');
                 return;
             }
-        }
+            const session = order?.data?.payment_session_id;
+            if (typeof session !== 'string' || !session) throw new Error('Payment session unavailable.');
 
-        const extraTeamMembers = tier.includedTeamMembers
-            ? Math.max(0, teamMemberCount - tier.includedTeamMembers)
-            : 0;
-        const amt = (tier.priceMonthly ?? tier.priceAnnually)
-            + extraTeamMembers * (tier.additionalMemberMonthlyPrice || 0);
-
-        try {
-            setIsProcessing(true);
-            const generatedOrderId = `SUB_${Date.now()}_${Math.floor(Math.random() * 999)}`;
-            let paymentSessionId = null;
-
-            const backendData = await apiClient.post('/payments/create-order', {
-                amount: amt,
-                orderId: generatedOrderId,
-                currency: currency?.code || 'INR'
-            });
-
-            if (backendData && backendData.data && backendData.data.payment_session_id) {
-                paymentSessionId = backendData.data.payment_session_id;
-            } else {
-                throw new Error("Malformed session received from server cluster.");
-            }
-
-            const mode = backendData?.data?.mode || backendData?.data?.cf_environment || (window.location.hostname.includes('cliksbusiness.com') || window.location.hostname.includes('cliks.beta-softnet.com') ? 'production' : 'sandbox');
+            const mode = order.data.mode || order.data.cf_environment || (window.location.hostname.includes('cliksbusiness.com') || window.location.hostname.includes('cliks.beta-softnet.com') ? 'production' : 'sandbox');
             const cashfree = await load({ mode });
-
-            const result = await cashfree.checkout({
-                paymentSessionId: paymentSessionId,
-                redirectTarget: "_modal"
-            });
-
-            if (result.error) {
-                alert("Gateway Interrupted: " + result.error.message);
-            } else {
-                const duration = getPlanDuration(tier.name);
-                let cat = categoryKey === 'ca' ? 'fin_pro' : null;
-                if (!cat) {
-                    if (['Fin-Pro Solo', 'Fin-Pro Firm', 'FIN-PRO'].includes(tier.name)) cat = 'fin_pro';
-                    else if (['Basic Investor', 'Pro Investor', 'Investor Club'].includes(tier.name)) cat = 'investor';
-                    else if (['Monthly Innovator', 'Yearly Founder', 'Poster Plan'].includes(tier.name)) cat = 'poster';
-                    else cat = 'business';
-                }
-
-                const now = new Date();
-                const expiryDate = new Date(now.getTime() + duration * 24 * 60 * 60 * 1000).toISOString();
-                const existingSubs = user?.active_subscriptions || {};
-                const updatedSubs = {
-                    ...existingSubs,
-                    [cat]: {
-                        active: true,
-                        plan: tier.name,
-                        startDate: now.toISOString(),
-                        expiryDate,
-                        valid_until: expiryDate,
-                        updated_at: now.toISOString()
-                    }
-                };
-                const updatePayload = { active_subscriptions: updatedSubs };
-                if (cat === 'business') {
-                    updatePayload.tier = tier.name;
-                    updatePayload.subscription_days_remaining = duration;
-                }
-
-                try {
-                    await profileService.updateProfile(updatePayload);
-                } catch (e) {
-                    console.error('Failed to update active subscription after payment:', e);
-                    alert(`Payment completed, but the ${tier.name} subscription could not be activated. Please contact support or refresh and verify your subscription status before retrying.`);
-                    return;
-                }
-
-                queryClient.invalidateQueries();
-                setSelectedTier(tier.name);
-                if (isFinProTier || categoryKey === 'ca') {
-                    setActiveFinProPlan(tier.name);
-                    window.dispatchEvent(new Event('finpro:subscription-activated'));
-                }
-                alert(`Successfully upgraded to ${tier.name}!`);
-                window.location.reload();
+            checkoutOpened = true;
+            const result = await cashfree.checkout({ paymentSessionId: session, redirectTarget: '_modal' });
+            if (result?.error) {
+                alert("Gateway Interrupted: " + (result.error.message || 'Checkout was interrupted.'));
+                return;
             }
-        } catch (err) {
-            console.warn("[CASHFREE GATEWAY LOGGER]:", err.message);
-            alert(`Cashfree checkout could not be started: ${err.message || 'Unable to create a payment session.'}`);
+            // The modal only reports checkout completion. Only the server can activate a plan.
+            setPendingCheckout(pending);
+            await refetch();
+        } catch {
+            if (checkoutOpened) {
+                setPendingCheckout(pending);
+                await refetch();
+            } else {
+                alert('Cashfree checkout could not be started. Please try again.');
+            }
         } finally {
+            processing.current = false;
             setIsProcessing(false);
         }
     };
@@ -344,6 +556,16 @@ const Subscription = () => {
             };
         }
 
+        if (individualPlan) {
+            return {
+                price: booksSub.price ?? individualPlan.priceAnnually,
+                desc: 'Your Individual subscription is active.',
+                gradient: 'linear-gradient(135deg, #0E4F2E 0%, #064E3B 100%)',
+                color: '#0E4F2E',
+                billingPeriod: 'year',
+            };
+        }
+
         let foundTier = null;
         for (const cat of Object.keys(allTiers)) {
             const match = allTiers[cat].find(t => t.name === selectedTier);
@@ -398,7 +620,7 @@ const Subscription = () => {
     const renewal = getRenewalDetails();
 
     return (
-        <div className="sub-page-container" style={{ padding: '1.133rem 2.266rem 0 2.266rem', background: '#F8FAFC', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
+        <div className="cliks-page sub-page-container" style={{ paddingBottom: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box' }}>
             <style>{`
                 .sub-tab-btn {
                     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -407,32 +629,18 @@ const Subscription = () => {
                     transform: translateY(-1px) scale(1.03);
                     opacity: 0.95;
                 }
-                .plan-card {
-                    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-                }
-                .plan-card:hover {
-                    transform: translateY(-8px) !important;
-                    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.08) !important;
-                }
-                .upgrade-btn {
-                    transition: all 0.2s ease-in-out;
-                }
-                .upgrade-btn:hover {
-                    opacity: 0.95;
-                    transform: scale(1.02);
-                }
             `}</style>
 
             {/* Header */}
             <div className="sub-header-wrapper" style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.359rem' }}>
                 <div className="sub-header-text">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.68rem' }}>
-                        <div style={{ width: '42px', height: '42px', borderRadius: '14px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white' }}>
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon">
                             <CreditCard size={22} />
                         </div>
-                        <h1 data-tour="subscription-heading" style={{ fontSize: '1.812rem', fontWeight: '850', color: '#064E3B' }}>Subscription & Billing</h1>
+                        <h1 data-tour="subscription-heading" className="cliks-page-title">Subscription & Billing</h1>
                     </div>
-                    <p style={{ color: '#475569', fontWeight: '500' }}>Manage your active workspace tier, feature access, and transaction statements.</p>
+                    <p className="cliks-page-subtitle">Manage your subscription, features and billing history.</p>
                 </div>
 
                 {/* Billing Badge */}
@@ -451,6 +659,12 @@ const Subscription = () => {
             {/* Scrollable Main Content Wrapper */}
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: '1.812rem' }}>
 
+                {awaitingVerification && (
+                    <p role="status">
+                        Payment is awaiting backend verification.{' '}
+                        <button type="button" onClick={() => refetch()}>Check subscription status</button>
+                    </p>
+                )}
                 {/* Current Tier Widget */}
                 <div className="sub-plan-status-card" style={{
                     background: renewal.gradient,
@@ -480,7 +694,7 @@ const Subscription = () => {
                                     {selectedTier ? 'Active Plan:' : 'Plan Status:'}
                                 </span>
                                 <h2 style={{ fontSize: '1.359rem', fontWeight: '900', margin: 0, lineHeight: 1.2 }}>
-                                    {selectedTier === 'Basic Plan' ? 'Books' : selectedTier || 'No Active Plan'}
+                                    {selectedTier === 'Basic Plan' ? 'Books' : displayPlan(selectedTier) || 'No Active Plan'}
                                 </h2>
                             </div>
                             <p style={{ color: '#DCF2E4', fontWeight: '500', fontSize: '0.77rem', margin: 0, opacity: 0.95 }}>{renewal.desc}</p>
@@ -500,14 +714,14 @@ const Subscription = () => {
                         <div style={{ textAlign: 'left' }}>
                             <p style={{ fontSize: '0.589rem', fontWeight: '800', color: '#DCF2E4', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>Next Renewal</p>
                             <h3 style={{ fontSize: '0.997rem', fontWeight: '900', margin: 0 }}>
-                                {booksSub.isActive ? booksSub.renewalDate : 'Not Scheduled'}
+                                {selectedTier ? booksSub.renewalDate : 'Not Scheduled'}
                             </h3>
                         </div>
                         <div style={{ width: '1px', height: '24px', background: 'rgba(255,255,255,0.2)' }} />
                         <div style={{ textAlign: 'left' }}>
                             <p style={{ fontSize: '0.589rem', fontWeight: '800', color: '#DCF2E4', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>Renewal Amount</p>
                             <p style={{ fontSize: '0.997rem', fontWeight: '900', margin: 0 }}>
-                                {renewal.price == null ? '—' : formatCurrency(renewal.price)}
+                                {formatCurrency(renewal.price ?? 0)}
                                 {renewal.price != null && (
                                     <span style={{ fontSize: '0.68rem', fontWeight: '500', opacity: 0.8 }}>
                                         {' '}+ GST / {renewal.billingPeriod}
@@ -519,7 +733,7 @@ const Subscription = () => {
                 </div>
 
                 {/* Custom Modern Tabs (temporarily hidden while only BOOKS is visible) */}
-                {false && (
+                {SHOW_SUBSCRIPTION_CATEGORY_TABS && (
                     <div className="sub-tabs-wrapper" style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.812rem' }}>
                         <div className="sub-tabs-inner" style={{
                             display: 'flex',
@@ -628,19 +842,26 @@ const Subscription = () => {
                 )}
 
                 {/* Pricing Tiers Selection Grid */}
-                <h3 data-tour="subscription-plans-heading" style={{ fontSize: '1.359rem', fontWeight: '850', color: '#064E3B', marginBottom: '1.133rem' }}>
-                    {activeCategory === 'basic' ? 'Books Details' : 'Upgrade Workspace Tier'}
-                </h3>
+                {activeCategory !== 'basic' && (
+                    <h3 data-tour="subscription-plans-heading" style={{ fontSize: '1.359rem', fontWeight: '850', color: '#064E3B', marginBottom: '1.133rem' }}>
+                        Upgrade Workspace Tier
+                    </h3>
+                )}
+                {activeCategory === 'basic' ? (
+                    <>
+                        <IndividualPlans selectedTier={selectedTier} onUpgrade={handleUpgrade}
+                            disabled={checkoutDisabled} processing={isProcessing} />
+                        <p className="individual-preview">Original prices and annual savings are provisional.</p>
+                    </>
+                ) : (
                 <div className="sub-pricing-grid" style={{
                     display: 'grid',
-                    gridTemplateColumns: activeCategory === 'basic'
-                        ? 'repeat(1, minmax(0, 360px))'
-                        : activeCategory === 'ca'
+                    gridTemplateColumns: activeCategory === 'ca'
                             ? 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))'
                             : 'repeat(3, 1fr)',
                     gap: activeCategory === 'ca' ? '0.906rem' : '1.359rem',
                     marginBottom: '2.719rem',
-                    justifyContent: activeCategory === 'basic' || activeCategory === 'ca' ? 'center' : 'stretch',
+                    justifyContent: activeCategory === 'ca' ? 'center' : 'stretch',
                     maxWidth: activeCategory === 'ca' ? '600px' : 'none',
                     marginLeft: activeCategory === 'ca' ? 'auto' : 0,
                     marginRight: activeCategory === 'ca' ? 'auto' : 0
@@ -656,28 +877,18 @@ const Subscription = () => {
                             : tier.originalPrice + extraTeamMembers * (tier.additionalMemberMonthlyPrice || 0);
                         const billingPeriod = tier.priceMonthly ? 'month' : 'year';
                         const currentCategoryKey = activeCategory === 'betaclub' ? (betaSubCategory === 'investor' ? 'betaclub_investor' : 'betaclub_product') : activeCategory;
-                        const activeModulePlan =
-                            currentCategoryKey === 'business' ? (user?.active_subscriptions?.business?.plan || user?.tier || 'Starter Plan') :
-                                currentCategoryKey === 'ca' ? activeFinProPlan :
-                                    currentCategoryKey === 'betaclub_investor' ? (user?.active_subscriptions?.investor?.plan || user?.investor_plan || (localStorage.getItem('cliks_investor_active') === 'true' ? 'Basic Investor' : null)) :
-                                        currentCategoryKey === 'betaclub_product' ? (user?.active_subscriptions?.poster?.plan || user?.poster_plan || (localStorage.getItem('cliks_poster_active') === 'true' ? 'Monthly Innovator' : null)) : null;
-
-                        const isActive = tier.name === activeModulePlan || (tier.name === selectedTier && currentCategoryKey === 'business');
+                        const isActive = tier.name === getActiveModulePlan(currentCategoryKey);
                         const TierIcon = tier.icon;
                         return (
                             <div
                                 key={idx}
                                 className="plan-card"
-                                onClick={() => {
-                                    if (currentCategoryKey !== 'ca') setSelectedTier(tier.name);
-                                }}
                                 style={{
                                     background: 'white',
                                     borderRadius: '16px',
                                     border: isActive ? `3px solid #0f766e` : '1px solid #E2E8F0',
                                     padding: activeCategory === 'ca' ? '1.359rem' : '1.586rem 1.812rem',
                                     position: 'relative',
-                                    cursor: currentCategoryKey === 'ca' ? 'default' : 'pointer',
                                     transform: isActive ? 'translateY(-6px)' : 'none',
                                     boxShadow: isActive ? `0 20px 25px -5px rgba(15, 118, 110, 0.2)` : 'none'
                                 }}
@@ -850,7 +1061,7 @@ const Subscription = () => {
                                             e.stopPropagation();
                                             handleUpgrade(tier, currentCategoryKey, firmTeamMembers);
                                         }}
-                                        disabled={isProcessing}
+                                        disabled={checkoutDisabled}
                                         style={{
                                             width: '100%',
                                             padding: '0.77rem',
@@ -859,7 +1070,7 @@ const Subscription = () => {
                                             background: isProcessing ? '#94A3B8' : 'white',
                                             color: tier.color,
                                             fontWeight: '800',
-                                            cursor: isProcessing ? 'not-allowed' : 'pointer',
+                                            cursor: checkoutDisabled ? 'not-allowed' : 'pointer',
                                             marginBottom: '1.133rem'
                                         }}
                                     >
@@ -882,6 +1093,8 @@ const Subscription = () => {
                         );
                     })}
                 </div>
+
+                )}
 
                 {/* Invoices History list */}
                 <div style={{ background: 'white', borderRadius: '20px', border: '1px solid #E2E8F0', padding: '2.266rem' }}>

@@ -43,6 +43,7 @@ import FilterableTableHead from '../components/FilterableTableHead';
 import { applyTableFilters } from '../utils/filterUtils';
 import '../App.css';
 import './people/people-responsive.css';
+import { classificationOptions, contactRole } from './people/contactClassification';
 import { customConfirm } from '../utils/customConfirm';
 import { useCurrency } from '../context';
 
@@ -73,6 +74,7 @@ const BusinessPeople = () => {
         reminders: 'Repayment Alerts',
     };
     const [searchTerm, setSearchTerm] = useState('');
+    const [classification, setClassification] = useState('all');
     const [showSearch, setShowSearch] = useState(false);
     const queryClient = useQueryClient();
 
@@ -213,10 +215,19 @@ const BusinessPeople = () => {
     };
 
     // ── Queries ─────────────────────────────────────────────────────────────
-    const { data: peopleRes = [], isLoading: isPeopleLoading } = useQuery({
+    const { data: peopleRes = [], isLoading: isPeopleLoading, isError: peopleError } = useQuery({
         queryKey: ['people-list', searchTerm],
         queryFn: () => peopleService.getPeople({ search: searchTerm }),
     });
+
+    // Observe the same directory cache during server-side searches and contact mutations.
+    const directory = useQuery({
+        queryKey: ['people-list', ''],
+        queryFn: () => peopleService.getPeople({ search: '' }),
+        enabled: activeTab === 'contacts' && Boolean(searchTerm),
+        staleTime: Infinity,
+    });
+    const options = useMemo(() => classificationOptions(directory.data), [directory.data]);
 
     // ── Incoming Connection Requests ─────────────────────────────────────────
     const { data: incomingRequests = [], refetch: refetchIncomingRequests } = useQuery({
@@ -346,7 +357,7 @@ const BusinessPeople = () => {
         }
     });
 
-    const { data: transactionsRes = [], isLoading: isTxLoading } = useQuery({
+    const { data: transactionsRes = [], isLoading: isTxLoading, isError: peopleTransactionsError } = useQuery({
         queryKey: ['people-transactions-all'],
         queryFn: () => peopleService.getAllTransactions(),
     });
@@ -1008,9 +1019,7 @@ const BusinessPeople = () => {
         );
     };
 
-    const formatCurr = (val) => {
-        return formatCurrency(val);
-    };
+    const formatCurr = formatCurrency;
 
     const uniqueGroups = useMemo(() => {
         const groups = new Set(['Family', 'Friends', 'Clients', 'Vendors', 'Staff']);
@@ -1027,9 +1036,10 @@ const BusinessPeople = () => {
             const matchesGroup = groupFilter === 'All' || p.relationship === groupFilter;
             const meta = getContactMeta(p.contact_info);
             const matchesStatus = statusFilter === 'All' || meta.status === statusFilter;
-            return matchesSearch && matchesGroup && matchesStatus;
+            return matchesSearch && matchesGroup && matchesStatus &&
+                (classification === 'all' || contactRole(p) === classification);
         });
-    }, [people, searchTerm, groupFilter, statusFilter]);
+    }, [people, searchTerm, groupFilter, statusFilter, classification]);
 
     const filteredTx = useMemo(() => {
         return transactions
@@ -1046,35 +1056,41 @@ const BusinessPeople = () => {
     }, [transactions, searchTerm]);
 
     return (
-        <div className="people-page" style={{ fontFamily: "'Inter', sans-serif" }}>
+        <div className="cliks-page people-page">
             {/* Header */}
-            <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.042rem', flexWrap: 'wrap', gap: '0.68rem' }}>
+            <div className="cliks-responsive-header">
                 <div data-tour="people-header">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.317rem' }}>
-                        <div style={{ width: '42px', height: '42px', borderRadius: '14px', background: 'var(--primary-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)' }}>
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon">
                             <Users size={22} />
                         </div>
-                        <h1 style={{ fontSize: '1.812rem', fontWeight: '850', color: 'var(--text-main, #064E3B)', letterSpacing: '-0.02em' }}>People Network</h1>
+                        <h1 className="cliks-page-title">People Network</h1>
                     </div>
-                    <p style={{ color: '#475569', fontSize: '0.952rem', fontWeight: '500' }}>Track peer-to-peer relationships, log personal advances, track friendly loans, and set ledger alerts.</p>
+                    <p className="cliks-page-subtitle">Track peer-to-peer relationships, log personal advances, track friendly loans, and set ledger alerts.</p>
                 </div>
-                <div className="people-wrap-actions" style={{ display: 'flex', gap: '0.68rem' }}>
+                <div className="people-wrap-actions" style={{ display: 'flex', gap: '0.68rem', flexWrap: 'wrap' }}>
                     <button
                         data-tour="people-log-transaction"
                         onClick={() => setIsTxModalOpen(true)}
-                        style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', padding: '0.544rem 0.906rem', borderRadius: '10px', background: 'white', fontSize: '0.77rem', whiteSpace: 'nowrap', color: 'var(--accent-ink)', border: '1px solid #DCF2E4', fontWeight: '700', cursor: 'pointer', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}
+                        className="cliks-btn-secondary"
                     >
                         <ArrowLeftRight size={16} /> Log Transaction
                     </button>
                     <button
                         data-tour="people-add-contact"
                         onClick={() => setIsContactModalOpen(true)}
-                        style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', padding: '0.544rem 0.906rem', borderRadius: '10px', fontSize: '0.77rem', whiteSpace: 'nowrap', background: 'var(--primary-gradient)', color: 'white', border: 'none', fontWeight: '700', cursor: 'pointer', boxShadow: '0 10px 20px rgba(27, 107, 58, 0.25)' }}
+                        className="cliks-btn-primary"
                     >
-                        <Plus size={16} /> Add People Contact
+                        <Plus size={18} strokeWidth={2.5} /> Add People Contact
                     </button>
                 </div>
             </div>
+
+            {(peopleError || peopleTransactionsError) && (
+                <p role="alert" className="cliks-alert-banner cliks-alert-error">
+                    Could not refresh lending data. Values may be from the last successful load or unconfirmed zeros.
+                </p>
+            )}
 
             {/* Receivables & Payables Summary (Compact Minimized Strip matching reference) */}
             {(() => {
@@ -1415,8 +1431,8 @@ const BusinessPeople = () => {
             )}
 
             {/* Tabs Row & Global Tools */}
-            <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.359rem', flexWrap: 'wrap', gap: '0.906rem' }}>
-                <div style={{ display: 'flex', gap: '0.68rem', flexWrap: 'wrap' }}>
+            <div className={activeTab === 'contacts' ? 'people-toolbar contacts-toolbar' : 'people-toolbar'}>
+                <div className="cliks-tabs-bar people-network-tabs" role="tablist" aria-label="People Network Sections">
                     {[
                         { id: 'contacts', label: 'Contacts', icon: Users },
                         { id: 'groups', label: `Financial Groups ${groupsList && groupsList.length > 0 ? `(${groupsList.length})` : ''}`, icon: FolderKanban },
@@ -1428,45 +1444,35 @@ const BusinessPeople = () => {
                         },
                         { id: 'transactions', label: 'Global Ledger', icon: ArrowLeftRight },
                         { id: 'reminders', label: 'Repayment Alerts', icon: Bell }
-                    ].map(tab => (
-                        <button
-                            data-tour={`people-tab-${tab.id}`}
-                            key={tab.id}
-                            onClick={() => setActiveTab(tab.id)}
-                            style={{
-                                padding: '0.544rem 0.997rem', borderRadius: '10px', fontSize: '0.77rem', whiteSpace: 'nowrap',
-                                background: activeTab === tab.id ? 'var(--primary)' : 'white',
-                                color: activeTab === tab.id ? 'white' : '#475569',
-                                border: '1px solid #E2E8F0', fontWeight: '700', cursor: 'pointer',
-                                display: 'flex', alignItems: 'center', gap: '0.544rem',
-                                boxShadow: activeTab === tab.id ? '0 8px 16px rgba(6, 78, 59, 0.15)' : 'none',
-                                transition: 'all 0.2s',
-                                position: 'relative'
-                            }}
-                        >
-                            <tab.icon size={18} /> {tab.label}
-                            {tab.badge > 0 && activeTab !== tab.id && (
-                                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#EF4444', position: 'absolute', top: '10px', right: '10px' }} />
-                            )}
-                        </button>
-                    ))}
+                    ].map(tab => {
+                        const isActive = activeTab === tab.id;
+                        return (
+                            <button
+                                data-tour={`people-tab-${tab.id}`}
+                                key={tab.id}
+                                type="button"
+                                role="tab"
+                                className={`cliks-tab-btn${isActive ? ' active' : ''}`}
+                                onClick={() => setActiveTab(tab.id)}
+                                aria-selected={isActive}
+                                aria-pressed={isActive}
+                            >
+                                <tab.icon size={15} />
+                                <span>{tab.label}</span>
+                                {tab.badge > 0 && !isActive && (
+                                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#EF4444', marginLeft: '2px' }} />
+                                )}
+                            </button>
+                        );
+                    })}
                 </div>
 
-                <div className="people-wrap-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.906rem' }}>
-                    {activeTab === 'groups' && (
-                        <button
-                            onClick={() => setIsCreateGroupModalOpen(true)}
-                            style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', padding: '0.589rem 1.133rem', borderRadius: '12px', background: 'var(--primary)', color: 'white', border: 'none', fontWeight: '750', cursor: 'pointer', flexShrink: 0, boxShadow: '0 4px 10px rgba(6, 78, 59, 0.2)' }}
-                        >
-                            <Plus size={16} /> New Financial Group
-                        </button>
-                    )}
-
+                <div className="people-wrap-actions">
                     {activeTab === 'contacts' && activeConfig.partyGroup && (
                         <select
                             value={groupFilter}
                             onChange={(e) => setGroupFilter(e.target.value)}
-                            style={{ padding: '0.453rem 0.906rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: 'white', fontSize: '0.77rem', fontWeight: '700', color: '#475569', outline: 'none', cursor: 'pointer' }}
+                            className="cliks-select"
                         >
                             <option value="All">All Groups</option>
                             {uniqueGroups.map(g => (
@@ -1479,7 +1485,7 @@ const BusinessPeople = () => {
                         <select
                             value={statusFilter}
                             onChange={(e) => setStatusFilter(e.target.value)}
-                            style={{ padding: '0.453rem 0.906rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: 'white', fontSize: '0.77rem', fontWeight: '700', color: '#475569', outline: 'none', cursor: 'pointer' }}
+                            className="cliks-select"
                         >
                             <option value="All">All Statuses</option>
                             <option value="active">Active</option>
@@ -1487,7 +1493,15 @@ const BusinessPeople = () => {
                         </select>
                     )}
 
-                    <div style={{
+                    {activeTab === 'contacts' && (
+                        <select className="cliks-select contact-classification" aria-label="Contact classification"
+                            value={classification} onChange={event => setClassification(event.target.value)}>
+                            {options.map(option => (
+                                <option key={option.value} value={option.value}>{option.label}</option>
+                            ))}
+                        </select>
+                    )}
+                    <div className="people-search" style={{
                         display: 'flex',
                         alignItems: 'center',
                         background: '#FFF',
@@ -1495,8 +1509,9 @@ const BusinessPeople = () => {
                         borderRadius: '12px',
                         padding: showSearch ? '0.453rem 0.906rem' : '0.453rem',
                         transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                        width: showSearch ? '280px' : '40px',
-                        height: '40px',
+                        width: showSearch ? '280px' : '44px',
+                        height: '44px',
+                        justifyContent: 'center',
                         boxSizing: 'border-box',
                         overflow: 'hidden',
                         boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)'
@@ -1569,7 +1584,9 @@ const BusinessPeople = () => {
                                         };
                                     })
                                     .filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).length === 0 ? (
-                                    <tr><td colSpan={10} style={{ padding: '3.625rem', textAlign: 'center', color: '#94A3B8' }}>Zero network contacts found. Start adding!</td></tr>
+                                    <tr><td colSpan={10} style={{ padding: '3.625rem', textAlign: 'center', color: '#94A3B8' }}>
+                                        {peopleError ? 'Unable to load contacts.' : 'No matching contacts found.'}
+                                    </td></tr>
                                 ) : filteredPeople
                                     .map(p => {
                                         const meta = getContactMeta(p.contact_info);
@@ -3129,7 +3146,7 @@ const BusinessPeople = () => {
                                                                     <div key={i} style={{ padding: '0.997rem 1.133rem', background: 'white', border: '1px solid #E2E8F0', borderLeft: '4px solid #F59E0B', borderRadius: '16px', display: 'flex', flexDirection: 'column', gap: '0.453rem', boxShadow: '0 2px 4px rgba(0,0,0,0.01)' }}>
                                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                                                                             <span style={{ fontSize: '0.77rem', fontWeight: '800', color: '#334155' }}>{rem.title}</span>
-                                                                            <span style={{ fontSize: '0.861rem', fontWeight: '900', color: '#1E293B' }}>{(rem.amount !== undefined && rem.amount !== null && rem.amount !== '') ? formatCurr(rem.amount) : ''}</span>
+                                                                            <span style={{ fontSize: '0.861rem', fontWeight: '900', color: '#1E293B' }}>{formatCurr(rem.amount)}</span>
                                                                         </div>
                                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.68rem', color: '#E11D48', fontWeight: '800' }}>

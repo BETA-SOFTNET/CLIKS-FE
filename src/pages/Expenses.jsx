@@ -1,7 +1,13 @@
+import { useCurrency } from '../context';
+import { isPostedActivity } from '../lib/financialActivity';
+import { useState } from 'react';
 import { TrendingDown, Plus, Calendar, Receipt } from 'lucide-react';
 import '../App.css';
 import BookEntryFilters, { useBookEntryFilters } from '../components/BookEntryFilters';
 import BookEntriesTable from '../components/BookEntriesTable';
+import SpendWisePanel from './books/components/SpendWisePanel';
+import SourceEntriesTabPanel from './books/components/SourceEntriesTabPanel';
+import { useHorizontalTabScroll } from '../hooks/useHorizontalTabScroll';
 import useBookEntries from '../hooks/useBookEntries';
 import { openBookEntry, formatBookEntryAmount } from '../lib/bookEntry';
 
@@ -24,11 +30,16 @@ const ExpenseStat = (props) => {
 };
 
 const Expenses = () => {
+    const [activeTab, setActiveTab] = useState('expenses');
+    const [isTabAddOpen, setIsTabAddOpen] = useState(false);
+    const { containerRef: tabsBarRef, registerTabRef } = useHorizontalTabScroll(activeTab);
+    const { currency } = useCurrency();
     const { data: expenseData, isLoading, isError, error, deleteEntry, isDeleting } = useBookEntries('expense');
     const entries = expenseData ?? [];
+    const postedEntries = entries.filter(isPostedActivity);
     const dataUnavailable = isError && expenseData === undefined;
 
-    const totalExpenses = dataUnavailable ? null : entries.reduce((sum, item) => sum + (item.amount ?? 0), 0);
+    const totalExpenses = dataUnavailable ? null : postedEntries.reduce((sum, item) => sum + (item.amount ?? 0), 0);
     const avgDaily = totalExpenses === null ? null : totalExpenses / 30;
 
     // Compute month-over-month change from real transaction dates if available
@@ -42,9 +53,9 @@ const Expenses = () => {
 
         let thisMonthSum = 0;
         let lastMonthSum = 0;
-        entries.forEach(item => {
+        postedEntries.forEach(item => {
             if (!item.date) return;
-            const d = new Date(item.date);
+            const d = new Date(`${item.date.slice(0, 10)}T00:00:00`);
             if (isNaN(d.getTime())) return;
             if (d.getFullYear() === thisYear && d.getMonth() === thisMonth) {
                 thisMonthSum += item.amount ?? 0;
@@ -69,34 +80,48 @@ const Expenses = () => {
     ).length;
     const filters = useBookEntryFilters(entries, item => item.title);
 
-    if (isLoading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '400px' }}>
-                <div className="animate-spin" style={{ width: '40px', height: '40px', border: '4px solid #DCF2E4', borderTopColor: '#F44336', borderRadius: '50%' }} />
-            </div>
-        );
-    }
-
     return (
-        <div className="page-fade-in expenses-page">
-            <div className="dashboard-header">
+        <div className="page-fade-in cliks-page expenses-page">
+            <div className="cliks-responsive-header">
                 <div data-tour="expense-header">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.363rem' }}>
-                        <div style={{ width: 40, height: 40, borderRadius: '12px', background: 'linear-gradient(135deg,#DC2626 0%,#991B1B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
-                            <TrendingDown size={20} />
+                    <div className="cliks-page-title-row">
+                        <div className="cliks-header-icon" style={{ '--cliks-header-icon-bg': 'linear-gradient(135deg, #DC2626 0%, #991B1B 100%)' }}>
+                            <TrendingDown size={22} />
                         </div>
-                        <h1 style={{ margin: 0, fontSize: '1.586rem', fontWeight: 900, color: 'var(--text-main, #0F172A)', lineHeight: 1.1 }}>Expenses</h1>
+                        <h1 className="cliks-page-title">Expenses</h1>
                     </div>
-                    <p style={{ margin: 0, color: 'var(--text-muted, #64748B)', fontSize: '0.816rem', fontWeight: 500 }}>Monitor and control your spending habits</p>
+                    <p className="cliks-page-subtitle">Monitor and control your spending habits</p>
                 </div>
-                <button type="button" className="btn-primary" data-tour="expense-add-button" onClick={() => openBookEntry('expense')}>
-                    <Plus size={18} />
-                    <span>Add Expense</span>
-                </button>
+                <div style={{ display: 'flex', gap: '0.68rem' }}>
+                    <button
+                        type="button"
+                        className="cliks-btn-primary"
+                        data-tour="expense-add-button"
+                        onClick={() => {
+                            if (activeTab === 'expenses') {
+                                openBookEntry('expense');
+                            } else {
+                                setIsTabAddOpen(true);
+                            }
+                        }}
+                    >
+                        <Plus size={18} strokeWidth={2.5} />
+                        <span>
+                            {activeTab === 'fixed-expense'
+                                ? 'Add Fixed Expense'
+                                : activeTab === 'additional-expense'
+                                ? 'Add Additional Expense'
+                                : activeTab === 'spendwise'
+                                ? 'Add SpendWise Product'
+                                : 'Add Expense'}
+                        </span>
+                    </button>
+                </div>
             </div>
 
-            <div className="content-wrapper">
-                {isError && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', marginBottom: '1rem' }}>{error?.message || 'Unable to load entries.'}</p>}
+            <div className="content-wrapper" style={{ padding: 0 }}>
+                {isLoading && <p role="status" className="cliks-alert-banner cliks-alert-status">Loading expenses...</p>}
+                {isError && <p role="alert" className="cliks-alert-banner cliks-alert-error">{error?.message || 'Unable to load entries.'}{dataUnavailable && ' Displayed totals are unconfirmed.'}</p>}
                 {incompleteCount > 0 && (
                     <p className="book-entries-notice" role="status">
                         {incompleteCount} expense {incompleteCount === 1 ? 'record has' : 'records have'} missing details.
@@ -107,22 +132,22 @@ const Expenses = () => {
                 <div className="expense-stats-grid">
                     <ExpenseStat
                         label="Total Spend"
-                        value={formatBookEntryAmount(dataUnavailable || (entries.length > 0 && missingAmounts === entries.length) ? null : totalExpenses)}
+                        value={formatBookEntryAmount(dataUnavailable || (entries.length > 0 && missingAmounts === entries.length) ? 0 : (totalExpenses ?? 0), currency.symbol)}
                         subtext={momExpenseChange}
                         icon={TrendingDown}
                         colorClass="icon-red"
                     />
                     <ExpenseStat
                         label="Daily Average"
-                        value={formatBookEntryAmount(dataUnavailable || (entries.length > 0 && missingAmounts === entries.length) ? null : avgDaily)}
+                        value={formatBookEntryAmount(dataUnavailable || (entries.length > 0 && missingAmounts === entries.length) ? 0 : (avgDaily ?? 0), currency.symbol)}
                         subtext="Per day analysis"
                         icon={Calendar}
                         colorClass="icon-orange"
                     />
                     <ExpenseStat
                         label="Total Transactions"
-                        value={dataUnavailable ? '—' : entries.length}
-                        subtext={dataUnavailable ? 'Unable to load categories' : `Across ${new Set(entries.map(e => e.category).filter(Boolean)).size} categories`}
+                        value={dataUnavailable ? 0 : postedEntries.length}
+                        subtext={dataUnavailable ? 'Unable to load categories' : `Across ${new Set(postedEntries.map(e => e.category).filter(Boolean)).size} categories`}
                         icon={Receipt}
                         colorClass="icon-blue"
                     />
@@ -131,8 +156,58 @@ const Expenses = () => {
                 {/* Controls */}
                 <BookEntryFilters label="Search expenses..." categoryLabel="All categories" filters={filters} />
 
-                {/* Detailed List */}
-                <BookEntriesTable type="expense" entries={filters.visibleRecords} onDelete={deleteEntry} isDeleting={isDeleting} isError={dataUnavailable} />
+                {/* Compact Left-Aligned Segmented Tabs: Expenses, Fixed Expense, Additional Expense, SpendWise */}
+                <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '1.1rem' }}>
+                    <div
+                        ref={tabsBarRef}
+                        className="cliks-tabs-bar"
+                        role="tablist"
+                        aria-label="Expenses Sections"
+                    >
+                        {[
+                            { id: 'expenses', label: 'Expenses' },
+                            { id: 'fixed-expense', label: 'Fixed Expense' },
+                            { id: 'additional-expense', label: 'Additional Expense' },
+                            { id: 'spendwise', label: 'SpendWise' },
+                        ].map((tab) => {
+                            const selected = activeTab === tab.id;
+                            return (
+                                <button
+                                    key={tab.id}
+                                    ref={registerTabRef(tab.id)}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={selected}
+                                    className={`cliks-tab-btn${selected ? ' active' : ''}`}
+                                    onClick={() => {
+                                        setActiveTab(tab.id);
+                                        setIsTabAddOpen(false);
+                                    }}
+                                >
+                                    {tab.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {/* Tab Content */}
+                {activeTab === 'spendwise' ? (
+                    <SpendWisePanel
+                        isProductModalOpen={isTabAddOpen}
+                        onCloseProductModal={() => setIsTabAddOpen(false)}
+                        hideTopAddButton
+                    />
+                ) : activeTab === 'fixed-expense' || activeTab === 'additional-expense' ? (
+                    <SourceEntriesTabPanel
+                        mode={activeTab}
+                        externalSearch={filters.searchTerm}
+                        isAddModalOpen={isTabAddOpen}
+                        onCloseAddModal={() => setIsTabAddOpen(false)}
+                    />
+                ) : (
+                    <BookEntriesTable type="expense" entries={filters.visibleRecords} onDelete={deleteEntry} isDeleting={isDeleting} isError={dataUnavailable} />
+                )}
             </div>
 
             <style>{`

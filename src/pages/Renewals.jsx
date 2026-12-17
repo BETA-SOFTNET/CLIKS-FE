@@ -221,46 +221,41 @@ export default function Renewals() {
         setDeletingRenewal(item);
     };
 
-    if (isLoading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '360px' }}>
-                <div className="animate-spin" style={{ width: '38px', height: '38px', border: '4px solid #DCF2E4', borderTopColor: '#1B6B3A', borderRadius: '50%' }} />
-            </div>
-        );
-    }
-
     return (
-        <div className="page-fade-in renewals-page">
-            <div className="dashboard-header">
+        <div className="page-fade-in cliks-page renewals-page">
+            <div className="cliks-responsive-header">
                 <div data-tour="renewals-header">
-                    <div className="renewal-header-heading">
-                        <div className="renewal-header-icon">
-                            <CalendarClock size={20} />
+                    <div className="cliks-page-title-row renewal-header-heading">
+                        <div className="cliks-header-icon renewal-header-icon">
+                            <CalendarClock size={22} />
                         </div>
-                        <h1 className="renewal-header-title">Renewal Tracker</h1>
+                        <h1 className="cliks-page-title renewal-header-title">Renewal Tracker</h1>
                     </div>
-                    <p className="renewal-header-subtitle">
+                    <p className="cliks-page-subtitle renewal-header-subtitle">
                         Track documents, insurance policies, subscriptions, and expiry dates with private on-device OCR
                     </p>
                 </div>
-                <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={() => {
-                        setEditingRenewal(null);
-                        setIsFormOpen(true);
-                    }}
-                >
-                    <Plus size={18} />
-                    <span>Add Renewal</span>
-                </button>
+                <div style={{ display: 'flex', gap: '0.68rem' }}>
+                    <button
+                        type="button"
+                        className="cliks-btn-primary"
+                        onClick={() => {
+                            setEditingRenewal(null);
+                            setIsFormOpen(true);
+                        }}
+                    >
+                        <Plus size={18} strokeWidth={2.5} />
+                        <span>Add Renewal</span>
+                    </button>
+                </div>
             </div>
 
-            <div className="content-wrapper">
+            <div className="content-wrapper" style={{ padding: 0 }}>
+                {isLoading && <p role="status" className="cliks-alert-banner cliks-alert-status">Loading renewals...</p>}
                 {isError && (
                     <div role="alert" className="renewal-feedback-banner renewal-feedback-error">
                         <AlertTriangle size={16} />
-                        <span>{error?.message || 'Unable to load renewals.'}</span>
+                        <span>{error?.message || 'Unable to load renewals.'} Values may be from the last successful load or unconfirmed zeros.</span>
                     </div>
                 )}
 

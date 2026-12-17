@@ -42,6 +42,22 @@
     --tour-spotlight-border: rgba(255, 255, 255, 0.92);
     --tour-scrim-bg:         rgba(15, 23, 42, 0.54);
 
+    /* Canonical Page Layout, Header & Button Tokens */
+    --page-padding-y: 1.133rem;
+    --page-padding-x: clamp(0.906rem, 3vw, 2.266rem);
+    --page-title-size: 1.812rem;
+    --page-title-weight: 850;
+    --page-subtitle-size: 0.906rem;
+    --page-subtitle-color: #475569;
+    --header-icon-size: 42px;
+    --header-icon-radius: 14px;
+    --btn-primary-padding: 0.77rem 1.269rem;
+    --btn-primary-radius: 14px;
+    --btn-primary-font-size: 0.834rem;
+    --btn-primary-shadow: 0 10px 20px rgba(27, 107, 58, 0.25);
+    --card-radius: 16px;
+    --card-border: #E2E8F0;
+
     font-family: var(--font-main, 'Inter', system-ui, -apple-system, sans-serif);
     line-height: 1.5;
     font-weight: 400;
@@ -66,6 +82,8 @@
     --accent-error: #FCA5A5;
     --tour-spotlight-border: rgba(255, 255, 255, 0.18);
     --tour-scrim-bg:         rgba(2, 8, 12, 0.68);
+    --page-subtitle-color:   var(--dm-text-muted);
+    --card-border:           var(--dm-border);
     color-scheme: dark;
 }
 

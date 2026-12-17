@@ -1,7 +1,9 @@
+import { useCurrency } from '../../context';
 import React from 'react';
 import { ShoppingBag, Package, Truck, CreditCard } from 'lucide-react';
 
 const Purchases = () => {
+    const { formatCurrency } = useCurrency();
     return (
         <div className="content-wrapper">
             <div style={{ padding: '1.812rem 0 0.906rem 0' }}>
@@ -15,7 +17,7 @@ const Purchases = () => {
                     { icon: <ShoppingBag size={24} />, label: 'Purchase Orders', color: '#ECFDF5', iconColor: '#10B981', count: '0' },
                     { icon: <CreditCard size={24} />, label: 'Bills', color: '#EFF6FF', iconColor: '#3B82F6', count: '0' },
                     { icon: <Truck size={24} />, label: 'Suppliers', color: '#FEF3C7', iconColor: '#F59E0B', count: '0' },
-                    { icon: <Package size={24} />, label: 'Total Spent', color: '#FEF2F2', iconColor: '#EF4444', count: '₹0' },
+                    { icon: <Package size={24} />, label: 'Total Spent', color: '#FEF2F2', iconColor: '#EF4444', count: formatCurrency(0) },
                 ].map((item) => (
                     <div key={item.label} style={{
                         background: '#fff',

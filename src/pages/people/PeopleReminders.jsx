@@ -98,13 +98,13 @@ const PeopleReminders = () => {
                         <span>People Network</span>
                     </button>
                     <div className="header-actions-v2">
-                        <button className="btn-primary-v2" onClick={() => setIsModalOpen(true)}><Plus size={18} /> Set Reminder</button>
+                        <button className="cliks-btn-primary" onClick={() => setIsModalOpen(true)}><Plus size={18} strokeWidth={2.5} /> Set Reminder</button>
                     </div>
                 </div>
                 <div className="header-main">
                     <div>
-                        <h1 className="p-title">Reminders & Tasks</h1>
-                        <p className="p-subtitle">Track follow-ups, payment deadlines, and important interactions.</p>
+                        <h1 className="cliks-page-title p-title">Reminders & Tasks</h1>
+                        <p className="cliks-page-subtitle p-subtitle">Track follow-ups, payment deadlines, and important interactions.</p>
                     </div>
                 </div>
             </div>

@@ -1,3 +1,5 @@
+import { toFiniteFinancialNumber } from './formatCurrency';
+
 /**
  * Verified Indian Personal Income Tax Engine (Individual Taxpayers)
  * Supports FY 2023-24, FY 2024-25, FY 2025-26, and FY 2026-27
@@ -436,5 +438,130 @@ export function calculatePersonalTax({
         paymentBreakdown: { tds, tcs, advanceTax, selfAssessmentTax, totalTaxPaid },
         remainingTaxPayable,
         potentialRefund,
+    };
+}
+
+export function parseTaxRecordToFormState(record) {
+    if (!record) {
+        return {
+            regime: 'new',
+            gross_income: 0,
+            tds_paid: 0,
+            epf: 0,
+            esi: 0,
+            prof_tax: 0,
+            advance_tax: 0,
+            self_assessment_tax: 0,
+            tax_savings: 0,
+            notes: '',
+            hasStructuredNotes: false,
+        };
+    }
+
+    let parsedNotes = null;
+    if (record.notes && typeof record.notes === 'string') {
+        try {
+            const candidate = JSON.parse(record.notes);
+            if (candidate && typeof candidate === 'object') {
+                parsedNotes = candidate;
+            }
+        } catch {
+            parsedNotes = null;
+        }
+    } else if (record.notes && typeof record.notes === 'object') {
+        parsedNotes = record.notes;
+    }
+
+    return {
+        regime: parsedNotes?.regime === 'old' ? 'old' : 'new',
+        gross_income: Number(parsedNotes?.gross_income ?? 0) || 0,
+        tds_paid: Number(record.tds_paid) || 0,
+        epf: Number(record.epf) || 0,
+        esi: Number(record.esi) || 0,
+        prof_tax: Number(record.prof_tax) || 0,
+        advance_tax: Number(record.advance_tax) || 0,
+        self_assessment_tax: num(record.self_assessment_tax ?? parsedNotes?.self_assessment_tax),
+        tax_savings: Number(record.tax_savings) || 0,
+        notes: typeof record.notes === 'string' ? record.notes : '',
+        hasStructuredNotes: Boolean(parsedNotes && parsedNotes.gross_income !== undefined),
+    };
+}
+
+export function calculateTaxFromState({ taxYear, state }) {
+    return calculatePersonalTax({
+        taxYear,
+        regime: state.regime === 'old' ? 'old' : 'new',
+        income: {
+            salary: num(state.gross_income),
+        },
+        deductions: {
+            providentFund: num(state.epf),
+            professionalTax: num(state.prof_tax),
+            otherDeductions: num(state.tax_savings),
+        },
+        payments: {
+            tds: num(state.tds_paid),
+            advanceTax: num(state.advance_tax),
+            selfAssessmentTax: num(state.self_assessment_tax),
+        },
+    });
+}
+
+export function serializeTaxRecordPayload({ taxYear, state, calculation, createdAt = null }) {
+    const nowIso = new Date().toISOString();
+    const notesPayload = JSON.stringify({
+        version: 2,
+        recordType: 'annual_breakdown',
+        regime: state.regime === 'old' ? 'old' : 'new',
+        gross_income: num(state.gross_income),
+        self_assessment_tax: num(state.self_assessment_tax),
+        standardDeduction: calculation?.exemptionBreakdown?.standardDeduction ?? 0,
+        totalEligibleDeductions: calculation?.deductionBreakdown?.totalDeductions ?? 0,
+        taxableIncome: calculation?.totalTaxableIncome ?? 0,
+        estimatedTax: calculation?.totalTaxLiability ?? 0,
+        totalPaid: calculation?.paymentBreakdown?.totalTaxPaid ?? 0,
+        dueAmount: calculation?.remainingTaxPayable ?? 0,
+        potentialRefund: calculation?.potentialRefund ?? 0,
+        createdAt: createdAt || nowIso,
+        updatedAt: nowIso,
+    });
+
+    return {
+        tax_year: taxYear,
+        income_tax: calculation.totalTaxLiability,
+        tds_paid: num(state.tds_paid),
+        epf: num(state.epf),
+        esi: num(state.esi),
+        prof_tax: num(state.prof_tax),
+        advance_tax: num(state.advance_tax),
+        tax_savings: num(state.tax_savings),
+        notes: notesPayload,
+    };
+}
+
+export function getTaxSummaryFromRecord(record, taxYear = record?.tax_year) {
+    if (!record) return null;
+    const state = parseTaxRecordToFormState(record);
+    if (state.hasStructuredNotes) {
+        const calc = calculateTaxFromState({ taxYear, state });
+        return {
+            taxYear,
+            regime: state.regime,
+            estimated: calc.totalTaxLiability,
+            paid: calc.paymentBreakdown.totalTaxPaid,
+            remaining: calc.remainingTaxPayable,
+            refund: calc.potentialRefund,
+        };
+    }
+
+    const estimated = toFiniteFinancialNumber(record.income_tax);
+    const paid = num(record.tds_paid) + num(record.advance_tax) + num(state.self_assessment_tax);
+    return {
+        taxYear,
+        regime: state.regime,
+        estimated,
+        paid,
+        remaining: estimated === null ? null : Math.max(0, estimated - paid),
+        refund: estimated === null ? null : Math.max(0, paid - estimated),
     };
 }

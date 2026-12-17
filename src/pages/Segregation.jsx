@@ -1,3 +1,4 @@
+import { useLocation, useNavigate } from 'react-router-dom';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
@@ -37,8 +38,9 @@ const Segregation = () => {
         </span>
     );
     const queryClient = useQueryClient();
-    const { user } = useAuth();
-    const uid = user?.id ?? user?.email ?? 'guest';
+    const { isSwitchingAccount } = useAuth();
+    const location = useLocation();
+    const navigate = useNavigate();
 
     const [toast, setToast] = useState(null);
     const showToast = (message, type = 'success') => {
@@ -52,7 +54,12 @@ const Segregation = () => {
         }
     }, [toast]);
 
-    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState(() => Boolean(location.state?.createGoal));
+    React.useEffect(() => {
+        if (location.state?.createGoal) {
+            navigate(location.pathname + location.search + location.hash, { replace: true, state: null });
+        }
+    }, [location, navigate]);
     const [isAddMoneyModalOpen, setIsAddMoneyModalOpen] = useState(false);
     const [selectedWallet, setSelectedWallet] = useState(null);
     const [addAmount, setAddAmount] = useState('');
@@ -100,14 +107,20 @@ const Segregation = () => {
     const historyWallet = historyWalletRes?.data || historyWalletRes || {};
 
     // Fetch all Purpose Wallets
-    const { data: responseData = [], isLoading } = useQuery({
+    const { data: responseData = [], isLoading, isError } = useQuery({
         queryKey: ['purpose-wallets'],
         queryFn: () => goalWalletService.getWallets(),
+        enabled: !isSwitchingAccount,
     });
 
+    const refreshWalletViews = () => Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['purpose-wallets'] }),
+        queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] }),
+        queryClient.invalidateQueries({ queryKey: ['finance-dashboard-enhanced'] }),
+    ]);
+
     const refreshSavedWallet = async (id, payload, message) => {
-        await queryClient.invalidateQueries({ queryKey: ['purpose-wallets'] });
-        queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
+        await refreshWalletViews();
         if (Object.hasOwn(payload, 'target_date')) {
             const state = queryClient.getQueryState(['purpose-wallets']);
             const saved = id == null ? undefined : state?.data?.find(wallet => String(wallet.id) === String(id));
@@ -133,20 +146,9 @@ const Segregation = () => {
 
     const addMoneyMutation = useMutation({
         mutationFn: ({ id, amount }) => goalWalletService.addMoney(id, parseFloat(amount)),
-        onSuccess: (res, variables) => {
-            queryClient.setQueryData(['purpose-wallets'], (old) => {
-                if (!Array.isArray(old)) return old;
-                return old.map(w => {
-                    if (w.id === variables.id) {
-                        const newCurrent = parseFloat(w.current_amount || 0) + parseFloat(variables.amount);
-                        return { ...w, current_amount: newCurrent };
-                    }
-                    return w;
-                });
-            });
-            queryClient.invalidateQueries({ queryKey: ['purpose-wallets'] });
-            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
+        onSuccess: async () => {
             closeAddMoneyModal();
+            await refreshWalletViews();
             showToast("Funds allocated successfully!");
         },
         onError: (err) => {
@@ -156,9 +158,8 @@ const Segregation = () => {
 
     const claimMutation = useMutation({
         mutationFn: goalWalletService.claimWallet,
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['purpose-wallets'] });
-            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
+        onSuccess: async () => {
+            await refreshWalletViews();
             showToast("Congratulations! Wallet target achieved and claimed successfully!");
         },
         onError: (err) => {
@@ -168,32 +169,13 @@ const Segregation = () => {
 
     const deleteMutation = useMutation({
         mutationFn: goalWalletService.deleteWallet,
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['purpose-wallets'] });
-            queryClient.invalidateQueries({ queryKey: ['books-dashboard-data'] });
-        }
+        onSuccess: refreshWalletViews,
+        onError: err => showToast(err?.message || "Failed to delete purpose wallet.", "error"),
     });
 
     const updateMutation = useMutation({
         mutationFn: ({ id, data }) => goalWalletService.updateWallet(id, data),
-        onSuccess: (updatedWallet, variables) => {
-            // Local state immediately updates without requiring a full page refresh
-            queryClient.setQueryData(['purpose-wallets'], (old) => {
-                if (!Array.isArray(old)) return old;
-                return old.map(w => {
-                    if (w.id === variables.id) {
-                        return {
-                            ...w,
-                            ...(updatedWallet || {}),
-                            target_date: w.target_date,
-                            name: variables.data.name || w.name,
-                            target_amount: Number(variables.data.target_amount ?? variables.data.targetCap ?? w.target_amount),
-                            description: variables.data.description ?? w.description
-                        };
-                    }
-                    return w;
-                });
-            });
+        onSuccess: (_wallet, variables) => {
             closeCreateModal();
             return refreshSavedWallet(variables.id, variables.data, "Target wallet updated successfully!");
         },
@@ -290,7 +272,7 @@ const Segregation = () => {
 
     const handleAddSubmit = (e) => {
         e.preventDefault();
-        if (!selectedWallet) return;
+        if (!selectedWallet || addMoneyMutation.isPending) return;
         const currentSaved = parseFloat(selectedWallet.current_amount || 0);
         const targetCeiling = parseFloat(selectedWallet.target_amount || 0);
         const remainingTarget = Math.max(0, targetCeiling - currentSaved);
@@ -366,25 +348,15 @@ const Segregation = () => {
             {/* Main Title Bar */}
             <div className="cliks-responsive-header">
                 <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', marginBottom: '0.68rem', flexWrap: 'wrap' }}>
+                    <div className="cliks-page-title-row">
                         <div data-tour="segregation-header" style={{ display: 'flex', alignItems: 'center', gap: '0.68rem' }}>
-                            <div style={{
-                                width: '44px',
-                                height: '44px',
-                                borderRadius: '14px',
-                                background: 'var(--primary-gradient)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: 'white',
-                                boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)'
-                            }}>
-                                <Target size={24} />
+                            <div className="cliks-header-icon">
+                                <Target size={22} />
                             </div>
-                            <h1 style={{ fontSize: '1.812rem', fontWeight: '850', color: 'var(--text-main, #064E3B)', letterSpacing: '-0.02em', margin: 0 }}>Segregation Wallets</h1>
+                            <h1 className="cliks-page-title">Segregation Wallets</h1>
                         </div>
                         
-                        <button 
+                        <button
                             onClick={() => {
                                 setShowSearch(!showSearch);
                                 if (showSearch) setSearchTerm('');
@@ -430,7 +402,7 @@ const Segregation = () => {
                                     }}
                                 />
                                 {searchTerm && (
-                                    <button 
+                                    <button
                                         onClick={() => setSearchTerm('')}
                                         style={{
                                             position: 'absolute',
@@ -449,29 +421,22 @@ const Segregation = () => {
                             </div>
                         )}
                     </div>
-                    <p style={{ color: '#475569', fontSize: '0.952rem', fontWeight: '500', margin: 0 }}>Create target-based wallets to isolate and secure funds for specific business needs.</p>
+                    <p className="cliks-page-subtitle">Create target-based wallets to isolate and secure funds for specific business needs.</p>
                 </div>
-                <button 
-                    data-tour="segregation-create"
-                    onClick={() => setIsCreateModalOpen(true)}
-                    style={{ 
-                        display: 'flex', alignItems: 'center', gap: '0.544rem', 
-                        padding: '0.816rem 1.586rem', borderRadius: '14px', 
-                        background: 'var(--primary-gradient)', color: 'white', border: 'none',
-                        fontWeight: '800', fontSize: '0.906rem', cursor: 'pointer',
-                        boxShadow: '0 10px 20px rgba(27, 107, 58, 0.25)',
-                        transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)'
-                    }}
-                    onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
-                    onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-                >
-                    <Plus size={20} strokeWidth={3} />
-                    Setup Purpose Wallet
-                </button>
+                <div style={{ display: 'flex', gap: '0.68rem' }}>
+                    <button
+                        data-tour="segregation-create"
+                        onClick={() => setIsCreateModalOpen(true)}
+                        className="cliks-btn-primary"
+                    >
+                        <Plus size={18} strokeWidth={2.5} />
+                        Setup Purpose Wallet
+                    </button>
+                </div>
             </div>
 
             {/* Statistics Overhead Panel */}
-            <div className="cliks-metrics-grid-4" style={{ marginBottom: '2.266rem' }}>
+            <div className="cliks-metrics-grid-4" style={{ gap: '1.359rem', marginBottom: '2.266rem', alignItems: 'stretch' }}>
                 {[
                     { label: 'Target Wallets Active', value: activeWallets, icon: Target, color: '#059669', bg: '#ECFDF5' },
                     { label: 'Total Isolated Funds', value: formatCurrency(totalAllocated), icon: CurrencyIcon, color: '#10B981', bg: '#DCF2E4' },
@@ -488,11 +453,13 @@ const Segregation = () => {
                         border: '1px solid #E2E8F0', 
                         boxShadow: '0 4px 20px -4px rgba(0,0,0,0.02)',
                         minWidth: 0,
-                        gap: '0.75rem'
+                        height: '100%',
+                        boxSizing: 'border-box',
+                        gap: '0.68rem'
                     }}>
-                        <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                            <p data-tour={`segregation-stat-heading-${idx}`} style={{ fontSize: '0.68rem', fontWeight: '800', color: '#64748B', margin: '0 0 0.227rem 0', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{stat.label}</p>
-                            <h3 style={{ fontSize: '1.359rem', fontWeight: '950', color: '#0F172A', letterSpacing: '-0.02em', margin: 0, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{stat.value}</h3>
+                        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0, flex: 1 }}>
+                            <p data-tour={`segregation-stat-heading-${idx}`} style={{ fontSize: '0.68rem', fontWeight: '800', color: '#64748B', margin: '0 0 0.227rem 0', textTransform: 'uppercase', letterSpacing: '0.05em', lineHeight: 1.35 }}>{stat.label}</p>
+                            <h3 style={{ fontSize: '1.359rem', fontWeight: '950', color: '#0F172A', letterSpacing: '-0.02em', margin: 0, lineHeight: 1.3 }}>{stat.value}</h3>
                         </div>
                         <div data-tour={`segregation-stat-icon-${idx}`} style={{ width: '48px', height: '48px', borderRadius: '14px', background: stat.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: stat.color, flexShrink: 0 }}>
                             <stat.icon size={22} />
@@ -538,6 +505,7 @@ const Segregation = () => {
             </div>
 
             {/* Dynamic Masonry/Grid of Purpose Wallets */}
+            {isError && <p role="alert" style={{ color: 'var(--accent-error, #B91C1C)', fontSize: '0.75rem' }}>Could not refresh Segregation wallets. Values may be from the last successful load or unconfirmed zeros.</p>}
             {isLoading ? (
                 <div style={{ padding: '7.25rem 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.906rem', color: '#059669' }}>
                     <Loader2 className="animate-spin" size={48} strokeWidth={2.5} />
@@ -659,7 +627,7 @@ const Segregation = () => {
                                             </span>
                                         </div>
                                         <div style={{ display: 'flex', gap: '0.453rem', alignItems: 'center' }}>
-                                            <button 
+                                            <button
                                                 onClick={() => { setHistoryWalletId(wallet.id); setIsHistoryModalOpen(true); }}
                                                 style={{ border: 'none', background: 'transparent', color: '#059669', opacity: 0.6, cursor: 'pointer', padding: '4px', transition: 'opacity 0.2s' }}
                                                 onMouseOver={(e) => e.currentTarget.style.opacity = 1}
@@ -670,7 +638,7 @@ const Segregation = () => {
                                             </button>
                                             
                                             <div style={{ position: 'relative', display: 'inline-block' }}>
-                                                <button 
+                                                <button
                                                     onClick={(e) => {
                                                         e.stopPropagation();
                                                         setActiveMenuId(activeMenuId === wallet.id ? null : wallet.id);
@@ -1019,7 +987,7 @@ const Segregation = () => {
                                         />
                                     </div>
 
-                                    <button 
+                                    <button
                                         type="submit"
                                         disabled={isSubmitDisabled}
                                         className={isSubmitDisabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}
@@ -1090,9 +1058,9 @@ const Segregation = () => {
                                 </p>
                             </div>
 
-                            <button 
+                            <button
                                 type="submit"
-                                disabled={addMoneyMutation.isLoading || !addAmount || Number(addAmount) <= 0}
+                                disabled={addMoneyMutation.isPending || !addAmount || Number(addAmount) <= 0}
                                 className={(!addAmount || Number(addAmount) <= 0) ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}
                                 style={{ 
                                     padding: '0.997rem', 
@@ -1102,9 +1070,9 @@ const Segregation = () => {
                                     color: 'white', 
                                     fontWeight: '850', 
                                     fontSize: '0.906rem', 
-                                    cursor: (addMoneyMutation.isLoading || !addAmount || Number(addAmount) <= 0) ? 'not-allowed' : 'pointer',
+                                    cursor: (addMoneyMutation.isPending || !addAmount || Number(addAmount) <= 0) ? 'not-allowed' : 'pointer',
                                     boxShadow: (!addAmount || Number(addAmount) <= 0) ? 'none' : '0 8px 20px rgba(27, 107, 58, 0.2)',
-                                    opacity: (addMoneyMutation.isLoading || !addAmount || Number(addAmount) <= 0) ? 0.5 : 1,
+                                    opacity: (addMoneyMutation.isPending || !addAmount || Number(addAmount) <= 0) ? 0.5 : 1,
                                     pointerEvents: (!addAmount || Number(addAmount) <= 0) ? 'none' : 'auto',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -1112,7 +1080,7 @@ const Segregation = () => {
                                     gap: '0.453rem'
                                 }}
                             >
-                                {addMoneyMutation.isLoading ? <Loader2 className="animate-spin" /> : (
+                                {addMoneyMutation.isPending ? <Loader2 className="animate-spin" /> : (
                                     <>
                                         Execute Push <ArrowRight size={18} />
                                     </>

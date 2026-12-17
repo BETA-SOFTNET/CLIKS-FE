@@ -1,4 +1,5 @@
 import { apiClient } from '../api/client';
+import { withStorageRefresh } from './storageService';
 
 /**
  * CA AI auditing & compliance service connected directly to the live backend
@@ -20,7 +21,7 @@ export const caService = {
     addClient: (client) => apiClient.post('/ca/clients', client).then(res => res.data.data || res.data),
     getClientDocuments: (clientId) => apiClient.get(`/ca/clients/${clientId}/documents`).then(res => res.data.data || res.data),
     getPhaseDocument: (clientId, phase) => apiClient.get(`/ca/clients/${clientId}/phase-document`, { params: { phase } }).then(res => res.data.data || res.data),
-    uploadClientPhaseDoc: (clientId, phase, fileName) => apiClient.post(`/ca/clients/${clientId}/upload-phase`, { phase, fileName }).then(res => res.data.data || res.data),
+    uploadClientPhaseDoc: (clientId, phase, fileName) => withStorageRefresh(() => apiClient.post(`/ca/clients/${clientId}/upload-phase`, { phase, fileName })),
     updateClientDocumentReview: (clientId, review) => apiClient.post(`/ca/clients/${clientId}/documents/review`, review).then(res => res.data.data || res.data),
     getDocumentVersions: (docId) => apiClient.get(`/ca/documents/versions/${docId}`).then(res => res.data.data || res.data),
     getTdsHistory: () => apiClient.get('/ca/tds/history').then(res => res.data.data || res.data).catch(() => []),
@@ -37,7 +38,7 @@ export const caService = {
 
     getRequests: () => apiClient.get('/ca/requests').then(res => res.data.data || res.data),
     addRequest: (req) => apiClient.post('/ca/requests', req).then(res => res.data.data || res.data),
-    uploadRequestDoc: (id) => apiClient.post(`/ca/requests/${id}/upload`).then(res => res.data.data || res.data),
+    uploadRequestDoc: (id) => withStorageRefresh(() => apiClient.post(`/ca/requests/${id}/upload`)),
     approveRequestDoc: (id) => apiClient.post(`/ca/requests/${id}/approve`).then(res => res.data.data || res.data),
 
     getTasks: () => apiClient.get('/ca/tasks').then(res => res.data.data || res.data),
@@ -45,7 +46,7 @@ export const caService = {
     updateTask: (id, task) => apiClient.put(`/ca/tasks/${id}`, task).then(res => res.data.data || res.data),
     deleteTask: (id) => apiClient.delete(`/ca/tasks/${id}`).then(res => res.data.data || res.data),
     toggleTaskStatus: (id) => apiClient.post(`/ca/tasks/${id}/toggle`).then(res => res.data.data || res.data),
-    uploadTaskDoc: (id, data) => apiClient.post(`/ca/tasks/${id}/upload`, data).then(res => res.data.data || res.data),
+    uploadTaskDoc: (id, data) => withStorageRefresh(() => apiClient.post(`/ca/tasks/${id}/upload`, data)),
 
     // Notifications API
     getNotifications: () => apiClient.get('/notifications').then(res => res.data.data || res.data).catch(() => []),
@@ -70,8 +71,8 @@ export const caService = {
 
     getFolders: () => apiClient.get('/ca/documents/folders').then(res => res.data.data || res.data),
     getFiles: () => apiClient.get('/ca/documents/files').then(res => res.data.data || res.data),
-    addFile: (file) => apiClient.post('/ca/documents/files', file).then(res => res.data.data || res.data),
-    deleteFile: (id) => apiClient.delete(`/ca/documents/files/${id}`).then(res => res.data.data || res.data),
+    addFile: (file) => withStorageRefresh(() => apiClient.post('/ca/documents/files', file)),
+    deleteFile: (id) => withStorageRefresh(() => apiClient.delete(`/ca/documents/files/${id}`)),
 
     // Teams & Team Requests System
     getTeamMembers: () => apiClient.get('/ca/team-members').then(res => res.data.data || res.data),

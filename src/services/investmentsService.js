@@ -1,12 +1,12 @@
 import { apiClient } from '../api/client';
-import { unwrapApiData } from '../lib/apiResponse';
+import { unwrapApiData, confirmApiResponse } from '../lib/apiResponse';
 
 /**
  * Investments Service
  */
 export const investmentsService = {
     getInvestments: async (params = {}) => {
-        return unwrapApiData(await apiClient.get('/investments', { params }));
+        return unwrapApiData(confirmApiResponse(await apiClient.get('/investments', { params })));
     },
     createInvestment: async (data) => {
         return unwrapApiData(await apiClient.post('/investments', data));

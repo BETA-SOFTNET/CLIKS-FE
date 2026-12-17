@@ -77,6 +77,14 @@ export const REDEMPTION_CATALOG = [
     }
 ];
 
+// Only a server wallet can confirm a welcome credit. Referral rows describe invitees.
+function readWallet(response) {
+    const wallet = response?.meta?.wallet;
+    if (response?.success !== true || typeof wallet?.welcome_reward_claimed !== 'boolean') return null;
+    const points = [wallet.available_points, wallet.pending_points, wallet.total_earned_points];
+    return points.every(value => Number.isSafeInteger(value) && value >= 0) ? wallet : null;
+}
+
 export const referralService = {
     /**
      * Get (or lazily generate) the authenticated user's referral code + link via API.
@@ -126,7 +134,7 @@ export const referralService = {
                     return c;
                 }
             }
-        } catch (e) {}
+        } catch {}
 
         let code = localStorage.getItem(STORAGE_KEYS.REFERRAL_CODE);
         if (!code) {
@@ -164,14 +172,15 @@ export const referralService = {
     fetchReferrals: async () => {
         const code = referralService.getUserReferralCode();
         try {
-            const res = await apiClient.get(`/referrals/my-referrals?code=${encodeURIComponent(code)}`)
+            const response = await apiClient.get(`/referrals/my-referrals?code=${encodeURIComponent(code)}`)
                 .catch(() => apiClient.get(`/referrals?code=${encodeURIComponent(code)}`))
-                .catch(() => apiClient.get('/referrals'))
-                .then(r => r.data?.data || r.data || r);
+                .catch(() => apiClient.get('/referrals'));
+            const res = response?.data?.data || response?.data || response;
 
             if (Array.isArray(res)) {
                 const todayStr = new Date().toISOString().slice(0, 10);
                 const mapped = res.map(r => {
+                    const earned = Number(r.points_earned ?? r.bonusPoints ?? r.bonus_points ?? 0);
                     const rawDate = r.joinedDate || r.joined_date || (r.createdAt || r.created_at || '').slice(0, 10) || todayStr;
                     const isToday = rawDate === todayStr;
                     return {
@@ -180,10 +189,10 @@ export const referralService = {
                         email: r.refereeEmail || r.referee_email || r.email || '',
                         stage: (r.stage === 'Active User' || r.status === 'Active' || r.status === 'Registered (Active)') ? 'ACTIVE' : (r.stage || 'REGISTERED'),
                         status: r.status || 'Registered (Active)',
-                        reward_earned: r.rewardEarned || r.reward_earned || `${r.bonusPoints || r.bonus_points || 200} Points`,
+                        reward_earned: r.rewardEarned || r.reward_earned || `${earned} Points`,
                         registered_at: isToday ? `Today / ${rawDate}` : rawDate,
                         joined_date: rawDate,
-                        points_earned: Number(r.bonusPoints || r.bonus_points || r.points_earned || 200),
+                        points_earned: earned,
                         claimed_stages: ['SETUP_COMPLETE', 'ACTIVE']
                     };
                 });
@@ -197,12 +206,12 @@ export const referralService = {
                 });
 
                 localStorage.setItem(STORAGE_KEYS.REFERRALS_LIST, JSON.stringify(mapped));
-                return mapped;
+                return { referrals: mapped, wallet: readWallet(response) };
             }
         } catch (err) {
             console.warn('[ReferralService] fetchReferrals network fallback:', err.message);
         }
-        return referralService.getReferralsList();
+        return { referrals: referralService.getReferralsList(), wallet: null };
     },
 
     // Get Wallet Metrics (Available, Pending, Total Earned)
@@ -270,49 +279,6 @@ export const referralService = {
         localStorage.setItem(STORAGE_KEYS.REDEMPTIONS, JSON.stringify(updated));
 
         return newRecord;
-    },
-
-    // Anti-fraud check for applying a referral code during signup
-    validateAndApplyReferralCode: (code, userEmail) => {
-        const ownCode = referralService.getUserReferralCode();
-        const cleanCode = (code || '').trim().toUpperCase();
-
-        // Anti-Fraud Rule 1: Cannot refer self
-        if (cleanCode === ownCode.toUpperCase()) {
-            return { success: false, message: 'Anti-Fraud Alert: You cannot use your own referral code.' };
-        }
-
-        // Anti-Fraud Rule 2: Code format check
-        if (!cleanCode.startsWith('CLIKS-') && !cleanCode.startsWith('REF-')) {
-            return { success: false, message: 'Invalid referral code format. Please verify the code.' };
-        }
-
-        // Add referred user (welcome reward = 200 pts)
-        const referrals = referralService.getReferralsList();
-        const exists = referrals.some(r => r.email.toLowerCase() === (userEmail || '').toLowerCase());
-        
-        if (exists) {
-            return { success: false, message: 'Anti-Fraud Alert: This email has already redeemed a referral code.' };
-        }
-
-        const newReferral = {
-            id: `ref-${Date.now()}`,
-            name: userEmail.split('@')[0] || 'New Business User',
-            email: userEmail,
-            stage: 'REGISTERED',
-            registered_at: new Date().toISOString().split('T')[0],
-            points_earned: 0,
-            claimed_stages: []
-        };
-
-        const updated = [newReferral, ...referrals];
-        localStorage.setItem(STORAGE_KEYS.REFERRALS_LIST, JSON.stringify(updated));
-
-        return {
-            success: true,
-            welcome_points: 200,
-            message: 'Referral code accepted! 200 Welcome Points credited to your new account.'
-        };
     },
 
     // Advance referral stage (Anti-Fraud: single credit per stage)

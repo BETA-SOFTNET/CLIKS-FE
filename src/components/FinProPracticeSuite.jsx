@@ -32,11 +32,11 @@ import { finproService } from '../services/finproService';
 export default function FinProPracticeSuite({ activeSuiteTool = 'tool1', setActiveSuiteTool }) {
     // ── Tab 1 State ──
     const [analyticsData, setAnalyticsData] = useState(null);
-    const [analyticsLoading, setAnalyticsLoading] = useState(true);
+    const [, setAnalyticsLoading] = useState(true);
 
     // ── Tab 2 State ──
     const [engagements, setEngagements] = useState([]);
-    const [engagementsLoading, setEngagementsLoading] = useState(true);
+    const [, setEngagementsLoading] = useState(true);
     const [engagementSearch, setEngagementSearch] = useState('');
     const [entityTypeFilter, setEntityTypeFilter] = useState('All');
     const [showNewEngagementModal, setShowNewEngagementModal] = useState(false);
@@ -57,12 +57,12 @@ export default function FinProPracticeSuite({ activeSuiteTool = 'tool1', setActi
     const [checklists, setChecklists] = useState([]);
     const [selectedClient, setSelectedClient] = useState('Metro Auto Spares Pvt Ltd');
     const [selectedFramework, setSelectedFramework] = useState('Tax Audit Form 3CD');
-    const [checklistLoading, setChecklistLoading] = useState(true);
+    const [, setChecklistLoading] = useState(true);
     const [savingClauseId, setSavingClauseId] = useState(null);
 
     // ── Tab 4 State ──
     const [tasks, setTasks] = useState([]);
-    const [tasksLoading, setTasksLoading] = useState(true);
+    const [, setTasksLoading] = useState(true);
     const [taskViewMode, setTaskViewMode] = useState('kanban'); // 'kanban' | 'table'
     const [showAssignTaskModal, setShowAssignTaskModal] = useState(false);
     const [newTaskForm, setNewTaskForm] = useState({

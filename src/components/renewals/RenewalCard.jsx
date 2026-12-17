@@ -12,14 +12,12 @@ export default function RenewalCard({
     onMarkRenewed,
     isMutating = false,
 }) {
-    const CategoryIcon = getCategoryIcon(renewal.category);
-
     return (
         <article className={`renewal-card renewal-card-${renewal.status.toLowerCase().replace(/\s+/g, '-')}`}>
             <div className="renewal-card-top">
                 <div className="renewal-card-left">
                     <div className="renewal-card-icon" aria-hidden="true">
-                        <CategoryIcon size={18} />
+                        {React.createElement(getCategoryIcon(renewal.category), { size: 18 })}
                     </div>
                     <div className="renewal-card-heading">
                         <h3 className="renewal-card-title">{renewal.title}</h3>
@@ -32,7 +30,7 @@ export default function RenewalCard({
 
                 <div className="renewal-card-right">
                     <div className="renewal-card-cost">
-                        {renewal.renewalCost > 0 ? formatCurrency(renewal.renewalCost) : 'No fee'}
+                        {formatCurrency(renewal.renewalCost)}
                     </div>
                     <div className={`renewal-remaining-text renewal-remaining-${renewal.status.toLowerCase().replace(/\s+/g, '-')}`}>
                         {renewal.remainingLabel}

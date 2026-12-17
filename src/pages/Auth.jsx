@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Loader2, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context';
 import { referralService } from '../services/referralService';
@@ -7,7 +7,6 @@ import logoPng from '../assets/cliks.png';
 
 const Auth = () => {
     const navigate = useNavigate();
-    const location = useLocation();
     const { ssoLogin } = useAuth();
 
     const [isLoading, setIsLoading] = useState(false);
@@ -106,6 +105,12 @@ const Auth = () => {
             navigate('/books/dashboard', { replace: true });
         } catch (err) {
             console.error('[Auth] SSO error:', err);
+            const isAddingAccount = sessionStorage.getItem('cliks_adding_account') === 'true';
+            sessionStorage.removeItem('cliks_adding_account');
+            if (isAddingAccount && localStorage.getItem('books_auth_token')) {
+                navigate('/books/dashboard', { replace: true });
+                return;
+            }
             setError('Authentication failed. Please try again.');
             handledRef.current = false;  // allow retry
         } finally {
@@ -117,6 +122,15 @@ const Auth = () => {
     // Read the code ONCE from the URL at mount time
     const urlParams = new URLSearchParams(window.location.search);
     const code = urlParams.get('code');
+    const oauthError = urlParams.get('error');
+    const isAddingAccount = sessionStorage.getItem('cliks_adding_account') === 'true';
+
+    if (oauthError && isAddingAccount && localStorage.getItem('books_auth_token')) {
+        sessionStorage.removeItem('cliks_adding_account');
+        window.history.replaceState({}, '', window.location.pathname);
+        navigate('/books/dashboard', { replace: true });
+        return;
+    }
 
     if (code) {
         // Clean the URL without triggering another React Router navigation
@@ -124,6 +138,9 @@ const Auth = () => {
 
         // Exchange the OAuth code for a token
         handleOAuthCallback(code);
+    } else if (isAddingAccount && localStorage.getItem('books_auth_token')) {
+        sessionStorage.removeItem('cliks_adding_account');
+        navigate('/books/dashboard', { replace: true });
     } else {
         // No code → redirect user to BNX login
         const state = 'cliks-auth-state';
@@ -192,7 +209,7 @@ const Auth = () => {
                         />
                     </div>
                     <span style={{
-                        fontSize: "20px",
+                        fontSize: "16px",
                         fontWeight: "800",
                         color: "#1B6B3A"
                     }}>
@@ -207,7 +224,7 @@ const Auth = () => {
                 }}>
                     <div style={{ marginBottom: "40px" }}>
                         <h1 style={{
-                            fontSize: "36px",
+                            fontSize: "26px",
                             fontWeight: "800",
                             color: "#064E3B",
                             marginBottom: "12px"

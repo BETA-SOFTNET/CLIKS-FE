@@ -150,17 +150,9 @@ const PeopleTransactions = () => {
         totalBorrowed: transactions.filter(t => t.type === 'borrowed').reduce((s, t) => s + Number(t.amount || 0), 0),
     };
 
-    if (isLoading) {
-        return (
-            <div className="loading-state-v2">
-                <div className="premium-loader" />
-                <p>Curating transactions...</p>
-            </div>
-        );
-    }
-
     return (
         <div className="people-transactions-page">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading lending transactions...</p>}
             <style>{premiumStyles}</style>
 
             <div className="p-header-v2">
@@ -170,19 +162,19 @@ const PeopleTransactions = () => {
                         <span>People Network</span>
                     </button>
                     <div className="header-actions-v2">
-                        <button type="button" className="btn-secondary-v2" disabled={isError} onClick={exportTransactions}><Download size={16} /> Export CSV</button>
-                        <button className="btn-primary-v2" onClick={openAddModal}><Plus size={18} /> Add Transaction</button>
+                        <button type="button" className="cliks-btn-secondary" disabled={isError} onClick={exportTransactions}><Download size={16} /> Export CSV</button>
+                        <button className="cliks-btn-primary" onClick={openAddModal}><Plus size={18} strokeWidth={2.5} /> Add Transaction</button>
                     </div>
                 </div>
                 <div className="header-main">
                     <div>
-                        <h1 className="p-title">People Transactions</h1>
-                        <p className="p-subtitle">Unified history of all lending and borrowing activities across your network.</p>
+                        <h1 className="cliks-page-title p-title">People Transactions</h1>
+                        <p className="cliks-page-subtitle p-subtitle">Unified history of all lending and borrowing activities across your network.</p>
                     </div>
                 </div>
             </div>
 
-            {isError && <p role="alert">{error?.message || 'Unable to load transactions for export.'}</p>}
+            {isError && <p role="alert" className="cliks-alert-banner cliks-alert-error">{error?.message || 'Unable to load transactions for export.'}</p>}
             <div className="p-stats-grid">
                 <div className="p-stat-card green">
                     <div className="card-icon"><TrendingUp size={24} /></div>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Calendar, Filter } from 'lucide-react';
-import { formatCurrency } from '../lib/formatCurrency';
+import { formatFinancialCurrency } from '../lib/formatCurrency';
 
 const parseTransactionDate = (tx) => {
     if (!tx) return null;
@@ -44,42 +44,82 @@ const parseTransactionDate = (tx) => {
     return null;
 };
 
-const AnalyticsSection = ({ transactions = [], error }) => {
+const DEFAULT_AXIS_MAX = 10000;
+const MONTH_NAMES = Array.from({ length: 12 }, (_, index) =>
+    new Intl.DateTimeFormat('en', { month: 'long' }).format(new Date(2000, index, 1)),
+);
+
+const getNiceAxisMax = (peak) => {
+    const rawStep = peak / 5;
+    const magnitude = 10 ** Math.floor(Math.log10(rawStep));
+    const normalizedStep = rawStep / magnitude;
+    const stepMultiplier = [1, 2, 2.5, 5, 10].find(value => value >= normalizedStep) || 10;
+    const maximum = stepMultiplier * magnitude * 5;
+    return Number.isFinite(maximum) && maximum >= peak ? maximum : peak;
+};
+
+const AnalyticsSection = ({
+    transactions = [],
+    dataAvailable = Array.isArray(transactions),
+    isLoading = false,
+    isFetching = false,
+    error = null,
+    currencySymbol,
+}) => {
     const [selectedYear, setSelectedYear] = useState('');
     const [flow, setFlow] = useState('all');
     const currentYear = new Date().getFullYear().toString();
 
-    const dates = transactions.map(tx => {
+    const records = Array.isArray(transactions) ? transactions : [];
+    const dates = records.map(tx => {
         const parsed = parseTransactionDate(tx);
         return { tx, parsed };
-    }).filter(entry => entry.parsed && ['Income', 'Expense'].includes(entry.tx.type));
+    }).filter(({ tx, parsed }) =>
+        parsed && ['income', 'expense'].includes(String(tx?.type ?? '').toLowerCase()),
+    );
 
     const availableYears = dates.map(e => e.parsed.year);
     const years = [...new Set([currentYear, ...availableYears])].sort().reverse();
     const year = selectedYear || years[0];
 
     const months = Array.from({ length: 12 }, (_, index) => ({
-        month: new Intl.DateTimeFormat('en', { month: 'short' }).format(new Date(2000, index, 1)),
+        month: MONTH_NAMES[index],
         income: 0,
         expense: 0,
     }));
 
-    const visible = dates.filter(({ tx, parsed }) => parsed.year === year && (flow === 'all' || tx.type === flow));
+    const visible = dates.filter(({ tx, parsed }) =>
+        parsed.year === year && (flow === 'all' || String(tx.type).toLowerCase() === flow.toLowerCase()),
+    );
     for (const { tx, parsed } of visible) {
-        const typeKey = tx.type.toLowerCase();
+        const typeKey = String(tx.type).toLowerCase();
+        const amount = Number.parseFloat(tx.amount);
         if (months[parsed.month - 1]) {
-            months[parsed.month - 1][typeKey] += (parseFloat(tx.amount) || 0);
+            months[parsed.month - 1][typeKey] += Number.isFinite(amount) ? amount : 0;
         }
     }
 
+    const statusMessage = error
+        ? (dataAvailable
+            ? 'Unable to refresh transaction data. Showing the last available chart data.'
+            : (error.message || 'Unable to load transaction data.'))
+        : isFetching
+            ? (dataAvailable ? 'Refreshing chart data…' : 'Loading chart data…')
+            : !dataAvailable
+                ? (isLoading ? 'Loading chart data…' : 'Chart data is unavailable.')
+                : visible.length === 0
+                    ? `No matching transactions for ${year}.`
+                    : '';
+    const showBars = dataAvailable && visible.length > 0;
+
     return (
         <section style={{
-            backgroundColor: 'white',
+            backgroundColor: 'var(--card-bg, #FFFFFF)',
             borderRadius: '16px',
-            padding: '24px',
-            border: '1px solid #E5E7EB',
+            padding: '20px',
+            border: '1px solid var(--border-color, #E2E8F0)',
             boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-            marginBottom: '32px',
+            marginBottom: 0,
             width: '100%'
         }}>
             <div style={{
@@ -87,46 +127,45 @@ const AnalyticsSection = ({ transactions = [], error }) => {
                 flexDirection: 'row',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                marginBottom: '24px',
+                marginBottom: '16px',
                 flexWrap: 'wrap',
-                gap: '16px'
+                gap: '12px'
             }}>
-                <div data-tour="books-finance-analytics-heading">
-                    <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: '#1F2937', margin: 0 }}>Finance Analytics</h2>
-                    <p style={{ fontSize: '14px', color: '#9CA3AF', margin: '4px 0 0 0' }}>Income vs Expense comparison</p>
+                <div>
+                    <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main, #0F172A)', margin: 0 }}>Income vs Expense</h3>
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
                     <label style={{
                         padding: '6px 12px',
                         fontSize: '14px',
-                        border: '1px solid #E5E7EB',
+                        border: '1px solid var(--border-color, #E5E7EB)',
                         borderRadius: '8px',
-                        color: '#4B5563',
-                        background: 'transparent',
+                        color: 'var(--text-main, #4B5563)',
+                        background: 'var(--card-bg, transparent)',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '8px',
                         cursor: 'pointer'
                     }}>
                         <Calendar size={16} aria-hidden="true" />
-                        <select aria-label="Analytics year" value={year} onChange={event => setSelectedYear(event.target.value)}>
+                        <select aria-label="Analytics year" value={year} onChange={event => setSelectedYear(event.target.value)} style={{ color: 'inherit', background: 'transparent', border: 'none' }}>
                             {years.map(value => <option key={value} value={value}>{value}</option>)}
                         </select>
                     </label>
                     <label style={{
                         padding: '6px 12px',
                         fontSize: '14px',
-                        border: '1px solid #E5E7EB',
+                        border: '1px solid var(--border-color, #E5E7EB)',
                         borderRadius: '8px',
-                        color: '#4B5563',
-                        background: 'transparent',
+                        color: 'var(--text-main, #4B5563)',
+                        background: 'var(--card-bg, transparent)',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '8px',
                         cursor: 'pointer'
                     }}>
                         <Filter size={16} aria-hidden="true" />
-                        <select aria-label="Analytics filter" value={flow} onChange={event => setFlow(event.target.value)}>
+                        <select aria-label="Analytics filter" value={flow} onChange={event => setFlow(event.target.value)} style={{ color: 'inherit', background: 'transparent', border: 'none' }}>
                             <option value="all">Income and expenses</option>
                             <option value="Income">Income</option>
                             <option value="Expense">Expenses</option>
@@ -135,43 +174,53 @@ const AnalyticsSection = ({ transactions = [], error }) => {
                 </div>
             </div>
 
-            {/* Chart Container */}
-            <div className="chart-container" style={{ position: 'relative', width: '100%', height: '300px', overflow: 'hidden' }}>
-                {visible.length ? <InteractiveBarChart data={months} /> : (
-                    <p role={error ? 'alert' : 'status'} style={{ paddingTop: '1rem', textAlign: 'center', color: 'var(--text-muted)' }}>{error ? (error.message || 'Unable to load transactions.') : `No matching transactions for ${year}.`}</p>
-                )}
+            {statusMessage && (
+                <p
+                    role={error && !dataAvailable ? 'alert' : 'status'}
+                    style={{
+                        margin: '0 0 0.35rem',
+                        color: error && !dataAvailable ? 'var(--accent-error, #B91C1C)' : 'var(--text-muted, #64748B)',
+                        fontSize: '0.72rem',
+                        lineHeight: 1.35,
+                    }}
+                >
+                    {statusMessage}
+                </p>
+            )}
+            <div className="chart-container" style={{ position: 'relative', width: '100%', height: '320px', minWidth: 0, overflow: 'hidden' }}>
+                <InteractiveBarChart currencySymbol={currencySymbol} data={months} showBars={showBars} />
             </div>
         </section>
     );
 };
 
-const InteractiveBarChart = ({ data }) => {
+const InteractiveBarChart = ({ data, showBars, currencySymbol }) => {
+    const formatCurrency = value => formatFinancialCurrency(value, currencySymbol, { maximumFractionDigits: 2 });
     const [hoveredIndex, setHoveredIndex] = useState(null);
 
-    const width = 800;
-    const height = 300;
-    const padding = { top: 20, right: 20, bottom: 30, left: 40 };
+    const width = 960;
+    const height = 320;
+    const padding = { top: 20, right: 16, bottom: 42, left: 92 };
     const graphWidth = width - padding.left - padding.right;
     const graphHeight = height - padding.top - padding.bottom;
 
-    const peak = Math.max(1, ...data.flatMap(({ income, expense }) => [income, expense]));
-    const step = Math.ceil(peak / 5);
-    const maxValue = step * 5;
+    const peak = Math.max(0, ...data.flatMap(({ income, expense }) => [income, expense]));
+    const maxValue = peak > 0 ? getNiceAxisMax(peak) : DEFAULT_AXIS_MAX;
+    const step = maxValue / 5;
     const ySteps = Array.from({ length: 6 }, (_, index) => index * step);
 
-    const barWidth = 12; // Width of individual bar
-    const groupGap = 4; // Gap between income and expense bars
-    const itemWidth = graphWidth / data.length; // Width allocated for each month
+    const barWidth = 12;
+    const groupGap = 4;
+    const itemWidth = graphWidth / data.length;
 
-    // Helper to calculate bar height
     const getBarHeight = (value) => (Math.max(0, value) / maxValue) * graphHeight;
     const getY = (value) => height - padding.bottom - getBarHeight(value);
-
-    // Hover Tooltip Position (Centered over the group)
     const getTooltipX = (index) => padding.left + (index * itemWidth) + (itemWidth / 2);
 
     return (
         <svg
+            role="img"
+            aria-label="Monthly income and expense chart"
             viewBox={`0 0 ${width} ${height}`}
             style={{ width: '100%', height: '100%', cursor: 'crosshair' }}
             preserveAspectRatio="none"
@@ -188,19 +237,21 @@ const InteractiveBarChart = ({ data }) => {
                             y1={y}
                             x2={width - padding.right}
                             y2={y}
-                            stroke={val === 0 ? "#E5E7EB" : "#F3F4F6"}
+                            data-testid={val === 0 ? 'chart-baseline' : 'chart-grid-line'}
+                            stroke={val === 0 ? 'var(--border-color, #CBD5E1)' : 'var(--border-color, #E2E8F0)'}
+                            strokeOpacity={val === 0 ? 1 : 0.55}
                             strokeWidth="1"
-                            strokeDasharray={val === 0 ? "0" : "4 4"}
+                            strokeDasharray={val === 0 ? undefined : '4 4'}
                         />
                         <text
                             x={padding.left - 10}
                             y={y + 4}
-                            fontSize="11"
-                            fill="#9CA3AF"
+                            fontSize="10"
+                            fill="var(--text-muted, #64748B)"
                             textAnchor="end"
                             fontFamily="sans-serif"
                         >
-                            ₹{val}
+                            {formatCurrency(val)}
                         </text>
                     </g>
                 );
@@ -225,7 +276,6 @@ const InteractiveBarChart = ({ data }) => {
 
                 return (
                     <g key={`group-${i}`}>
-                        {/* Invisible Hover Rect for easier targeting */}
                         <rect
                             x={groupX}
                             y={padding.top}
@@ -235,42 +285,46 @@ const InteractiveBarChart = ({ data }) => {
                             onMouseEnter={() => setHoveredIndex(i)}
                         />
 
-                        {/* Income Bar (Dark) */}
-                        <rect
-                            x={incomeX}
-                            y={incomeY}
-                            width={barWidth}
-                            height={incomeHeight}
-                            rx="4" // Rounded top corners
-                            ry="4"
-                            fill="#1E293B" // Dark Slate
-                            opacity={isHovered ? 0.8 : 1}
-                            style={{ transition: 'opacity 0.2s' }}
-                            pointerEvents="none" // Let hover pass to the group rect
-                        />
+                        {showBars && item.income > 0 && (
+                            <rect
+                                data-testid="income-bar"
+                                x={incomeX}
+                                y={incomeY}
+                                width={barWidth}
+                                height={incomeHeight}
+                                rx="4"
+                                ry="4"
+                                fill="var(--chart-income, var(--text-main, #1E293B))"
+                                opacity={isHovered ? 0.8 : 1}
+                                style={{ transition: 'opacity 0.2s' }}
+                                pointerEvents="none"
+                            />
+                        )}
 
-                        {/* Expense Bar (Light) */}
-                        <rect
-                            x={expenseX}
-                            y={expenseY}
-                            width={barWidth}
-                            height={expenseHeight}
-                            rx="4"
-                            ry="4"
-                            fill="#E2E8F0" // Light Slate
-                            opacity={isHovered ? 0.8 : 1}
-                            style={{ transition: 'opacity 0.2s' }}
-                            pointerEvents="none"
-                        />
+                        {showBars && item.expense > 0 && (
+                            <rect
+                                data-testid="expense-bar"
+                                x={expenseX}
+                                y={expenseY}
+                                width={barWidth}
+                                height={expenseHeight}
+                                rx="4"
+                                ry="4"
+                                fill="var(--chart-expense, var(--border-color, #E2E8F0))"
+                                opacity={isHovered ? 0.8 : 1}
+                                style={{ transition: 'opacity 0.2s' }}
+                                pointerEvents="none"
+                            />
+                        )}
 
-                        {/* X-Axis Label */}
                         <text
                             x={centerX}
-                            y={height - 10}
-                            fontSize="11"
-                            fill="#9CA3AF"
+                            y={height - 12}
+                            fontSize="9"
+                            fill="var(--text-muted, #64748B)"
                             textAnchor="middle"
                             fontFamily="sans-serif"
+                            data-testid="x-axis-month"
                         >
                             {item.month}
                         </text>
@@ -288,8 +342,8 @@ const InteractiveBarChart = ({ data }) => {
                         width="120"
                         height="70"
                         rx="8"
-                        fill="white"
-                        stroke="#E5E7EB"
+                        fill="var(--card-bg, #FFFFFF)"
+                        stroke="var(--border-color, #E5E7EB)"
                         strokeWidth="1"
                         filter="drop-shadow(0px 4px 6px rgba(0,0,0,0.1))"
                     />
@@ -301,21 +355,21 @@ const InteractiveBarChart = ({ data }) => {
                         textAnchor="middle"
                         fontWeight="bold"
                         fontSize="13"
-                        fill="#1F2937"
+                        fill="var(--text-main, #1F2937)"
                         fontFamily="sans-serif"
                     >
                         {data[hoveredIndex].month}
                     </text>
 
                     {/* Income Row */}
-                    <circle cx="-35" cy="0" r="4" fill="#1E293B" />
-                    <text x="-25" y="4" fontSize="11" fill="#4B5563" textAnchor="start" fontFamily="sans-serif">
+                    <circle cx="-35" cy="0" r="4" fill="var(--chart-income, var(--text-main, #1E293B))" />
+                    <text x="-25" y="4" fontSize="11" fill="var(--text-muted, #4B5563)" textAnchor="start" fontFamily="sans-serif">
                         Inc: {formatCurrency(data[hoveredIndex].income)}
                     </text>
 
                     {/* Expense Row */}
-                    <circle cx="-35" cy="18" r="4" fill="#E2E8F0" />
-                    <text x="-25" y="22" fontSize="11" fill="#4B5563" textAnchor="start" fontFamily="sans-serif">
+                    <circle cx="-35" cy="18" r="4" fill="var(--chart-expense, var(--border-color, #E2E8F0))" />
+                    <text x="-25" y="22" fontSize="11" fill="var(--text-muted, #4B5563)" textAnchor="start" fontFamily="sans-serif">
                         Exp: {formatCurrency(data[hoveredIndex].expense)}
                     </text>
                 </g>

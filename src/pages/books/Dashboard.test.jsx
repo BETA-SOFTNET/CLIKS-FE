@@ -139,6 +139,17 @@ describe('Manage Shortcuts', { timeout: 12000 }, () => {
         renderDashboard();
         expect((await openManager()).queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
     });
+
+    it('offers Loan Map as a configurable Books Dashboard shortcut', async () => {
+        renderDashboard();
+        const manager = await openManager();
+
+        expect(manager.getByRole('checkbox', { name: 'Loan Map' })).not.toBeChecked();
+        toggle(manager, 'Loan Map');
+        fireEvent.click(manager.getByRole('button', { name: 'Save Configuration' }));
+
+        expect(savedButtons().getByRole('button', { name: 'Loan Map' })).toBeInTheDocument();
+    });
 });
 
 
@@ -157,6 +168,7 @@ it('refreshes income and expense totals from the saved record queries after crea
 
     const page = renderDashboard();
     await screen.findByText('Total Income');
+    fireEvent.click(screen.getByRole('button', { name: 'All Time' }));
     await waitFor(() => {
         expect(card('Total Income').getByText('500')).toBeInTheDocument();
         expect(card('Total Expenses').getByText('120.25')).toBeInTheDocument();
@@ -199,9 +211,10 @@ it('distinguishes a failed or incomplete response from a confirmed empty respons
 
     await screen.findByText('Total Income');
     await waitFor(() => {
-        for (const name of ['Total Income', 'Net Balance', 'Active Investments', 'Active People']) {
-            expect(card(name).getByRole('heading', { level: 2 })).toHaveTextContent('—');
+        for (const name of ['Total Income', 'Net Balance', 'Active Investments']) {
+            expect(card(name).getByRole('heading', { level: 2 })).toHaveTextContent('0');
         }
+        expect(card('Active People').getByRole('heading', { level: 2 })).toHaveTextContent('0 Contacts');
         expect(screen.getByRole('alert')).toHaveTextContent(/Unable to load Income, People data/i);
         expect(screen.queryByText(/^(unavailable|live|loading|last known)$/i)).toBeNull();
         expect(card('Total Expenses').getByText('0')).toBeInTheDocument();
@@ -225,6 +238,7 @@ it('falls back to homeService summary when list queries fail and syncs investmen
 
     const page = renderDashboard();
     await screen.findByText('Total Income');
+    fireEvent.click(screen.getByRole('button', { name: 'All Time' }));
     await waitFor(() => {
         expect(card('Total Income').getByText('1200')).toBeInTheDocument();
         expect(card('Total Expenses').getByText('450')).toBeInTheDocument();
@@ -259,9 +273,80 @@ it('reflects income and expense totals from transactions when /income or /expens
 
     renderDashboard();
     await screen.findByText('Total Income');
+    fireEvent.click(screen.getByRole('button', { name: 'All Time' }));
     await waitFor(() => {
         expect(card('Total Income').getByText('6000')).toBeInTheDocument();
         expect(card('Total Expenses').getByText('5000')).toBeInTheDocument();
         expect(card('Net Balance').getByText('1000')).toBeInTheDocument();
     });
+});
+
+it('removes the search bar and filters income/expenses across Today, This Month, dynamic FY, All Time, and Calendar without filtering non-transaction counts', async () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const startYear = now.getMonth() >= 3 ? year : year - 1;
+    const expectedFyLabel = `FY ${startYear}-${String(startYear + 1).slice(-2)}`;
+    const pad = n => String(n).padStart(2, '0');
+    const todayDate = `${year}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const otherDayInMonth = `${year}-${pad(now.getMonth() + 1)}-${now.getDate() === 1 ? '02' : '01'}`;
+    const fyOtherMonth = now.getMonth() === 3 ? `${startYear}-05-10` : `${startYear}-04-10`;
+    const priorYearDate = `${startYear - 1}-02-15`;
+
+    incomeService.getIncome.mockResolvedValue([
+        { id: 'i1', amount: 100, date: todayDate },
+        { id: 'i2', amount: 200, date: otherDayInMonth },
+        { id: 'i3', amount: 400, date: fyOtherMonth },
+        { id: 'i4', amount: 800, date: priorYearDate },
+    ]);
+    expensesService.getExpenses.mockResolvedValue([
+        { id: 'e1', amount: 25, date: todayDate },
+        { id: 'e2', amount: 50, date: otherDayInMonth },
+        { id: 'e3', amount: 100, date: fyOtherMonth },
+        { id: 'e4', amount: 200, date: priorYearDate },
+    ]);
+    transactionsService.getTransactions.mockResolvedValue([]);
+    investmentsService.getInvestments.mockResolvedValue([{ current_value: 999 }]);
+    goalWalletService.getWallets.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+    peopleService.getPeople.mockResolvedValue({ data: [], meta: { summary: { total_contacts: 4 } } });
+
+    renderDashboard();
+    await screen.findByText('Total Income');
+
+    expect(screen.queryByPlaceholderText('Find modules, assets...')).toBeNull();
+    expect(screen.getByRole('button', { name: expectedFyLabel })).toHaveAttribute('aria-pressed', 'true');
+
+    // Default: Current Financial Year (i1 + i2 + i3 = 700, e1 + e2 + e3 = 175)
+    await waitFor(() => {
+        expect(card('Total Income').getByText('700')).toBeInTheDocument();
+        expect(card('Total Expenses').getByText('175')).toBeInTheDocument();
+        expect(card('Net Balance').getByText('525')).toBeInTheDocument();
+        expect(card('Active Investments').getByText('999')).toBeInTheDocument();
+        expect(card('Active People').getByText('4 Contacts')).toBeInTheDocument();
+        expect(card('Active Segregations').getByText('2 Records')).toBeInTheDocument();
+    });
+
+    // Today
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(card('Total Income').getByText('100')).toBeInTheDocument();
+    expect(card('Total Expenses').getByText('25')).toBeInTheDocument();
+
+    // This Month
+    fireEvent.click(screen.getByRole('button', { name: 'This Month' }));
+    expect(card('Total Income').getByText('300')).toBeInTheDocument();
+    expect(card('Total Expenses').getByText('75')).toBeInTheDocument();
+
+    // All Time
+    fireEvent.click(screen.getByRole('button', { name: 'All Time' }));
+    expect(card('Total Income').getByText('1500')).toBeInTheDocument();
+    expect(card('Total Expenses').getByText('375')).toBeInTheDocument();
+
+    // Calendar custom range
+    fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
+    fireEvent.change(screen.getByLabelText('From date'), { target: { value: priorYearDate } });
+    fireEvent.change(screen.getByLabelText('To date'), { target: { value: priorYearDate } });
+    expect(card('Total Income').getByText('800')).toBeInTheDocument();
+    expect(card('Total Expenses').getByText('200')).toBeInTheDocument();
+    expect(card('Active Investments').getByText('999')).toBeInTheDocument();
+    expect(card('Active People').getByText('4 Contacts')).toBeInTheDocument();
+    expect(card('Active Segregations').getByText('2 Records')).toBeInTheDocument();
 });

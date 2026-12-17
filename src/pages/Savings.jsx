@@ -1,3 +1,4 @@
+import { useCurrency } from '../context';
 import { useQuery } from '@tanstack/react-query';
 import { savingsService } from '../services';
 import {
@@ -45,7 +46,8 @@ const SavingsStat = (props) => {
 
 const Savings = () => {
     // Fetch savings goals
-    const { data: savingsGoals = [], isLoading } = useQuery({
+    const { formatCurrency } = useCurrency();
+    const { data: savingsGoals = [], isLoading, isError } = useQuery({
         queryKey: ['savings-goals'],
         queryFn: async () => {
             const data = await savingsService.getSavings();
@@ -66,16 +68,10 @@ const Savings = () => {
     const totalSaved = savingsGoals.reduce((sum, g) => sum + g.current, 0);
     const overallProgress = totalTarget > 0 ? (totalSaved / totalTarget) * 100 : 0;
 
-    if (isLoading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '400px' }}>
-                <div className="animate-spin" style={{ width: '40px', height: '40px', border: '4px solid #DCF2E4', borderTopColor: '#10B981', borderRadius: '50%' }} />
-            </div>
-        );
-    }
-
     return (
         <div className="page-fade-in">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading savings...</p>}
+            {isError && <p role="alert" style={{ color: '#B91C1C', fontSize: '0.75rem' }}>Could not refresh savings. Displayed zeros without loaded data are unconfirmed.</p>}
             <div className="dashboard-header">
                 <div>
 
@@ -92,21 +88,21 @@ const Savings = () => {
                 <div className="savings-stats-grid">
                     <SavingsStat
                         label="Total Saved"
-                        value={`$${totalSaved.toLocaleString()}`}
+                        value={formatCurrency(totalSaved)}
                         subtext="+12% vs last month"
                         icon={PiggyBank}
                         colorClass="icon-green"
                     />
                     <SavingsStat
                         label="Total Target"
-                        value={`$${totalTarget.toLocaleString()}`}
+                        value={formatCurrency(totalTarget)}
                         subtext={`${savingsGoals.length} active goals`}
                         icon={Target}
                         colorClass="icon-blue"
                     />
                     <SavingsStat
                         label="Overall Progress"
-                        value={`${overallProgress.toFixed(1)}%`}
+                        value={`${(Number.isFinite(overallProgress) ? overallProgress : 0).toLocaleString('en-IN', { maximumFractionDigits: 1 })}%`}
                         subtext="On track to completion"
                         icon={TrendingUp}
                         colorClass="icon-purple"
@@ -116,7 +112,7 @@ const Savings = () => {
                 {/* Goals Grid */}
                 <div className="goals-grid">
                     {savingsGoals.map((goal) => {
-                        const progress = (goal.current / goal.target) * 100;
+                        const progress = goal.target > 0 && Number.isFinite(goal.current) ? (goal.current / goal.target) * 100 : 0;
                         return (
                             <div key={goal.id} className="goal-card">
                                 <div className="goal-header">
@@ -132,14 +128,14 @@ const Savings = () => {
                                     <h3 className="goal-title">{goal.name}</h3>
                                     <div className="goal-dates">
                                         <Calendar size={14} />
-                                        Target: {new Date(goal.deadline).toLocaleDateString()}
+                                        Target: {goal.deadline ? new Date(goal.deadline).toLocaleDateString() : 'Not set'}
                                     </div>
                                 </div>
 
                                 <div className="goal-footer">
                                     <div className="progress-info">
-                                        <span className="current-amt">${goal.current.toLocaleString()}</span>
-                                        <span className="target-amt">of ${goal.target.toLocaleString()}</span>
+                                        <span className="current-amt">{formatCurrency(goal.current)}</span>
+                                        <span className="target-amt">of {formatCurrency(goal.target)}</span>
                                     </div>
                                     <div className="progress-bar-bg">
                                         <div

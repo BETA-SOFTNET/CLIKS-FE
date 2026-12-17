@@ -16,10 +16,10 @@ export const goalWalletService = {
         };
         try {
             return await apiClient.patch(`/goal-wallets/${id}`, payload).then(res => res.data?.data || res.data);
-        } catch (e) {
+        } catch {
             try {
                 return await apiClient.put(`/goal-wallets/${id}`, payload).then(res => res.data?.data || res.data);
-            } catch (err) {
+            } catch {
                 return await apiClient.put(`/segregation/wallets/${id}`, payload).then(res => res.data?.data || res.data);
             }
         }

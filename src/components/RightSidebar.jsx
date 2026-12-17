@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
     Calendar,
     Calculator,
@@ -94,7 +94,7 @@ const RightSidebar = ({
                     const filtered = parsed.filter(name => name !== 'Weather');
                     if (filtered.length > 0) return filtered;
                 }
-            } catch (e) { }
+            } catch { }
         }
         return ['Calendar', 'Calculator', 'Contact', 'Notes'];
     });
@@ -203,7 +203,7 @@ const RightSidebar = ({
             {isVisible && (
                 <>
                     {/* Fixed Right Toolbar (64px) */}
-                    <motion.div
+                    <Motion.div
                         key="right-toolbar"
                         initial={{ x: '100%' }}
                         animate={{ x: 0 }}
@@ -475,11 +475,11 @@ const RightSidebar = ({
                                 </button>
                             </div>
                         </div>
-                    </motion.div>
+                    </Motion.div>
 
                     {/* Docked Drawer Panel (Slides in to the left of the 64px toolbar) */}
                     {activePanel && (
-                        <motion.div
+                        <Motion.div
                             key="docked-drawer"
                             data-tour={`docked-${activePanel.toLowerCase().replace(/\s+/g, '-')}`}
                             initial={{ x: '100%' }}
@@ -546,7 +546,7 @@ const RightSidebar = ({
                                     </div>
                                 </DockedPanelWrapper>
                             )}
-                        </motion.div>
+                        </Motion.div>
                     )}
                 </>
             )}

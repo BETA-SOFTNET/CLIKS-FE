@@ -1,3 +1,4 @@
+import { formatFinancialCurrency } from './formatCurrency';
 export const BOOK_ENTRY_EVENT = 'cliks:book-entry';
 
 export function openBookEntry(type, record) {
@@ -8,7 +9,12 @@ export function normalizeEntryDate(value) {
     if (!value) return '';
     const str = String(value).trim();
     const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
-    if (isoMatch) return isoMatch[1];
+    const dmy = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    const key = isoMatch?.[1] ?? (dmy && `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`);
+    if (key) {
+        const calendar = new Date(key);
+        return Number.isFinite(calendar.getTime()) && calendar.toISOString().slice(0, 10) === key ? key : '';
+    }
     const parsed = new Date(str);
     if (Number.isNaN(parsed.getTime())) return '';
     const y = parsed.getFullYear();
@@ -59,6 +65,7 @@ export function extractFinancialRows(response, collection) {
     const seen = new Set();
     while (value && typeof value === 'object' && !Array.isArray(value) && !seen.has(value)) {
         seen.add(value);
+        if (value.success === false) throw new Error(value.message || `Unable to load ${collection}.`);
         let next;
         for (const key of keys) {
             if (value[key] !== undefined) {
@@ -91,7 +98,9 @@ export function parseEntryAmount(...values) {
 export function normalizeBookEntry(record, type) {
     const entry = { ...record };
     let value = record?.[type] ?? record?.data;
-    while (value && typeof value === 'object' && !Array.isArray(value)) {
+    const seen = new Set();
+    while (value && typeof value === 'object' && !Array.isArray(value) && !seen.has(value)) {
+        seen.add(value);
         Object.assign(entry, value);
         value = value[type] ?? value.data;
     }
@@ -114,7 +123,11 @@ export function normalizeBookEntry(record, type) {
         );
     const category = entry.category;
     return {
-        id: entry.id ?? (type === 'income' ? entry.income_id ?? entry.incomeId : entry.expense_id ?? entry.expenseId),
+        id: entry.id ?? entry._id ?? (type === 'income' ? entry.income_id ?? entry.incomeId : entry.expense_id ?? entry.expenseId),
+        status: entry.status ?? entry.payment_status,
+        transactionType: entry.type ?? entry.transaction_type ?? entry.transactionType,
+        accountId: entry.account_id ?? entry.accountId,
+        nature_of_spending: entry.nature_of_spending ?? entry.spending_nature ?? entry.nature ?? entry.classification,
         transactionId: entry.transaction_id ?? entry.transactionId ?? null,
         title,
         amount: parseEntryAmount(
@@ -122,7 +135,7 @@ export function normalizeBookEntry(record, type) {
             entry.amount, entry.total_amount, entry.totalAmount, entry.value, entry.total,
         ),
         category: firstText(entry.category_name, entry.categoryName, entry.expense_category, entry.expenseCategory, category?.name, category?.label, typeof category === 'string' ? category : ''),
-        date: normalizeEntryDate(firstText(entry.date, entry.expense_date, entry.expenseDate, entry.income_date, entry.incomeDate, entry.transaction_date, entry.transactionDate)),
+        date: normalizeEntryDate(firstText(entry.date, entry.expense_date, entry.expenseDate, entry.income_date, entry.incomeDate, entry.transaction_date, entry.transactionDate, entry.created_at)),
         paymentMethod: firstText(entry.payment_method, entry.payment_mode, entry.paymentMethod, entry.paymentMode, entry.mode),
         notes: String(entry.notes ?? entry.note ?? entry.remarks ?? ''),
         reference: firstText(entry.reference, entry.reference_number, entry.referenceNumber, entry.transaction_reference, entry.transactionReference),
@@ -134,15 +147,8 @@ export function normalizeBookEntry(record, type) {
     };
 }
 
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-});
-
-export function formatBookEntryAmount(amount) {
-    return amount == null ? '—' : currencyFormatter.format(amount);
+export function formatBookEntryAmount(amount, currencySymbol) {
+    return formatFinancialCurrency(parseEntryAmount(amount), currencySymbol, { maximumFractionDigits: 2 });
 }
 
 export function refreshBookEntryViews(queryClient, { type, recordsRefreshed = false, ...detail }) {
@@ -187,7 +193,7 @@ export function findMatchingTransaction(transactions, { type, title, amount, dat
     const candidates = typed.filter(tx => {
         const rawTitle = firstText(tx.title, tx.name, tx.source, tx.description);
         const txAmount = parseEntryAmount(tx.amount);
-        return rawTitle.toLowerCase() === normTitle &&
+        return stripAddPrefix(rawTitle).toLowerCase() === normTitle &&
             txAmount !== null && Math.abs(txAmount - normAmount) <= 0.001 &&
             normalizeEntryDate(tx.date || tx.created_at) === normDate;
     });

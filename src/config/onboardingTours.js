@@ -46,23 +46,13 @@ export const MAIN_TOUR_STEPS = [
         durationMs: 900,
     },
 
-    // ── Stage 2: Profile Dropdown (5 options; excludes Profile Photo & Normal Sign Out) ──
+    // ── Stage 2: Profile Dropdown (4 options; excludes Profile Photo & Normal Sign Out) ──
     {
         id: 'profile-manage-account',
         section: 'Profile',
         target: '[data-tour="profile-manage-account"]',
         title: 'Manage Your Account',
         description: 'Access and update your personal account information and security preferences.',
-        placement: 'left',
-        openProfile: true,
-        durationMs: 4000,
-    },
-    {
-        id: 'profile-manage-branches',
-        section: 'Profile',
-        target: '[data-tour="profile-manage-branches"]',
-        title: 'Manage Branches',
-        description: 'View and organize available business branches from your account menu.',
         placement: 'left',
         openProfile: true,
         durationMs: 4000,

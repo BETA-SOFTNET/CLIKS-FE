@@ -29,7 +29,7 @@ const PeopleOverview = () => {
     const [newPerson, setNewPerson] = useState({ name: '', role_type: 'friend', phone: '', email: '', company: '', relationship: '' });
 
     // ── Queries ─────────────────────────────────────────────────────────────
-    const { data: response, isLoading } = useQuery({
+    const { data: response, isLoading, isError } = useQuery({
         queryKey: ['people-list', searchTerm],
         queryFn: () => peopleService.getPeople({ search: searchTerm }),
     });
@@ -87,30 +87,26 @@ const PeopleOverview = () => {
         }
     };
 
-    if (isLoading) {
-        return (
-            <div className="loading-state-v2">
-                <div className="premium-loader" />
-                <p>Syncing your network...</p>
-            </div>
-        );
-    }
-
     return (
-        <div className="people-overview-page">
+        <div className="cliks-page people-overview-page">
             <style>{premiumStyles}</style>
 
-            <div className="p-header-v2">
-                <div className="header-top">
-                    <div>
-                        <h1 className="p-title">People Network</h1>
-                        <p className="p-subtitle">Track relationships, debts, and documents in one place.</p>
+            <div className="cliks-responsive-header p-header-v2">
+                <div>
+                    <div className="cliks-page-title-row">
+                        <h1 className="cliks-page-title p-title">People Network</h1>
                     </div>
-                    <button className="btn-primary-v2" onClick={() => setIsModalOpen(true)}>
-                        <Plus size={20} /> Add Contact
+                    <p className="cliks-page-subtitle p-subtitle">Track relationships, debts, and documents in one place.</p>
+                </div>
+                <div style={{ display: 'flex', gap: '0.68rem' }}>
+                    <button className="cliks-btn-primary btn-primary-v2" onClick={() => setIsModalOpen(true)}>
+                        <Plus size={18} strokeWidth={2.5} /> Add Contact
                     </button>
                 </div>
             </div>
+
+            {isLoading && <p role="status" className="cliks-alert-banner cliks-alert-status">Loading contacts...</p>}
+            {isError && <p role="alert" className="cliks-alert-banner cliks-alert-error">Could not refresh contacts. Displayed zeros without loaded data are unconfirmed.</p>}
 
             <div className="p-stats-grid">
                 <div className="p-stat-card blue">

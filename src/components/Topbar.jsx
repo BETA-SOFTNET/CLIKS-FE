@@ -10,6 +10,7 @@ import { ProfileDropdown } from './ProfileDropdown';
 import SearchBox from './SearchBox';
 import { pitchesService } from '../services/pitchesService';
 import { caService } from '../services/caService';
+import { detectWorkspaceFromPath, resolveSubscriptionWorkspace } from '../lib/workspaceContext';
 
 const formatNotificationTime = (timestamp) => {
     if (!timestamp) return '';
@@ -265,7 +266,7 @@ const Topbar = ({ onToggleSidebar, onToggleAudit, onToggleToolbar, isToolbarOpen
         queryFn: async () => {
             try {
                 return await caService.getIcaiVerification();
-            } catch (e) {
+            } catch {
                 return null;
             }
         },
@@ -285,7 +286,7 @@ const Topbar = ({ onToggleSidebar, onToggleAudit, onToggleToolbar, isToolbarOpen
         queryFn: async () => {
             try {
                 return await caService.getFinproSubscription();
-            } catch (e) {
+            } catch {
                 return null;
             }
         },
@@ -389,7 +390,7 @@ const Topbar = ({ onToggleSidebar, onToggleAudit, onToggleToolbar, isToolbarOpen
                         <img src={logoPng} alt="CLIKS Logo" style={{ height: '75%', width: '75%', objectFit: 'contain' }} />
                     </div>
                     <span className="topbar-brand-text" style={{ color: '#ffffff', fontSize: '1.042rem', fontWeight: '700', letterSpacing: '0.4px' }}>
-                        CLIKS
+                        Cliks
                     </span>
                 </div>
             </div>
@@ -411,13 +412,18 @@ const Topbar = ({ onToggleSidebar, onToggleAudit, onToggleToolbar, isToolbarOpen
                 <div className="top-nav-lamp-container" data-tour="topbar-workspaces">
                     {navItems.map((item) => {
                         const Icon = item.icon;
+                        const isSubscriptionRoute = location.pathname === '/subscription' || location.pathname.startsWith('/subscription/');
+                        const subWorkspace = isSubscriptionRoute ? resolveSubscriptionWorkspace(location) : null;
+                        const detectedWs = detectWorkspaceFromPath(location.pathname);
                         const isItemActive = item.name === 'Payments'
-                            ? (location.pathname.startsWith('/finance') || location.pathname.startsWith('/payments') || location.pathname === '/')
+                            ? (detectedWs === 'payments' || subWorkspace === 'payments')
                             : (item.name === 'Books'
-                                ? (location.pathname.startsWith('/books') || location.pathname.startsWith('/ca') || location.pathname.startsWith('/customization'))
-                                : (item.activeBase
-                                    ? (location.pathname.startsWith(item.activeBase) || (item.name === 'Social' && location.pathname.startsWith('/public')))
-                                    : (item.url ? (location.pathname === item.url || (item.url !== '/home' && location.pathname.startsWith(item.url))) : false)));
+                                ? (detectedWs === 'books' || subWorkspace === 'books')
+                                : (item.name === 'Social'
+                                    ? (detectedWs === 'social' || subWorkspace === 'social')
+                                    : (item.activeBase
+                                        ? location.pathname.startsWith(item.activeBase)
+                                        : (item.url ? (location.pathname === item.url || (item.url !== '/home' && location.pathname.startsWith(item.url))) : false))));
 
                         return (
                             <NavLink

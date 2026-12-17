@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 
 /**
  * AccordionRoot — manages a single openIndex so only one item is
@@ -88,7 +88,7 @@ const AccordionContent = ({ children, isOpen, className = '' }) => {
     return (
         <AnimatePresence initial={false}>
             {isOpen && (
-                <motion.div
+                <Motion.div
                     key="content"
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
@@ -108,7 +108,7 @@ const AccordionContent = ({ children, isOpen, className = '' }) => {
                     >
                         {children}
                     </div>
-                </motion.div>
+                </Motion.div>
             )}
         </AnimatePresence>
     );

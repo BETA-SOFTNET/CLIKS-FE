@@ -1,46 +1,43 @@
+import { extractFinancialRows } from '../../lib/bookEntry';
+import { useCurrency } from '../../context';
 import { useQuery } from '@tanstack/react-query';
 import { investmentsService } from '../../services';
 import { Globe, BarChart3, Bitcoin, Activity, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 
 const CryptoView = () => {
+    const { formatCurrency } = useCurrency();
     // Fetch Crypto investments
-    const { data: cryptos = [], isLoading } = useQuery({
-        queryKey: ['investments-crypto'],
-        queryFn: async () => {
-            const data = await investmentsService.getInvestments();
-            return data.filter(i => i.type === 'Crypto').map((c, idx) => ({
-                rank: idx + 1,
-                name: c.name,
-                symbol: c.symbol || 'COIN',
-                price: `$${parseFloat(c.amount).toLocaleString()}`,
-                change: c.day_change || '+0.0%',
-                positive: !c.day_change || !c.day_change.startsWith('-'),
-                mcap: c.market_cap || 'N/A',
-                color: c.color || '#F7931A'
-            }));
-        }
+    const { data: holdings = [], isLoading, isError } = useQuery({
+        queryKey: ['investments'],
+        queryFn: async () => extractFinancialRows(await investmentsService.getInvestments(), 'investments'),
+        select: rows => extractFinancialRows(rows, 'investments').filter(item => item?.type === 'Crypto'),
     });
 
+    const cryptos = holdings.map((coin, index) => ({
+        rank: index + 1,
+        name: coin.name,
+        symbol: coin.symbol || 'COIN',
+        price: formatCurrency(coin.amount),
+        change: coin.day_change || '0%',
+        positive: !String(coin.day_change).startsWith('-'),
+        mcap: formatCurrency(coin.market_cap),
+        color: coin.color || '#F7931A',
+    }));
+
     const overviewCards = [
-        { label: 'Market Cap', value: '$2.1T', icon: Globe, color: '#1B6B3A', bg: '#DBEAFE' },
-        { label: '24h Volume', value: '$98.5B', icon: BarChart3, color: '#7C3AED', bg: '#EDE9FE' },
-        { label: 'Bitcoin Dominance', value: '48.2%', icon: Bitcoin, color: '#EA580C', bg: '#FFF7ED' },
+        { label: 'Market Cap', value: formatCurrency(0), icon: Globe, color: '#1B6B3A', bg: '#DBEAFE' },
+        { label: '24h Volume', value: formatCurrency(0), icon: BarChart3, color: '#7C3AED', bg: '#EDE9FE' },
+        { label: 'Bitcoin Dominance', value: '0%', icon: Bitcoin, color: '#EA580C', bg: '#FFF7ED' },
         { label: 'Active Coins', value: cryptos.length.toString(), icon: Activity, color: '#16A34A', bg: '#DCFCE7' },
     ];
 
-    if (isLoading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '300px' }}>
-                <div className="animate-spin" style={{ width: '30px', height: '30px', border: '3px solid #DCF2E4', borderTopColor: '#F7931A', borderRadius: '50%' }} />
-            </div>
-        );
-    }
-
     return (
         <div className="view-fade-in">
+            {isLoading && <p role="status" style={{ color: '#64748B', fontSize: '0.75rem' }}>Loading cryptocurrencies...</p>}
+            {isError && <p role="alert" style={{ color: '#B91C1C', fontSize: '0.75rem' }}>Could not refresh cryptocurrencies. Displayed zeros without loaded data are unconfirmed.</p>}
             <div className="inv-view-header">
                 <h2 className="inv-view-title">Cryptocurrency</h2>
-                <p className="inv-view-subtitle">Trade popular cryptocurrencies with real-time insights</p>
+                <p className="inv-view-subtitle">Track cryptocurrency holdings</p>
             </div>
 
             <div className="crypto-overview-grid">
@@ -57,6 +54,7 @@ const CryptoView = () => {
                 ))}
             </div>
 
+            <p className="text-muted">Market-wide statistics are not supplied by the holdings feed.</p>
             <div className="crypto-table-container">
                 <h3 className="inv-section-title" style={{ padding: '1.133rem 1.359rem 0' }}>Top Cryptocurrencies</h3>
                 <div style={{ overflowX: "auto", width: "100%" }}><table className="crypto-table">
@@ -71,6 +69,7 @@ const CryptoView = () => {
                         </tr>
                     </thead>
                     <tbody>
+                        {cryptos.length === 0 && <tr><td colSpan={6}>No cryptocurrencies to display.</td></tr>}
                         {cryptos.map(c => (
                             <tr key={c.rank}>
                                 <td className="crypto-rank">{c.rank}</td>

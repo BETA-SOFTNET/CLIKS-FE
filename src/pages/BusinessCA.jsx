@@ -42,7 +42,7 @@ export default function BusinessCA({ mode }) {
     const [personalTab, setPersonalTab] = useState('home'); // home | clients | requests | insights | tasks | timetracking | workpaper | documents | reports | senior_ca | statutory_financial_auditor | audit_suite
     const [selectedAuditorRole, setSelectedAuditorRoleState] = useState('statutory');
     const [activeSubTab, setActiveSubTabState] = useState('home');
-    const [activeRoleTab, setActiveRoleTab] = useState('statutory');
+    const [, setActiveRoleTab] = useState('statutory');
     const [activeAuditorCategory, setActiveAuditorCategory] = useState("Statutory Financial Auditor (ICAI CA)");
     const [activeSuiteTool, setActiveSuiteTool] = useState('tool1');
 
@@ -86,14 +86,6 @@ export default function BusinessCA({ mode }) {
         else setActiveSubTabState(personalTab);
     }, [personalTab]);
 
-    const auditorCategories = [
-        "Statutory Financial Auditor (ICAI CA)",
-        "Tax Auditor (ICAI CA)",
-        "Internal Auditor (CIA / CA / CMA)",
-        "Cost Auditor (ICMAI CMA)",
-        "Secretarial Auditor (ICSI CS)",
-        "Forensic Auditor (ICAI FAFD / CFE)"
-    ];
 
     const ClockIcon = Clock;
     const activeWorkspaceTab = (() => {
@@ -500,13 +492,13 @@ export default function BusinessCA({ mode }) {
     const [showChatWindow, setShowChatWindow] = useState(false);
     const [showSessionPopover, setShowSessionPopover] = useState(false);
     const [showAuditHistory, setShowAuditHistory] = useState(false);
-    const [chatInputText, setChatInputText] = useState('');
+    const [, setChatInputText] = useState('');
 
     // --- Billing & Audit Session States ---
     const [auditStartTime, setAuditStartTime] = useState(null);
-    const [auditStopTime, setAuditStopTime] = useState(null);
+    const [, setAuditStopTime] = useState(null);
     const [timerAuditDescription, setTimerAuditDescription] = useState('');
-    const [lastSavedSession, setLastSavedSession] = useState(null);
+    const [, setLastSavedSession] = useState(null);
 
     // Persistent session storage helper
     const getStoredAuditSessions = () => {
@@ -601,7 +593,7 @@ export default function BusinessCA({ mode }) {
                     }
                 }
             }
-        } catch (e) { }
+        } catch { }
     }, []);
 
     const { data: proInvoices = [], refetch: refetchProInvoices } = useQuery({
@@ -899,8 +891,8 @@ export default function BusinessCA({ mode }) {
     });
 
     // Business Owner credentials states and queries
-    const [ownerGstUser, setOwnerGstUser] = useState('');
-    const [ownerGstPass, setOwnerGstPass] = useState('');
+    const [, setOwnerGstUser] = useState('');
+    const [, setOwnerGstPass] = useState('');
     const [showOwnerGstPass, setShowOwnerGstPass] = useState(false);
 
     const { data: ownerGstCreds, refetch: refetchOwnerGstCreds } = useQuery({
@@ -998,10 +990,10 @@ export default function BusinessCA({ mode }) {
     });
 
     const [activeDocFolder, setActiveDocFolder] = useState('All');
-    const [uploadProgress, setUploadProgress] = useState(null);
+    const [, setUploadProgress] = useState(null);
     const [uploadedFileName, setUploadedFileName] = useState('');
     const [uploadedFileSize, setUploadedFileSize] = useState('1.4 MB');
-    const [uploadTargetFolder, setUploadTargetFolder] = useState('ITR Filings FY2025-26');
+    const [uploadTargetFolder] = useState('ITR Filings FY2025-26');
 
     const [workpaperChecks, setWorkpaperChecks] = useState({
         aisTds: true,
@@ -1013,17 +1005,6 @@ export default function BusinessCA({ mode }) {
     const [isGeneratingReport, setIsGeneratingReport] = useState(false);
     const [showReportSuccess, setShowReportSuccess] = useState(false);
 
-    const getAuditorShortLabel = (cat) => {
-        if (!cat) return "Dynamic Auditor Tab";
-        if (cat.includes("Statutory")) return "Statutory Financial Auditor";
-        if (cat.includes("Tax Auditor")) return "Tax Auditor";
-        if (cat.includes("Internal Auditor")) return "Internal Auditor";
-        if (cat.includes("Cost Auditor")) return "Cost Auditor";
-        if (cat.includes("Secretarial")) return "Secretarial Auditor";
-        if (cat.includes("Forensic")) return "Forensic Auditor";
-        if (cat.includes("Advisory")) return "FIN-PRO Advisory Workspace";
-        return cat.split(' (')[0] || cat;
-    };
 
     const sidebarTabs = [
         { id: 'home', label: 'Home', icon: Home },
@@ -1053,10 +1034,6 @@ export default function BusinessCA({ mode }) {
         return `${hrs}:${mins}:${secs}`;
     };
 
-    const handleVerifyIcaiModal = () => {
-        setIsEditMode(true);
-        setIsIcaiModalOpen(true);
-    };
 
     const handleInviteCA = (e) => {
         e.preventDefault();
@@ -1095,7 +1072,6 @@ export default function BusinessCA({ mode }) {
             clientName: newRequestClient,
             title: newRequestTitle.trim(),
             description: newRequestDesc.trim(),
-            // eslint-disable-next-line react-hooks/purity
             dueDate: newRequestDueDate || new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString().split('T')[0],
             priority: newRequestPriority,
             docType: finalDocType
@@ -1115,7 +1091,6 @@ export default function BusinessCA({ mode }) {
             businessOwnerEmail: newTaskBusinessOwnerEmail.trim(),
             title: newTaskTitle.trim(),
             priority: newTaskPriority,
-            // eslint-disable-next-line react-hooks/purity
             dueDate: newTaskDueDate || new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString().split('T')[0],
             askForDocument: newTaskAskForDocument
         });
@@ -1173,50 +1148,8 @@ export default function BusinessCA({ mode }) {
         toggleTaskStatusMutation.mutate(taskId);
     };
 
-    const handleSaveTimerSession = () => {
-        if (timerSeconds === 0) return;
-        const durationFormatted = formatTime(timerSeconds);
-        addTimesheetMutation.mutate({
-            clientName: timerClient,
-            taskName: timerTask.trim() || 'General Consulting Session',
-            date: new Date().toISOString().split('T')[0],
-            duration: durationFormatted,
-            billable: true
-        });
-    };
 
-    const handleLaptopFileSelected = (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        setUploadedFileName(file.name);
-        const formattedSize = file.size > 1024 * 1024
-            ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
-            : `${(file.size / 1024).toFixed(0)} KB`;
-        setUploadedFileSize(formattedSize);
-    };
 
-    const handleSimulateDocumentUpload = (e) => {
-        e.preventDefault();
-        if (!uploadedFileName.trim()) return;
-        setUploadProgress(10);
-        const interval = setInterval(() => {
-            setUploadProgress(p => {
-                if (p >= 100) {
-                    clearInterval(interval);
-                    setTimeout(() => {
-                        addFileMutation.mutate({
-                            name: uploadedFileName.trim(),
-                            size: uploadedFileSize || '1.4 MB',
-                            folderName: uploadTargetFolder,
-                            date: new Date().toISOString().split('T')[0]
-                        });
-                    }, 400);
-                    return 100;
-                }
-                return p + 30;
-            });
-        }, 150);
-    };
 
     // Module 1: Auditor Hub States
     const [_accountingStandard, setAccountingStandard] = useState('IFRS'); // IFRS | GAAP
@@ -2063,7 +1996,7 @@ export default function BusinessCA({ mode }) {
                                                                         try {
                                                                             const html = await caService.getProfessionalInvoicePdf(inv.id);
                                                                             setPreviewInvoiceHtml(html);
-                                                                        } catch (err) {
+                                                                        } catch {
                                                                             alert('Failed to load invoice preview');
                                                                         }
                                                                     }}

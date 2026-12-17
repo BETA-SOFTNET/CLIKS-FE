@@ -1,3 +1,4 @@
+import { confirmApiResponse } from '../lib/apiResponse';
 import { apiClient } from '../api/client';
 import { extractBookEntries } from '../lib/bookEntry';
 
@@ -20,13 +21,13 @@ export const incomeService = {
         return extractBookEntries(await apiClient.get('/income'), 'income');
     },
     createIncome: async (data) => {
-        return await apiClient.post('/income', toIncomePayload(data));
+        return confirmApiResponse(await apiClient.post('/income', toIncomePayload(data)));
     },
     updateIncome: async (id, data) => {
-        return await apiClient.put(`/income/${id}`, toIncomePayload(data));
+        return confirmApiResponse(await apiClient.put(`/income/${id}`, toIncomePayload(data)));
     },
     deleteIncome: async (id) => {
-        return await apiClient.delete(`/income/${id}`);
+        return confirmApiResponse(await apiClient.delete(`/income/${id}`));
     }
 };
 

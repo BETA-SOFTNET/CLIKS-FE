@@ -1,3 +1,5 @@
+import { useAuth } from '../context';
+import { reconcileFinancialActivity } from '../lib/financialActivity';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { expensesService, incomeService, transactionsService } from '../services';
 import { extractBookEntries, findMatchingTransaction, normalizeBookEntry, refreshBookEntryViews } from '../lib/bookEntry';
@@ -14,11 +16,22 @@ export function bookEntriesQuery(type) {
 export default function useBookEntries(type) {
     const queryClient = useQueryClient();
     const isIncome = type === 'income';
-    const query = useQuery(bookEntriesQuery(type));
+    const { isSwitchingAccount } = useAuth();
+    const query = useQuery({ ...bookEntriesQuery(type), enabled: !isSwitchingAccount });
+    const transactions = useQuery({
+        queryKey: ['transactions'],
+        queryFn: transactionsService.getTransactions,
+        enabled: !isSwitchingAccount,
+    });
+    const data = isSwitchingAccount ? undefined : reconcileFinancialActivity(type, query.data, transactions.data, { includeUnposted: true });
 
     const deleteMutation = useMutation({
         retry: false,
         mutationFn: async (entry) => {
+            if (entry.transactionOnly) {
+                await transactionsService.deleteTransaction(entry.transactionId);
+                return;
+            }
             const deleteEntry = isIncome ? incomeService.deleteIncome : expensesService.deleteExpense;
             await deleteEntry(entry.id);
             try {
@@ -42,5 +55,5 @@ export default function useBookEntries(type) {
         if (window.confirm(`Are you sure you want to delete this ${name}?`)) deleteMutation.mutate(entry);
     };
 
-    return { ...query, deleteEntry, isDeleting: deleteMutation.isPending };
+    return { ...query, data, isError: query.isError || transactions.isError, error: query.error || transactions.error, isLoading: Boolean(isSwitchingAccount) || query.isLoading, deleteEntry, isDeleting: deleteMutation.isPending };
 }

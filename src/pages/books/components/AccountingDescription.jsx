@@ -1,3 +1,4 @@
+import { formatFinancialCurrency } from '../../../lib/formatCurrency';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Pencil, Trash2, X } from 'lucide-react';
@@ -84,7 +85,7 @@ export function AccountingDescriptionDialog({ name, description, onClose }) {
     );
 }
 
-export function IncomeDetailsDialog({ record, dateLabel, timeLabel, amountLabel, onEdit, onDelete, onClose }) {
+export function IncomeDetailsDialog({ record, dateLabel, timeLabel, amountLabel, currencySymbol, onEdit, onDelete, onClose }) {
     const dialogRef = useRef(null);
 
     useLayoutEffect(() => {
@@ -138,7 +139,7 @@ export function IncomeDetailsDialog({ record, dateLabel, timeLabel, amountLabel,
                     </div>
                     <div className="income-details-field">
                         <dt className="income-details-label">Amount</dt>
-                        <dd className="income-details-value income-details-amount">{amountLabel || '—'}</dd>
+                        <dd className="income-details-value income-details-amount">{amountLabel || formatFinancialCurrency(0, currencySymbol)}</dd>
                     </div>
                 </dl>
                 <div className="income-details-actions">

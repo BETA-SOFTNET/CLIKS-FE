@@ -1,5 +1,5 @@
 import { apiClient } from '../api/client';
-import { unwrapApiData } from '../lib/apiResponse';
+import { unwrapApiData, unwrapApiUpdate } from '../lib/apiResponse';
 
 /**
  * Settings Service
@@ -7,7 +7,7 @@ import { unwrapApiData } from '../lib/apiResponse';
  */
 export const settingsService = {
     getSettings: async () => unwrapApiData(await apiClient.get('/profile')),
-    updateSettings: async (data) => unwrapApiData(await apiClient.patch('/profile', data)),
+    updateSettings: async (data) => unwrapApiUpdate(await apiClient.patch('/profile', data)),
 };
 
 export default settingsService;

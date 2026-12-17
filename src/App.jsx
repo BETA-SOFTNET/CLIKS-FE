@@ -227,6 +227,7 @@ function AppContent() {
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<Landing />} />
+        <Route path="/subscription" element={<Suspense fallback={null}><Subscription /></Suspense>} />
         <Route path="/join" element={
           <Suspense fallback={<PageLoader />}>
             <Join />

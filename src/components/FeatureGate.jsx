@@ -7,7 +7,7 @@ import { isFeatureAllowed } from '../utils/subscriptionUtils';
 export default function FeatureGate({ feature, requiredPlanName = 'Book Plus', children }) {
     const navigate = useNavigate();
     const { user } = useAuth();
-    const activePlan = user?.active_subscriptions?.personal?.plan || user?.active_subscriptions?.business?.plan || user?.tier || 'Essential Free';
+    const activePlan = user?.effective_personal_plan || user?.active_subscriptions?.personal?.plan || user?.tier || 'Essential Free';
 
     if (isFeatureAllowed(activePlan, feature)) {
         return children;

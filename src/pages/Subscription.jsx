@@ -1054,29 +1054,44 @@ const Subscription = () => {
                                     >
                                         Upgrade Plan
                                     </button>
-                                ) : (
-                                    <button
-                                        className="upgrade-btn"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleUpgrade(tier, currentCategoryKey, firmTeamMembers);
-                                        }}
-                                        disabled={checkoutDisabled}
-                                        style={{
-                                            width: '100%',
-                                            padding: '0.77rem',
-                                            borderRadius: '16px',
-                                            border: `1px solid ${tier.color}`,
-                                            background: isProcessing ? '#94A3B8' : 'white',
-                                            color: tier.color,
-                                            fontWeight: '800',
-                                            cursor: checkoutDisabled ? 'not-allowed' : 'pointer',
-                                            marginBottom: '1.133rem'
-                                        }}
-                                    >
-                                        {isProcessing ? 'Connecting...' : 'Upgrade Plan'}
-                                    </button>
-                                )}
+                                ) : (() => {
+                                    const PERSONAL_RANK = { 'essential free': 1, 'free': 1, 'book plus': 2, 'standard': 2, 'fin-pro growth': 3, 'growth': 3, 'fin-pro elite': 4, 'elite': 4 };
+                                    const getRank = (n) => PERSONAL_RANK[String(n || '').trim().toLowerCase()] || 0;
+                                    const bundledPlan = user?.bundled_personal_plan;
+                                    const effectivePlan = user?.effective_personal_plan;
+                                    const isBundledTier = Boolean(bundledPlan && tier.name && String(tier.name).toLowerCase().includes(String(bundledPlan).toLowerCase().replace('fin-pro ', '')));
+                                    const isLowerOrSame = Boolean(effectivePlan && getRank(tier.name) > 0 && getRank(tier.name) <= getRank(effectivePlan));
+                                    return (
+                                    <>
+                                        {isBundledTier && (
+                                            <div style={{ fontSize: '0.72rem', fontWeight: '800', color: '#065F46', background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '8px', padding: '0.3rem 0.6rem', marginBottom: '0.6rem', textAlign: 'center' }}>
+                                                Included with your Cliks Business plan
+                                            </div>
+                                        )}
+                                        <button
+                                            className="upgrade-btn"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                if (!isLowerOrSame) handleUpgrade(tier, currentCategoryKey, firmTeamMembers);
+                                            }}
+                                            disabled={checkoutDisabled || isLowerOrSame}
+                                            style={{
+                                                width: '100%',
+                                                padding: '0.77rem',
+                                                borderRadius: '16px',
+                                                border: `1px solid ${isLowerOrSame ? '#CBD5E1' : tier.color}`,
+                                                background: isLowerOrSame ? '#F1F5F9' : (isProcessing ? '#94A3B8' : 'white'),
+                                                color: isLowerOrSame ? '#64748B' : tier.color,
+                                                fontWeight: '800',
+                                                cursor: (checkoutDisabled || isLowerOrSame) ? 'not-allowed' : 'pointer',
+                                                marginBottom: '1.133rem'
+                                            }}
+                                        >
+                                            {isBundledTier ? 'Included with Business Plan' : (isLowerOrSame ? 'Included in Current Plan' : (isProcessing ? 'Connecting...' : 'Upgrade Plan'))}
+                                        </button>
+                                    </>
+                                    );
+                                })()}
 
                                 <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '1.133rem' }}>
                                     <p style={{ fontSize: '0.725rem', fontWeight: '800', color: '#1E293B', textTransform: 'uppercase', marginBottom: '0.68rem', letterSpacing: '0.05em' }}>What's Included</p>

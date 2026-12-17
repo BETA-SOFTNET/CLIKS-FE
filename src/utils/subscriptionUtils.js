@@ -550,7 +550,31 @@ export const getPlanDuration = (planName) => {
  * @param {string} featureId - Feature code to verify
  * @returns {boolean} True if the feature is unlocked, false otherwise
  */
+const PERSONAL_PLAN_RANKS = {
+    'essential free': 1,
+    'free plan': 1,
+    'free': 1,
+    'book plus': 2,
+    'fin-pro growth': 3,
+    'fin-pro elite': 4
+};
+
+const PERSONAL_FEATURE_MIN_RANK = {
+    'warranty-vault': 2,
+    'bank-registers': 2,
+    'fin-pro': 2,
+    'fin-pro-auditor': 2,
+    'pitch-quotas': 2,
+    'gps-radar': 3,
+    'my-studio': 3,
+    'ad-free': 2
+};
+
 export const isFeatureAllowed = (planName, featureId) => {
+    const normalizedPlan = String(planName || '').trim().toLowerCase();
+    if (normalizedPlan in PERSONAL_PLAN_RANKS && featureId in PERSONAL_FEATURE_MIN_RANK) {
+        return PERSONAL_PLAN_RANKS[normalizedPlan] >= PERSONAL_FEATURE_MIN_RANK[featureId];
+    }
     const userRank = getPlanRank(planName);
     const requiredPlan = getRequiredPlanForFeature(featureId);
     const requiredRank = getPlanRank(requiredPlan);

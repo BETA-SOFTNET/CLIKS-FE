@@ -391,6 +391,7 @@ const Subscription = () => {
             setPendingCheckout(pending);
             const refetchRes = await refetch();
             console.log('[1-CLIKS Subscription] refetch() result:', refetchRes?.data);
+            window.location.reload();
         } catch {
             if (checkoutOpened) {
                 setPendingCheckout(pending);

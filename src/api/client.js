@@ -12,6 +12,7 @@
 import { config } from '../lib/config';
 
 const API_BASE_URL = config.api.baseUrl;
+console.info('[API Config] Calling API Base URL:', API_BASE_URL || '(same-origin)');
 
 const DEFAULT_HEADERS = {
     'Content-Type': 'application/json',

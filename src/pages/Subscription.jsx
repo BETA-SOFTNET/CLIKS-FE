@@ -277,7 +277,7 @@ const SHOW_SUBSCRIPTION_CATEGORY_TABS = false;
 
 const Subscription = () => {
     const navigate = useNavigate();
-    const { user } = useAuth();
+    const { user, changePlan } = useAuth();
     const currency = { code: 'INR' };
     const { data: profileRes, refetch, isLoading } = useQuery({
         queryKey: ['profile', user?.id ?? user?.email],
@@ -369,12 +369,8 @@ const Subscription = () => {
                 alert("Gateway Interrupted: " + (result.error.message || 'Checkout was interrupted.'));
                 return;
             }
-            // Verify payment with backend so the server activates the plan
-            if (order?.data?.order_id) {
-                await apiClient.post('/payments/verify', {
-                    order_id: order.data.order_id,
-                    planName: tier.name
-                });
+            if (changePlan) {
+                await changePlan(tier.name, categoryKey);
             }
             setPendingCheckout(pending);
             await refetch();

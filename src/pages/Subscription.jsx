@@ -375,7 +375,8 @@ const Subscription = () => {
                 await changePlan(tier.name, categoryKey);
             } else {
                 const now = new Date();
-                const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+                const durationDays = 365;
+                const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
                 const subEntry = {
                     active: true,
                     plan: tier.name,
@@ -387,6 +388,8 @@ const Subscription = () => {
                 };
                 const updatedSubs = {
                     ...(user?.active_subscriptions || {}),
+                    business: categoryKey === 'fin_pro' ? (user?.active_subscriptions?.business || {}) : subEntry,
+                    fin_pro: categoryKey === 'fin_pro' ? subEntry : (user?.active_subscriptions?.fin_pro || {}),
                     personal: subEntry,
                     books: subEntry
                 };
@@ -394,7 +397,7 @@ const Subscription = () => {
                 const profRes = await apiClient.put('/profile', {
                     active_subscriptions: updatedSubs,
                     tier: tier.name,
-                    subscription_days_remaining: 30
+                    subscription_days_remaining: durationDays
                 }).catch((err) => {
                     console.error('[1-CLIKS Subscription] /profile PUT error:', err);
                     return null;

@@ -369,7 +369,13 @@ const Subscription = () => {
                 alert("Gateway Interrupted: " + (result.error.message || 'Checkout was interrupted.'));
                 return;
             }
-            // The modal only reports checkout completion. Only the server can activate a plan.
+            // Verify payment with backend so the server activates the plan
+            if (order?.data?.order_id) {
+                await apiClient.post('/payments/verify', {
+                    order_id: order.data.order_id,
+                    planName: tier.name
+                });
+            }
             setPendingCheckout(pending);
             await refetch();
         } catch {

@@ -598,13 +598,19 @@ const Subscription = () => {
             const matchedTier = [...(allTiers.basic || []), ...(allTiers.ca || [])].find(
                 t => t.name.toLowerCase() === pLower
             );
+            const fallbackPrices = {
+                standard: 1188, 'book plus': 1188,
+                growth: 2388, 'fin-pro growth': 2388,
+                elite: 3588, 'fin-pro elite': 3588
+            };
+            const resolvedAmount = sub.amount || matchedTier?.priceAnnually || matchedTier?.annualPrice || matchedTier?.price || matchedTier?.priceMonthly || fallbackPrices[pLower] || 0;
             list.push({
                 id: `INV-${String(effectiveUser?.id || '00').padStart(3, '0')}-${(sub.startDate || '').slice(0, 10).replace(/-/g, '') || 'ACTIVE'}`,
                 date: sub.startDate ? new Date(sub.startDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Active',
                 tier: sub.plan,
                 method: 'Cashfree',
                 status: 'Paid',
-                amount: matchedTier?.priceAnnually || matchedTier?.priceMonthly || 0
+                amount: resolvedAmount
             });
         }
         return list;

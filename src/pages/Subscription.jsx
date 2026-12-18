@@ -579,7 +579,36 @@ const Subscription = () => {
         ]
     };
 
-    const invoices = [];
+    const invoices = (() => {
+        const list = [];
+        const seen = new Set();
+        const subEntries = [
+            parsedSubs?.personal,
+            parsedSubs?.books,
+            parsedSubs?.business,
+            parsedSubs?.fin_pro
+        ].filter(Boolean);
+        for (const sub of subEntries) {
+            if (!sub.active || !sub.plan) continue;
+            const pLower = String(sub.plan).toLowerCase();
+            if (pLower.includes('free') || pLower.includes('trial')) continue;
+            const key = `${sub.plan}-${sub.startDate || ''}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const matchedTier = [...(allTiers.basic || []), ...(allTiers.ca || [])].find(
+                t => t.name.toLowerCase() === pLower
+            );
+            list.push({
+                id: `INV-${String(effectiveUser?.id || '00').padStart(3, '0')}-${(sub.startDate || '').slice(0, 10).replace(/-/g, '') || 'ACTIVE'}`,
+                date: sub.startDate ? new Date(sub.startDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Active',
+                tier: sub.plan,
+                method: 'Cashfree',
+                status: 'Paid',
+                amount: matchedTier?.priceAnnually || matchedTier?.priceMonthly || 0
+            });
+        }
+        return list;
+    })();
 
     const getRenewalDetails = () => {
         if (!selectedTier) {

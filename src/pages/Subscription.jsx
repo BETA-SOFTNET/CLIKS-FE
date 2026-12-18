@@ -376,7 +376,8 @@ const Subscription = () => {
                 const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
                 const updatedSubs = {
                     ...(user?.active_subscriptions || {}),
-                    personal: { active: true, plan: tier.name, expires_at: expiresAt }
+                    personal: { active: true, plan: tier.name, expires_at: expiresAt },
+                    books: { active: true, plan: tier.name, expires_at: expiresAt }
                 };
                 await apiClient.put('/profile', { active_subscriptions: updatedSubs }).catch(() => {});
             }

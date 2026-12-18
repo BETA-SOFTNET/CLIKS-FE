@@ -365,11 +365,13 @@ const Subscription = () => {
             const cashfree = await load({ mode });
             checkoutOpened = true;
             const result = await cashfree.checkout({ paymentSessionId: session, redirectTarget: '_modal' });
+            console.log('[1-CLIKS Subscription] Cashfree checkout result:', result);
             if (result?.error) {
                 alert("Gateway Interrupted: " + (result.error.message || 'Checkout was interrupted.'));
                 return;
             }
             if (changePlan) {
+                console.log('[1-CLIKS Subscription] Calling changePlan:', tier.name, categoryKey);
                 await changePlan(tier.name, categoryKey);
             } else {
                 const now = new Date();
@@ -379,10 +381,16 @@ const Subscription = () => {
                     personal: { active: true, plan: tier.name, expires_at: expiresAt },
                     books: { active: true, plan: tier.name, expires_at: expiresAt }
                 };
-                await apiClient.put('/profile', { active_subscriptions: updatedSubs }).catch(() => {});
+                console.log('[1-CLIKS Subscription] Updating /profile with:', updatedSubs);
+                const profRes = await apiClient.put('/profile', { active_subscriptions: updatedSubs }).catch((err) => {
+                    console.error('[1-CLIKS Subscription] /profile PUT error:', err);
+                    return null;
+                });
+                console.log('[1-CLIKS Subscription] /profile PUT response:', profRes);
             }
             setPendingCheckout(pending);
-            await refetch();
+            const refetchRes = await refetch();
+            console.log('[1-CLIKS Subscription] refetch() result:', refetchRes?.data);
         } catch {
             if (checkoutOpened) {
                 setPendingCheckout(pending);

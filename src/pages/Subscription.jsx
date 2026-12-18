@@ -376,13 +376,26 @@ const Subscription = () => {
             } else {
                 const now = new Date();
                 const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+                const subEntry = {
+                    active: true,
+                    plan: tier.name,
+                    startDate: now.toISOString(),
+                    expiryDate: expiresAt,
+                    valid_until: expiresAt,
+                    expires_at: expiresAt,
+                    updated_at: now.toISOString()
+                };
                 const updatedSubs = {
                     ...(user?.active_subscriptions || {}),
-                    personal: { active: true, plan: tier.name, expires_at: expiresAt },
-                    books: { active: true, plan: tier.name, expires_at: expiresAt }
+                    personal: subEntry,
+                    books: subEntry
                 };
                 console.log('[1-CLIKS Subscription] Updating /profile with:', updatedSubs);
-                const profRes = await apiClient.put('/profile', { active_subscriptions: updatedSubs }).catch((err) => {
+                const profRes = await apiClient.put('/profile', {
+                    active_subscriptions: updatedSubs,
+                    tier: tier.name,
+                    subscription_days_remaining: 30
+                }).catch((err) => {
                     console.error('[1-CLIKS Subscription] /profile PUT error:', err);
                     return null;
                 });

@@ -11,6 +11,7 @@ import {
     Crown,
     History,
     ArrowUpRight,
+    ArrowLeft,
     ArrowRight,
     ChevronLeft,
     ChevronRight,
@@ -745,16 +746,37 @@ const Subscription = () => {
                     <p className="cliks-page-subtitle">Manage your subscription, features and billing history.</p>
                 </div>
 
-                {/* Billing Badge */}
-                <div className="sub-badge-wrapper" style={{ display: 'flex', background: '#DCF2E4', padding: '0.544rem 1.133rem', borderRadius: '14px', alignItems: 'center', gap: '0.453rem' }}>
-                    <span style={{ color: '#064E3B', fontWeight: '800', fontSize: '0.77rem' }}>
-                        {renewal.billingPeriod
-                            ? `${renewal.billingPeriod === 'month' ? 'Monthly' : 'Annual'} Billing Cycle`
-                            : 'No Active Plan'}
-                    </span>
-                    {selectedTier && (
-                        <span style={{ background: '#1B6B3A', color: 'white', fontSize: '0.589rem', padding: '0.136rem 0.363rem', borderRadius: '6px', fontWeight: '800' }}>ACTIVE</span>
-                    )}
+                {/* Billing Badge + Back to Dashboard */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+                    <button
+                        type="button"
+                        onClick={() => navigate('/dashboard')}
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '0.5rem 0.9rem',
+                            borderRadius: '12px',
+                            border: '1px solid #CBD5E1',
+                            background: '#FFFFFF',
+                            color: '#0F172A',
+                            fontSize: '0.8rem',
+                            fontWeight: '750',
+                            cursor: 'pointer'
+                        }}
+                    >
+                        <ArrowLeft size={15} /> Back to Dashboard
+                    </button>
+                    <div className="sub-badge-wrapper" style={{ display: 'flex', background: '#DCF2E4', padding: '0.544rem 1.133rem', borderRadius: '14px', alignItems: 'center', gap: '0.453rem' }}>
+                        <span style={{ color: '#064E3B', fontWeight: '800', fontSize: '0.77rem' }}>
+                            {renewal.billingPeriod
+                                ? `${renewal.billingPeriod === 'month' ? 'Monthly' : 'Annual'} Billing Cycle`
+                                : 'No Active Plan'}
+                        </span>
+                        {selectedTier && (
+                            <span style={{ background: '#1B6B3A', color: 'white', fontSize: '0.589rem', padding: '0.136rem 0.363rem', borderRadius: '6px', fontWeight: '800' }}>ACTIVE</span>
+                        )}
+                    </div>
                 </div>
             </div>
 

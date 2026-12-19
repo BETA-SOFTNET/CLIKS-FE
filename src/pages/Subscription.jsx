@@ -69,6 +69,21 @@ function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
         <>
             <div className="individual-heading">
                 <h3 data-tour="subscription-plans-heading">Individual Plans</h3>
+                <span style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '0.32rem 0.85rem',
+                    borderRadius: '999px',
+                    background: '#FEF3C7',
+                    border: '1px solid #FDE68A',
+                    color: '#92400E',
+                    fontSize: '0.78rem',
+                    fontWeight: '750',
+                    marginLeft: 'auto',
+                    whiteSpace: 'nowrap'
+                }}>
+                    All prices are exclusive of 18% GST
+                </span>
                 {!(edges.start && edges.end) && (
                     <div>
                         <button type="button" aria-label="Previous plan" disabled={edges.start} onClick={() => scrollPlans(-1)}>
@@ -111,7 +126,7 @@ function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
                                         ? <s>{formatCurrency(plan.referenceMonthly)}/mo</s>
                                         : <b>Free Forever</b>}
                                     <div><strong>{formatCurrency(plan.monthly)}</strong> / mo</div>
-                                    <span>Billed annually at {formatCurrency(plan.priceAnnually)} / yr</span>
+                                    <span>Billed annually at {formatCurrency(plan.priceAnnually)} / yr (+18% GST)</span>
                                 </div>
                             )}
                             {current ? (
@@ -196,6 +211,21 @@ function IndividualComparisonMatrix() {
                         Comprehensive breakdown across {individualMatrixCategories.length} categories ({individualMatrixCategories.reduce((sum, cat) => sum + cat.rows.length, 0)} platform features) for CLIKS Individual.
                     </p>
                 </div>
+                <span style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '0.4rem 0.9rem',
+                    borderRadius: '999px',
+                    background: '#FEF3C7',
+                    border: '1px solid #FDE68A',
+                    color: '#92400E',
+                    fontSize: '0.78rem',
+                    fontWeight: '750',
+                    marginLeft: 'auto',
+                    whiteSpace: 'nowrap'
+                }}>
+                    Exclusive of 18% GST
+                </span>
             </div>
 
             <div className="cmp-table-inner-wrap">
@@ -346,8 +376,9 @@ const Subscription = () => {
             const extraTeamMembers = tier.includedTeamMembers
                 ? Math.max(0, teamMemberCount - tier.includedTeamMembers)
                 : 0;
-            const amount = (tier.priceMonthly ?? tier.priceAnnually)
+            const baseAmount = (tier.priceMonthly ?? tier.priceAnnually)
                 + extraTeamMembers * (tier.additionalMemberMonthlyPrice || 0);
+            const amount = Math.round(baseAmount * 1.18 * 100) / 100;
             const order = await apiClient.post('/payments/create-order', {
                 amount,
                 orderId: `SUB_${Date.now()}_${Math.floor(Math.random() * 999)}`,

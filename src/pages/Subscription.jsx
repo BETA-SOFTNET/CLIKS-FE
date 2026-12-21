@@ -11,6 +11,7 @@ import {
     Crown,
     History,
     ArrowUpRight,
+    ArrowLeft,
     ArrowRight,
     ChevronLeft,
     ChevronRight,
@@ -69,6 +70,21 @@ function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
         <>
             <div className="individual-heading">
                 <h3 data-tour="subscription-plans-heading">Individual Plans</h3>
+                <span style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '0.32rem 0.85rem',
+                    borderRadius: '999px',
+                    background: '#FEF3C7',
+                    border: '1px solid #FDE68A',
+                    color: '#92400E',
+                    fontSize: '0.78rem',
+                    fontWeight: '750',
+                    marginLeft: 'auto',
+                    whiteSpace: 'nowrap'
+                }}>
+                    All prices are exclusive of 18% GST
+                </span>
                 {!(edges.start && edges.end) && (
                     <div>
                         <button type="button" aria-label="Previous plan" disabled={edges.start} onClick={() => scrollPlans(-1)}>
@@ -111,7 +127,7 @@ function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
                                         ? <s>{formatCurrency(plan.referenceMonthly)}/mo</s>
                                         : <b>Free Forever</b>}
                                     <div><strong>{formatCurrency(plan.monthly)}</strong> / mo</div>
-                                    <span>Billed annually at {formatCurrency(plan.priceAnnually)} / yr</span>
+                                    <span>Billed annually at {formatCurrency(plan.priceAnnually)} / yr (+18% GST)</span>
                                 </div>
                             )}
                             {current ? (
@@ -196,6 +212,21 @@ function IndividualComparisonMatrix() {
                         Comprehensive breakdown across {individualMatrixCategories.length} categories ({individualMatrixCategories.reduce((sum, cat) => sum + cat.rows.length, 0)} platform features) for CLIKS Individual.
                     </p>
                 </div>
+                <span style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '0.4rem 0.9rem',
+                    borderRadius: '999px',
+                    background: '#FEF3C7',
+                    border: '1px solid #FDE68A',
+                    color: '#92400E',
+                    fontSize: '0.78rem',
+                    fontWeight: '750',
+                    marginLeft: 'auto',
+                    whiteSpace: 'nowrap'
+                }}>
+                    Exclusive of 18% GST
+                </span>
             </div>
 
             <div className="cmp-table-inner-wrap">
@@ -346,8 +377,9 @@ const Subscription = () => {
             const extraTeamMembers = tier.includedTeamMembers
                 ? Math.max(0, teamMemberCount - tier.includedTeamMembers)
                 : 0;
-            const amount = (tier.priceMonthly ?? tier.priceAnnually)
+            const baseAmount = (tier.priceMonthly ?? tier.priceAnnually)
                 + extraTeamMembers * (tier.additionalMemberMonthlyPrice || 0);
+            const amount = Math.round(baseAmount * 1.18 * 100) / 100;
             const order = await apiClient.post('/payments/create-order', {
                 amount,
                 orderId: `SUB_${Date.now()}_${Math.floor(Math.random() * 999)}`,
@@ -714,16 +746,37 @@ const Subscription = () => {
                     <p className="cliks-page-subtitle">Manage your subscription, features and billing history.</p>
                 </div>
 
-                {/* Billing Badge */}
-                <div className="sub-badge-wrapper" style={{ display: 'flex', background: '#DCF2E4', padding: '0.544rem 1.133rem', borderRadius: '14px', alignItems: 'center', gap: '0.453rem' }}>
-                    <span style={{ color: '#064E3B', fontWeight: '800', fontSize: '0.77rem' }}>
-                        {renewal.billingPeriod
-                            ? `${renewal.billingPeriod === 'month' ? 'Monthly' : 'Annual'} Billing Cycle`
-                            : 'No Active Plan'}
-                    </span>
-                    {selectedTier && (
-                        <span style={{ background: '#1B6B3A', color: 'white', fontSize: '0.589rem', padding: '0.136rem 0.363rem', borderRadius: '6px', fontWeight: '800' }}>ACTIVE</span>
-                    )}
+                {/* Billing Badge + Back to Dashboard */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+                    <button
+                        type="button"
+                        onClick={() => navigate('/dashboard')}
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '0.5rem 0.9rem',
+                            borderRadius: '12px',
+                            border: '1px solid #CBD5E1',
+                            background: '#FFFFFF',
+                            color: '#0F172A',
+                            fontSize: '0.8rem',
+                            fontWeight: '750',
+                            cursor: 'pointer'
+                        }}
+                    >
+                        <ArrowLeft size={15} /> Back to Dashboard
+                    </button>
+                    <div className="sub-badge-wrapper" style={{ display: 'flex', background: '#DCF2E4', padding: '0.544rem 1.133rem', borderRadius: '14px', alignItems: 'center', gap: '0.453rem' }}>
+                        <span style={{ color: '#064E3B', fontWeight: '800', fontSize: '0.77rem' }}>
+                            {renewal.billingPeriod
+                                ? `${renewal.billingPeriod === 'month' ? 'Monthly' : 'Annual'} Billing Cycle`
+                                : 'No Active Plan'}
+                        </span>
+                        {selectedTier && (
+                            <span style={{ background: '#1B6B3A', color: 'white', fontSize: '0.589rem', padding: '0.136rem 0.363rem', borderRadius: '6px', fontWeight: '800' }}>ACTIVE</span>
+                        )}
+                    </div>
                 </div>
             </div>
 

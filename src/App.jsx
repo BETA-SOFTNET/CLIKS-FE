@@ -54,6 +54,7 @@ const FAQ = React.lazy(() => import('./pages/FAQ'));
 const StorageManagement = React.lazy(() => import('./pages/StorageManagement'));
 const Subscription = React.lazy(() => import('./pages/Subscription'));
 const SubscriptionAllPlans = React.lazy(() => import('./pages/SubscriptionAllPlans'));
+const NotFound = React.lazy(() => import('./pages/NotFound'));
 const FinancePage = React.lazy(() => import('./pages/books/FinancePage'));
 const TaxDeductions = React.lazy(() => import('./pages/books/TaxDeductions'));
 const FinancialCalculators = React.lazy(() => import('./pages/books/calculators/FinancialCalculators'));
@@ -206,6 +207,7 @@ function AuthenticatedApp() {
                 {/* Subscription Section */}
                 <Route path="/subscription" element={<Subscription />} />
                 <Route path="/subscription/all-plans" element={<SubscriptionAllPlans />} />
+                <Route path="*" element={<NotFound />} />
                 </Routes>
               </Suspense>
             </div>

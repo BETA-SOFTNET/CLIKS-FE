@@ -411,7 +411,10 @@ export const AuthProvider = ({ children }) => {
     const ssoLogin = useCallback(async (bnxToken, code = null) => {
         const response = await authService.ssoLogin(bnxToken, code);
         const data = unwrapAccountResponse(response);
-        const accessToken = accountAccessToken(data) || accountAccessToken(response) || bnxToken;
+        const accessToken = accountAccessToken(data) || accountAccessToken(response);
+        if (!accessToken) {
+            throw new Error('Authentication failed: Backend did not return an access token.');
+        }
         let sessionUser = normalizeAccountProfile({ user: data?.user ?? response?.user, profile: data?.profile ?? response?.profile });
 
         if (!sessionUser && bnxToken) {

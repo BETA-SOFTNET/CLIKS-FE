@@ -128,6 +128,8 @@ async function request(endpoint, options = {}) {
 
     const url = buildUrl(endpoint, params);
     const requestHeaders = buildHeaders(headers);
+    const authHeaderVal = requestHeaders['Authorization'] || requestHeaders['authorization'] || '';
+    const sentToken = authHeaderVal.startsWith('Bearer ') ? authHeaderVal.slice(7).trim() : null;
 
     // Setup timeout via AbortController
     const controller = new AbortController();
@@ -173,8 +175,11 @@ async function request(endpoint, options = {}) {
             const isSilentEndpoint = endpoint.includes('/presence/') || 
                                      endpoint.includes('/logout') || 
                                      endpoint.includes('/auth/login') ||
-                                     endpoint.includes('/auth/sso');
-            if (!isSilentEndpoint && !unauthorizedDispatchTimer) {
+                                     endpoint.includes('/auth/sso') ||
+                                     endpoint.includes('/auth/register');
+            const activeToken = localStorage.getItem('books_auth_token');
+            const isCurrentSessionToken = Boolean(sentToken && activeToken && sentToken === activeToken);
+            if (!isSilentEndpoint && isCurrentSessionToken && !unauthorizedDispatchTimer) {
                 unauthorizedDispatchTimer = setTimeout(() => {
                     unauthorizedDispatchTimer = null;
                 }, 2000);

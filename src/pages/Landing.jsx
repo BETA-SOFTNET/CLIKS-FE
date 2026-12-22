@@ -1671,7 +1671,7 @@ export default function Landing() {
                     fontSize: '0.652rem',
                     color: 'rgba(255,255,255,0.45)'
                 }}>
-                    <span>© {new Date().getFullYear()} CLIKS Technologies. All rights reserved. Precision financial software.</span>
+                    <span>© {new Date().getFullYear()} BETA Softnet. All rights reserved. Precision financial software.</span>
                     <span>Encrypted with Bank-Grade TLS 256-Bit • Zero Data Sharing</span>
                 </div>
             </footer>

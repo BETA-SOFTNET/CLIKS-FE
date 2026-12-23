@@ -558,6 +558,33 @@ const BusinessSplitCollect = () => {
         shares: {} // Custom shares per participant
     });
 
+    // Fetch splits from backend on mount
+    useEffect(() => {
+        const loadSplits = async () => {
+            try {
+                setLoading(true);
+                const data = await splitExpenseService.getSplits();
+                setSplitLoadError(false);
+                if (data && data.length > 0) {
+                    setSplits(data);
+                } else {
+                    setSplits([]);
+                }
+            } catch (err) {
+                console.error("Error loading split data from backend:", err);
+                setSplitLoadError(true);
+                const saved = localStorage.getItem('cliks_splits_data');
+                setSplits(saved ? JSON.parse(saved) : []);
+            } finally {
+                setLoading(false);
+            }
+        };
+        loadSplits();
+    }, []);
+
+    // Active Split Lookup
+    const activeSplit = splits.find(s => s.id === selectedSplitId);
+
     // Pair / Combine Groups State (per split group)
     const [splitPairs, setSplitPairs] = useState([]);
     const [isPairModalOpen, setIsPairModalOpen] = useState(false);
@@ -619,33 +646,6 @@ const BusinessSplitCollect = () => {
     const handleRemovePair = (pairId) => {
         saveSplitPairs(splitPairs.filter(p => p.id !== pairId));
     };
-
-    // Fetch splits from backend on mount
-    useEffect(() => {
-        const loadSplits = async () => {
-            try {
-                setLoading(true);
-                const data = await splitExpenseService.getSplits();
-                setSplitLoadError(false);
-                if (data && data.length > 0) {
-                    setSplits(data);
-                } else {
-                    setSplits([]);
-                }
-            } catch (err) {
-                console.error("Error loading split data from backend:", err);
-                setSplitLoadError(true);
-                const saved = localStorage.getItem('cliks_splits_data');
-                setSplits(saved ? JSON.parse(saved) : []);
-            } finally {
-                setLoading(false);
-            }
-        };
-        loadSplits();
-    }, []);
-
-    // Active Split Lookup
-    const activeSplit = splits.find(s => s.id === selectedSplitId);
 
     // Current User Membership & Role Resolution in activeSplit
     const currentUserEmail = (user?.email || '').toLowerCase();

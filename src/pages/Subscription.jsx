@@ -127,7 +127,7 @@ function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
                                         ? <s>{formatCurrency(plan.referenceMonthly)}/mo</s>
                                         : <b>Free Forever</b>}
                                     <div><strong>{formatCurrency(plan.monthly)}</strong> / mo</div>
-                                    <span>Billed annually at {formatCurrency(plan.priceAnnually)} / yr (+18% GST)</span>
+                                    <span>Billed annually at {formatCurrency(plan.priceAnnually)} / yr</span>
                                 </div>
                             )}
                             {current ? (
@@ -1047,11 +1047,7 @@ const Subscription = () => {
                                         <span style={{ fontSize: '0.77rem', fontWeight: '600', color: '#64748B' }}>
                                             (Billed every month)
                                         </span>
-                                    ) : (
-                                        <span style={{ fontSize: '0.77rem', fontWeight: '600', color: '#64748B' }}>
-                                            (Equivalent to {formatCurrency(Math.round(price / 12))} per month)
-                                        </span>
-                                    )}
+                                    ) : null}
                                 </div>
 
                                 {tier.includedTeamMembers && (

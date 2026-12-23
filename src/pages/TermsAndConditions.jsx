@@ -39,10 +39,14 @@ export default function TermsAndConditions() {
                 </section>
 
                 <section style={{ marginBottom: '1.5rem' }}>
-                    <h2 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0F172A', marginBottom: '0.5rem' }}>3. Subscriptions &amp; Pricing</h2>
-                    <p style={{ fontSize: '0.92rem', lineHeight: 1.7, color: '#334155' }}>
-                        Personal plans (Essential Free, Book Plus, Fin-Pro Growth, Fin-Pro Elite) are inclusive of 18% GST and include the storage, group, and feature quotas listed on the Subscription page. Payments are processed securely via Cashfree Payments.
+                    <h2 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0F172A', marginBottom: '0.5rem' }}>3. Subscriptions, Payment Gateway &amp; No-Refund Policy</h2>
+                    <p style={{ fontSize: '0.92rem', lineHeight: 1.7, color: '#334155', marginBottom: '0.5rem' }}>
+                        Personal plans (Essential Free, Book Plus, Fin-Pro Growth, Fin-Pro Elite) are subject to 18% GST and include the storage, group, and feature quotas listed on the Subscription page.
                     </p>
+                    <ul style={{ paddingLeft: '1.25rem', fontSize: '0.92rem', lineHeight: 1.7, color: '#334155' }}>
+                        <li><strong>Payment Gateway Processing:</strong> All online payments are processed securely through our authorized third-party payment gateway (<strong>Cashfree Payments</strong>) via UPI, cards, net banking, or supported wallets. By initiating a payment, you also agree to the payment gateway&apos;s applicable terms and security checks.</li>
+                        <li><strong>Strictly Non-Refundable:</strong> All subscription and plan amounts paid through the payment gateway are <strong>final and non-refundable</strong>. Once a payment is successfully processed, the amount <strong>will not be refunded</strong> under any circumstances, including mid-cycle cancellations, plan downgrades, or unused subscription periods.</li>
+                    </ul>
                 </section>
 
                 <section style={{ marginBottom: '1.5rem' }}>

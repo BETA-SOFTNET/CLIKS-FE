@@ -379,7 +379,17 @@ const Subscription = () => {
                 : 0;
             const baseAmount = (tier.priceMonthly ?? tier.priceAnnually)
                 + extraTeamMembers * (tier.additionalMemberMonthlyPrice || 0);
-            const amount = Math.round(baseAmount * 1.18 * 100) / 100;
+
+            const targetCat = categoryKey === 'ca' || categoryKey === 'fin_pro' ? 'fin_pro' : 'business';
+            const prorationRes = await apiClient.post('/profile/subscription/preview-switch', {
+                category: targetCat,
+                newPlanName: tier.name,
+                newPlanPrice: baseAmount,
+                billingCycle: tier.priceMonthly && !tier.priceAnnually ? 'monthly' : 'yearly'
+            }).catch(() => null);
+            const proration = prorationRes?.data?.data || prorationRes?.data || prorationRes || null;
+            const effectiveBase = proration?.isProratedUpgrade ? Number(proration.payableExclGst) : baseAmount;
+            const amount = Math.round(effectiveBase * 1.18 * 100) / 100;
             const order = await apiClient.post('/payments/create-order', {
                 amount,
                 orderId: `SUB_${Date.now()}_${Math.floor(Math.random() * 999)}`,
@@ -407,12 +417,20 @@ const Subscription = () => {
                 await changePlan(tier.name, categoryKey);
             } else {
                 const now = new Date();
-                const durationDays = 365;
-                const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+                const durationDays = (proration?.isProratedUpgrade && proration?.keepsOriginalExpiry)
+                    ? Math.max(1, Number(proration.remainingDays) || 365)
+                    : 365;
+                const startDate = (proration?.isProratedUpgrade && proration?.startDate)
+                    ? proration.startDate
+                    : now.toISOString();
+                const expiresAt = (proration?.isProratedUpgrade && proration?.keepsOriginalExpiry && proration?.newExpiryDate)
+                    ? proration.newExpiryDate
+                    : new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
                 const subEntry = {
                     active: true,
                     plan: tier.name,
-                    startDate: now.toISOString(),
+                    planBasePrice: baseAmount,
+                    startDate,
                     expiryDate: expiresAt,
                     valid_until: expiresAt,
                     expires_at: expiresAt,

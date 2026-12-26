@@ -98,16 +98,18 @@ function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
             </div>
             <div ref={strip} className="sub-pricing-grid individual-plans" role="region" aria-label="Individual plans" tabIndex={0}>
                 {individualPlans.map(plan => {
-                    const Icon = plan.icon;
                     const current = plan.name === selectedTier;
+                    const PERSONAL_RANK = { 'essential free': 1, 'free': 1, 'book plus': 2, 'standard': 2, 'fin-pro growth': 3, 'growth': 3, 'fin-pro elite': 4, 'elite': 4 };
+                    const pRank = PERSONAL_RANK[String(plan.name || '').trim().toLowerCase()] || 0;
+                    const curRank = PERSONAL_RANK[String(selectedTier || '').trim().toLowerCase()] || 0;
+                    const isDowngradeBlocked = !current && curRank > 0 && pRank > 0 && pRank < curRank;
                     return (
                         <article key={plan.name} aria-label={displayPlan(plan.name)} aria-current={current || undefined}
-                            className="plan-card individual-plan" style={{ '--plan-color': plan.color }}>
+                            className="plan-card individual-plan" style={{
+                                '--plan-color': plan.color,
+                                ...(isDowngradeBlocked ? { background: '#F1F5F9', borderColor: '#CBD5E1', filter: 'grayscale(100%)', opacity: 0.72, cursor: 'not-allowed' } : {})
+                            }}>
                             <span className="individual-badge">{plan.badge}</span>
-                            <div className="individual-symbols">
-                                <span><Icon size={20} aria-hidden="true" /></span>
-                                {plan.savings > 0 && <strong>Save {formatCurrency(plan.savings)}</strong>}
-                            </div>
                             <h4>{displayPlan(plan.name)}</h4>
                             <p>{plan.desc}</p>
                             {!plan.referenceMonthly && plan.monthly === 0 ? (
@@ -1017,7 +1019,7 @@ const Subscription = () => {
                 {/* Pricing Tiers Selection Grid */}
                 {activeCategory !== 'basic' && (
                     <h3 data-tour="subscription-plans-heading" style={{ fontSize: '1.359rem', fontWeight: '850', color: '#064E3B', marginBottom: '1.133rem' }}>
-                        Upgrade Workspace Tier
+                        Choose the Right Plan for Your Business
                     </h3>
                 )}
                 {activeCategory === 'basic' ? (
@@ -1051,18 +1053,25 @@ const Subscription = () => {
                         const billingPeriod = tier.priceMonthly ? 'month' : 'year';
                         const currentCategoryKey = activeCategory === 'betaclub' ? (betaSubCategory === 'investor' ? 'betaclub_investor' : 'betaclub_product') : activeCategory;
                         const isActive = tier.name === getActiveModulePlan(currentCategoryKey);
-                        const TierIcon = tier.icon;
+                        const PERSONAL_RANK = { 'essential free': 1, 'free': 1, 'book plus': 2, 'standard': 2, 'fin-pro growth': 3, 'growth': 3, 'fin-pro elite': 4, 'elite': 4 };
+                        const curActiveName = getActiveModulePlan(currentCategoryKey);
+                        const curRank = PERSONAL_RANK[String(curActiveName || '').trim().toLowerCase()] || 0;
+                        const tRank = PERSONAL_RANK[String(tier.name || '').trim().toLowerCase()] || 0;
+                        const isDowngradeBlocked = !isActive && curRank > 0 && tRank > 0 && tRank < curRank;
                         return (
                             <div
                                 key={idx}
                                 className="plan-card"
                                 style={{
-                                    background: 'white',
+                                    background: isDowngradeBlocked ? '#F1F5F9' : 'white',
                                     borderRadius: '16px',
-                                    border: isActive ? `3px solid #0f766e` : '1px solid #E2E8F0',
+                                    border: isDowngradeBlocked ? '1px solid #CBD5E1' : (isActive ? `3px solid #0f766e` : '1px solid #E2E8F0'),
                                     padding: activeCategory === 'ca' ? '1.359rem' : '1.586rem 1.812rem',
                                     position: 'relative',
                                     transform: isActive ? 'translateY(-6px)' : 'none',
+                                    filter: isDowngradeBlocked ? 'grayscale(100%)' : 'none',
+                                    opacity: isDowngradeBlocked ? 0.72 : 1,
+                                    cursor: isDowngradeBlocked ? 'not-allowed' : 'default',
                                     boxShadow: isActive ? `0 20px 25px -5px rgba(15, 118, 110, 0.2)` : 'none'
                                 }}
                             >
@@ -1071,9 +1080,6 @@ const Subscription = () => {
                                         {tier.badge}
                                     </span>
                                 )}
-                                <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: `${tier.color}15`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: tier.color, marginBottom: '0.906rem' }}>
-                                    <TierIcon size={24} />
-                                </div>
                                 <h4 style={{ fontSize: '1.223rem', fontWeight: '850', color: '#1E293B', marginBottom: '0.453rem' }}>
                                     {currentCategoryKey === 'basic' && tier.name === 'Basic Plan' ? 'Books' : tier.name}
                                 </h4>
@@ -1083,9 +1089,6 @@ const Subscription = () => {
                                     {originalPrice != null && (
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.453rem' }}>
                                             <span style={{ fontSize: '1.133rem', fontWeight: '700', color: '#94A3B8', textDecoration: 'line-through' }}>{formatCurrency(originalPrice)}</span>
-                                            <span style={{ fontSize: '0.725rem', fontWeight: '800', color: '#1B6B3A', background: '#DCF2E4', padding: '0.181rem 0.453rem', borderRadius: '6px' }}>
-                                                Save {formatCurrency(originalPrice - price)}
-                                            </span>
                                         </div>
                                     )}
                                     <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.227rem' }}>

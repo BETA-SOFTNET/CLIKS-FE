@@ -345,6 +345,7 @@ const Subscription = () => {
     const activeFinProPlan = initialFinProPlan;
     const [firmTeamMembers, setFirmTeamMembers] = useState(3);
     const [isProcessing, setIsProcessing] = useState(false);
+    const [alignToFinancialYear, setAlignToFinancialYear] = useState(false);
     const [showIcaiGuardModal, setShowIcaiGuardModal] = useState(false);
     const [pendingCheckout, setPendingCheckout] = useState(null);
     const processing = useRef(false);
@@ -385,10 +386,11 @@ const Subscription = () => {
                 category: targetCat,
                 newPlanName: tier.name,
                 newPlanPrice: baseAmount,
-                billingCycle: tier.priceMonthly && !tier.priceAnnually ? 'monthly' : 'yearly'
+                billingCycle: alignToFinancialYear ? 'fy_annual' : (tier.priceMonthly && !tier.priceAnnually ? 'monthly' : 'yearly')
             }).catch(() => null);
             const proration = prorationRes?.data?.data || prorationRes?.data || prorationRes || null;
-            const effectiveBase = proration?.isProratedUpgrade ? Number(proration.payableExclGst) : baseAmount;
+            const isFyActive = alignToFinancialYear && proration?.isFyAligned;
+            const effectiveBase = (proration?.isProratedUpgrade || isFyActive) ? Number(proration.payableExclGst) : baseAmount;
             const amount = Math.round(effectiveBase * 1.18 * 100) / 100;
             const order = await apiClient.post('/payments/create-order', {
                 amount,
@@ -417,13 +419,13 @@ const Subscription = () => {
                 await changePlan(tier.name, categoryKey);
             } else {
                 const now = new Date();
-                const durationDays = (proration?.isProratedUpgrade && proration?.keepsOriginalExpiry)
-                    ? Math.max(1, Number(proration.remainingDays) || 365)
+                const durationDays = ((proration?.isProratedUpgrade && proration?.keepsOriginalExpiry) || (isFyActive && proration?.newExpiryDate))
+                    ? Math.max(1, Number(proration.remainingDays || proration.totalCycleDays) || 365)
                     : 365;
-                const startDate = (proration?.isProratedUpgrade && proration?.startDate)
+                const startDate = ((proration?.isProratedUpgrade || isFyActive) && proration?.startDate)
                     ? proration.startDate
                     : now.toISOString();
-                const expiresAt = (proration?.isProratedUpgrade && proration?.keepsOriginalExpiry && proration?.newExpiryDate)
+                const expiresAt = (((proration?.isProratedUpgrade && proration?.keepsOriginalExpiry) || isFyActive) && proration?.newExpiryDate)
                     ? proration.newExpiryDate
                     : new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
                 const subEntry = {
@@ -982,6 +984,35 @@ const Subscription = () => {
                         </div>
                     </div>
                 )}
+
+                {/* Optional Financial Year Billing Cycle Opt-in */}
+                <label style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '10px',
+                    padding: '12px 16px',
+                    borderRadius: '14px',
+                    background: alignToFinancialYear ? '#ECFDF5' : '#FFFFFF',
+                    border: alignToFinancialYear ? '1.5px solid #10B981' : '1px solid #E2E8F0',
+                    cursor: 'pointer',
+                    marginBottom: '1.25rem',
+                    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
+                }}>
+                    <input
+                        type="checkbox"
+                        checked={alignToFinancialYear}
+                        onChange={(e) => setAlignToFinancialYear(e.target.checked)}
+                        style={{ marginTop: '3px', width: '17px', height: '17px', accentColor: '#059669', cursor: 'pointer' }}
+                    />
+                    <div style={{ fontSize: '0.82rem', lineHeight: 1.45, color: '#334155' }}>
+                        <div style={{ fontWeight: '800', color: '#064E3B' }}>
+                            Align Billing Cycle to Indian Financial Year (April 1 – March 31)
+                        </div>
+                        <div style={{ color: '#64748B', fontWeight: '500', marginTop: '2px' }}>
+                            Optional: Check this box if you want your subscription to include prorated days from today until the upcoming April 1 plus 1 full Financial Year (April 1 to next April 1). Leave unchecked for a normal 1-year subscription.
+                        </div>
+                    </div>
+                </label>
 
                 {/* Pricing Tiers Selection Grid */}
                 {activeCategory !== 'basic' && (

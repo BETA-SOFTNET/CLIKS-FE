@@ -51,10 +51,14 @@ export default function PrivacyPolicy() {
                 </section>
 
                 <section style={{ marginBottom: '1.5rem' }}>
-                    <h2 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0F172A', marginBottom: '0.5rem' }}>4. Third-Party Services &amp; Integrations</h2>
-                    <p style={{ fontSize: '0.92rem', lineHeight: 1.7, color: '#334155' }}>
+                    <h2 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0F172A', marginBottom: '0.5rem' }}>4. Third-Party Services, Payment Gateway &amp; Billing</h2>
+                    <p style={{ fontSize: '0.92rem', lineHeight: 1.7, color: '#334155', marginBottom: '0.5rem' }}>
                         Cliks Personal integrates with <strong>BNXMail / B2Auth</strong> (for Single Sign-On), <strong>Cashfree Payments</strong> (for subscription billing), and encrypted cloud storage. These services only receive the minimum information required to perform their functions.
                     </p>
+                    <ul style={{ paddingLeft: '1.25rem', fontSize: '0.92rem', lineHeight: 1.7, color: '#334155' }}>
+                        <li><strong>Payment Gateway Security:</strong> All subscription payments are processed securely through Cashfree Payments under PCI-DSS compliant standards. Cliks Personal does <strong>not</strong> store your full card numbers, CVV, UPI PINs, or banking passwords on our servers; we only record transaction reference IDs, payment status, and billing details.</li>
+                        <li><strong>Non-Refundable Payments:</strong> All subscription amounts processed through the payment gateway are final and <strong>strictly non-refundable</strong> once the transaction is completed.</li>
+                    </ul>
                 </section>
 
                 <section style={{ marginBottom: '1.5rem' }}>

@@ -98,16 +98,18 @@ function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
             </div>
             <div ref={strip} className="sub-pricing-grid individual-plans" role="region" aria-label="Individual plans" tabIndex={0}>
                 {individualPlans.map(plan => {
-                    const Icon = plan.icon;
                     const current = plan.name === selectedTier;
+                    const PERSONAL_RANK = { 'essential free': 1, 'free': 1, 'book plus': 2, 'standard': 2, 'fin-pro growth': 3, 'growth': 3, 'fin-pro elite': 4, 'elite': 4 };
+                    const pRank = PERSONAL_RANK[String(plan.name || '').trim().toLowerCase()] || 0;
+                    const curRank = PERSONAL_RANK[String(selectedTier || '').trim().toLowerCase()] || 0;
+                    const isDowngradeBlocked = !current && curRank > 0 && pRank > 0 && pRank < curRank;
                     return (
                         <article key={plan.name} aria-label={displayPlan(plan.name)} aria-current={current || undefined}
-                            className="plan-card individual-plan" style={{ '--plan-color': plan.color }}>
+                            className="plan-card individual-plan" style={{
+                                '--plan-color': plan.color,
+                                ...(isDowngradeBlocked ? { background: '#F1F5F9', borderColor: '#CBD5E1', filter: 'grayscale(100%)', opacity: 0.72, cursor: 'not-allowed' } : {})
+                            }}>
                             <span className="individual-badge">{plan.badge}</span>
-                            <div className="individual-symbols">
-                                <span><Icon size={20} aria-hidden="true" /></span>
-                                {plan.savings > 0 && <strong>Save {formatCurrency(plan.savings)}</strong>}
-                            </div>
                             <h4>{displayPlan(plan.name)}</h4>
                             <p>{plan.desc}</p>
                             {!plan.referenceMonthly && plan.monthly === 0 ? (
@@ -127,7 +129,7 @@ function IndividualPlans({ selectedTier, onUpgrade, disabled, processing }) {
                                         ? <s>{formatCurrency(plan.referenceMonthly)}/mo</s>
                                         : <b>Free Forever</b>}
                                     <div><strong>{formatCurrency(plan.monthly)}</strong> / mo</div>
-                                    <span>Billed annually at {formatCurrency(plan.priceAnnually)} / yr (+18% GST)</span>
+                                    <span>Billed annually at {formatCurrency(plan.priceAnnually)} / yr</span>
                                 </div>
                             )}
                             {current ? (
@@ -345,6 +347,7 @@ const Subscription = () => {
     const activeFinProPlan = initialFinProPlan;
     const [firmTeamMembers, setFirmTeamMembers] = useState(3);
     const [isProcessing, setIsProcessing] = useState(false);
+    const [alignToFinancialYear, setAlignToFinancialYear] = useState(false);
     const [showIcaiGuardModal, setShowIcaiGuardModal] = useState(false);
     const [pendingCheckout, setPendingCheckout] = useState(null);
     const processing = useRef(false);
@@ -379,7 +382,18 @@ const Subscription = () => {
                 : 0;
             const baseAmount = (tier.priceMonthly ?? tier.priceAnnually)
                 + extraTeamMembers * (tier.additionalMemberMonthlyPrice || 0);
-            const amount = Math.round(baseAmount * 1.18 * 100) / 100;
+
+            const targetCat = categoryKey === 'ca' || categoryKey === 'fin_pro' ? 'fin_pro' : 'business';
+            const prorationRes = await apiClient.post('/profile/subscription/preview-switch', {
+                category: targetCat,
+                newPlanName: tier.name,
+                newPlanPrice: baseAmount,
+                billingCycle: alignToFinancialYear ? 'fy_annual' : (tier.priceMonthly && !tier.priceAnnually ? 'monthly' : 'yearly')
+            }).catch(() => null);
+            const proration = prorationRes?.data?.data || prorationRes?.data || prorationRes || null;
+            const isFyActive = alignToFinancialYear && proration?.isFyAligned;
+            const effectiveBase = (proration?.isProratedUpgrade || isFyActive) ? Number(proration.payableExclGst) : baseAmount;
+            const amount = Math.round(effectiveBase * 1.18 * 100) / 100;
             const order = await apiClient.post('/payments/create-order', {
                 amount,
                 orderId: `SUB_${Date.now()}_${Math.floor(Math.random() * 999)}`,
@@ -407,12 +421,20 @@ const Subscription = () => {
                 await changePlan(tier.name, categoryKey);
             } else {
                 const now = new Date();
-                const durationDays = 365;
-                const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+                const durationDays = ((proration?.isProratedUpgrade && proration?.keepsOriginalExpiry) || (isFyActive && proration?.newExpiryDate))
+                    ? Math.max(1, Number(proration.remainingDays || proration.totalCycleDays) || 365)
+                    : 365;
+                const startDate = ((proration?.isProratedUpgrade || isFyActive) && proration?.startDate)
+                    ? proration.startDate
+                    : now.toISOString();
+                const expiresAt = (((proration?.isProratedUpgrade && proration?.keepsOriginalExpiry) || isFyActive) && proration?.newExpiryDate)
+                    ? proration.newExpiryDate
+                    : new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
                 const subEntry = {
                     active: true,
                     plan: tier.name,
-                    startDate: now.toISOString(),
+                    planBasePrice: baseAmount,
+                    startDate,
                     expiryDate: expiresAt,
                     valid_until: expiresAt,
                     expires_at: expiresAt,
@@ -965,10 +987,39 @@ const Subscription = () => {
                     </div>
                 )}
 
+                {/* Optional Financial Year Billing Cycle Opt-in */}
+                <label style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '10px',
+                    padding: '12px 16px',
+                    borderRadius: '14px',
+                    background: alignToFinancialYear ? '#ECFDF5' : '#FFFFFF',
+                    border: alignToFinancialYear ? '1.5px solid #10B981' : '1px solid #E2E8F0',
+                    cursor: 'pointer',
+                    marginBottom: '1.25rem',
+                    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
+                }}>
+                    <input
+                        type="checkbox"
+                        checked={alignToFinancialYear}
+                        onChange={(e) => setAlignToFinancialYear(e.target.checked)}
+                        style={{ marginTop: '3px', width: '17px', height: '17px', accentColor: '#059669', cursor: 'pointer' }}
+                    />
+                    <div style={{ fontSize: '0.82rem', lineHeight: 1.45, color: '#334155' }}>
+                        <div style={{ fontWeight: '800', color: '#064E3B' }}>
+                            Align Billing Cycle to Indian Financial Year (April 1 – March 31)
+                        </div>
+                        <div style={{ color: '#64748B', fontWeight: '500', marginTop: '2px' }}>
+                            Optional: Check this box if you want your subscription to include prorated days from today until the upcoming April 1 plus 1 full Financial Year (April 1 to next April 1). Leave unchecked for a normal 1-year subscription.
+                        </div>
+                    </div>
+                </label>
+
                 {/* Pricing Tiers Selection Grid */}
                 {activeCategory !== 'basic' && (
                     <h3 data-tour="subscription-plans-heading" style={{ fontSize: '1.359rem', fontWeight: '850', color: '#064E3B', marginBottom: '1.133rem' }}>
-                        Upgrade Workspace Tier
+                        Choose the Right Plan for Your Business
                     </h3>
                 )}
                 {activeCategory === 'basic' ? (
@@ -1002,18 +1053,25 @@ const Subscription = () => {
                         const billingPeriod = tier.priceMonthly ? 'month' : 'year';
                         const currentCategoryKey = activeCategory === 'betaclub' ? (betaSubCategory === 'investor' ? 'betaclub_investor' : 'betaclub_product') : activeCategory;
                         const isActive = tier.name === getActiveModulePlan(currentCategoryKey);
-                        const TierIcon = tier.icon;
+                        const PERSONAL_RANK = { 'essential free': 1, 'free': 1, 'book plus': 2, 'standard': 2, 'fin-pro growth': 3, 'growth': 3, 'fin-pro elite': 4, 'elite': 4 };
+                        const curActiveName = getActiveModulePlan(currentCategoryKey);
+                        const curRank = PERSONAL_RANK[String(curActiveName || '').trim().toLowerCase()] || 0;
+                        const tRank = PERSONAL_RANK[String(tier.name || '').trim().toLowerCase()] || 0;
+                        const isDowngradeBlocked = !isActive && curRank > 0 && tRank > 0 && tRank < curRank;
                         return (
                             <div
                                 key={idx}
                                 className="plan-card"
                                 style={{
-                                    background: 'white',
+                                    background: isDowngradeBlocked ? '#F1F5F9' : 'white',
                                     borderRadius: '16px',
-                                    border: isActive ? `3px solid #0f766e` : '1px solid #E2E8F0',
+                                    border: isDowngradeBlocked ? '1px solid #CBD5E1' : (isActive ? `3px solid #0f766e` : '1px solid #E2E8F0'),
                                     padding: activeCategory === 'ca' ? '1.359rem' : '1.586rem 1.812rem',
                                     position: 'relative',
                                     transform: isActive ? 'translateY(-6px)' : 'none',
+                                    filter: isDowngradeBlocked ? 'grayscale(100%)' : 'none',
+                                    opacity: isDowngradeBlocked ? 0.72 : 1,
+                                    cursor: isDowngradeBlocked ? 'not-allowed' : 'default',
                                     boxShadow: isActive ? `0 20px 25px -5px rgba(15, 118, 110, 0.2)` : 'none'
                                 }}
                             >
@@ -1022,9 +1080,6 @@ const Subscription = () => {
                                         {tier.badge}
                                     </span>
                                 )}
-                                <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: `${tier.color}15`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: tier.color, marginBottom: '0.906rem' }}>
-                                    <TierIcon size={24} />
-                                </div>
                                 <h4 style={{ fontSize: '1.223rem', fontWeight: '850', color: '#1E293B', marginBottom: '0.453rem' }}>
                                     {currentCategoryKey === 'basic' && tier.name === 'Basic Plan' ? 'Books' : tier.name}
                                 </h4>
@@ -1034,9 +1089,6 @@ const Subscription = () => {
                                     {originalPrice != null && (
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.453rem' }}>
                                             <span style={{ fontSize: '1.133rem', fontWeight: '700', color: '#94A3B8', textDecoration: 'line-through' }}>{formatCurrency(originalPrice)}</span>
-                                            <span style={{ fontSize: '0.725rem', fontWeight: '800', color: '#1B6B3A', background: '#DCF2E4', padding: '0.181rem 0.453rem', borderRadius: '6px' }}>
-                                                Save {formatCurrency(originalPrice - price)}
-                                            </span>
                                         </div>
                                     )}
                                     <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.227rem' }}>
@@ -1047,11 +1099,7 @@ const Subscription = () => {
                                         <span style={{ fontSize: '0.77rem', fontWeight: '600', color: '#64748B' }}>
                                             (Billed every month)
                                         </span>
-                                    ) : (
-                                        <span style={{ fontSize: '0.77rem', fontWeight: '600', color: '#64748B' }}>
-                                            (Equivalent to {formatCurrency(Math.round(price / 12))} per month)
-                                        </span>
-                                    )}
+                                    ) : null}
                                 </div>
 
                                 {tier.includedTeamMembers && (

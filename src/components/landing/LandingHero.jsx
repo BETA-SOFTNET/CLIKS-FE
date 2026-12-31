@@ -1,6 +1,8 @@
 import React, { useRef } from 'react';
 // eslint-disable-next-line no-unused-vars
 import { motion, useScroll, useTransform } from 'framer-motion';
+import { useRegion } from '../../context/RegionContext';
+import { getLandingCopy } from '../../i18n/landingTranslations';
 import {
     ArrowRight,
     Layers,
@@ -26,6 +28,8 @@ const HERO_HIGHLIGHTS = [
 
 const LandingHero = ({ onLogin, scrollToSection }) => {
     const heroRef = useRef(null);
+    const { isEurope, language, formatRegionalAmount } = useRegion();
+    const copy = getLandingCopy(language).hero;
     const { scrollYProgress } = useScroll({
         target: heroRef,
         offset: ['start start', 'end start']
@@ -74,20 +78,18 @@ const LandingHero = ({ onLogin, scrollToSection }) => {
                         className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-950 text-emerald-100 text-xs font-bold mb-6 shadow-md shadow-emerald-950/15"
                     >
                         <Sparkles size={13} className="text-amber-300" />
-                        India’s Unified Personal Finance &amp; Money Ecosystem
+                        {isEurope ? copy.badgeEU : copy.badgeIN}
                     </motion.div>
 
                     <h1 className="text-3xl sm:text-5xl lg:text-[3.55rem] font-black tracking-tight text-slate-900 leading-[1.1]">
-                        Your Money. Planned, Split, and{' '}
+                        {copy.titlePrefix}{' '}
                         <span className="bg-gradient-to-r from-emerald-800 via-emerald-600 to-teal-600 bg-clip-text text-transparent">
-                            Simplified.
+                            {copy.titleHighlight}
                         </span>
                     </h1>
 
                     <p className="mt-5 text-base sm:text-lg text-slate-600 leading-relaxed max-w-3xl mx-auto">
-                        Track daily income and expenses, segregate your salary into smart buckets, split group bills
-                        with friends, plan life milestones, and run instant financial projections — CLIKS brings your
-                        entire financial life together.
+                        {copy.subtitle}
                     </p>
 
                     {/* Highlight Chips */}
@@ -115,7 +117,7 @@ const LandingHero = ({ onLogin, scrollToSection }) => {
                             onClick={onLogin}
                             className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-gradient-to-r from-emerald-700 via-emerald-800 to-emerald-950 text-white text-sm font-bold shadow-lg shadow-emerald-900/25 hover:shadow-xl hover:shadow-emerald-900/35 transition-all"
                         >
-                            Get Started Free
+                            {copy.ctaPrimary}
                             <ArrowRight size={16} />
                         </motion.button>
                         <motion.button
@@ -125,7 +127,7 @@ const LandingHero = ({ onLogin, scrollToSection }) => {
                             onClick={() => scrollToSection('sec-products')}
                             className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-white border border-slate-200 text-slate-800 text-sm font-bold shadow-sm hover:border-emerald-300 hover:bg-emerald-50/40 transition-all"
                         >
-                            Explore All Features
+                            {copy.ctaSecondary}
                         </motion.button>
                     </div>
                 </motion.div>
@@ -195,11 +197,11 @@ const LandingHero = ({ onLogin, scrollToSection }) => {
                                 <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                                            Total Income
+                                            {copy.totalIncome}
                                         </span>
                                         <TrendingUp size={15} className="text-emerald-600" />
                                     </div>
-                                    <p className="mt-2 text-xl sm:text-2xl font-black text-slate-900">₹1,45,000</p>
+                                    <p className="mt-2 text-xl sm:text-2xl font-black text-slate-900">{formatRegionalAmount(145000)}</p>
                                     <p className="mt-1 text-[11px] font-semibold text-emerald-700">
                                         Salary + Freelance
                                     </p>
@@ -208,11 +210,11 @@ const LandingHero = ({ onLogin, scrollToSection }) => {
                                 <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                                            Total Expenses
+                                            {copy.totalExpenses}
                                         </span>
                                         <TrendingDown size={15} className="text-rose-500" />
                                     </div>
-                                    <p className="mt-2 text-xl sm:text-2xl font-black text-slate-900">₹68,420</p>
+                                    <p className="mt-2 text-xl sm:text-2xl font-black text-slate-900">{formatRegionalAmount(68420)}</p>
                                     <p className="mt-1 text-[11px] font-semibold text-slate-500">
                                         47.2% of monthly inflow
                                     </p>
@@ -221,11 +223,11 @@ const LandingHero = ({ onLogin, scrollToSection }) => {
                                 <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-800 to-emerald-950 text-white shadow-sm">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-200">
-                                            Net Savings
+                                            {copy.netSavings}
                                         </span>
                                         <BarChart3 size={15} className="text-emerald-300" />
                                     </div>
-                                    <p className="mt-2 text-xl sm:text-2xl font-black">₹76,580</p>
+                                    <p className="mt-2 text-xl sm:text-2xl font-black">{formatRegionalAmount(76580)}</p>
                                     <p className="mt-1 text-[11px] font-semibold text-emerald-300">
                                         52.8% Savings Rate
                                     </p>
@@ -234,11 +236,11 @@ const LandingHero = ({ onLogin, scrollToSection }) => {
                                 <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                                            Split &amp; People
+                                            {copy.splitPeople}
                                         </span>
                                         <Wallet size={15} className="text-blue-600" />
                                     </div>
-                                    <p className="mt-2 text-xl sm:text-2xl font-black text-slate-900">₹12,450</p>
+                                    <p className="mt-2 text-xl sm:text-2xl font-black text-slate-900">{formatRegionalAmount(12450)}</p>
                                     <p className="mt-1 text-[11px] font-semibold text-amber-700">
                                         Net to receive from 3 friends
                                     </p>

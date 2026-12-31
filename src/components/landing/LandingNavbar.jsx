@@ -9,6 +9,9 @@ import bnxlogo from '../../assets/bnx-remove.png';
 import clikslogo from '../../assets/cliks.png';
 import cliksbusinesslogo from '../../assets/cliks6.png';
 import { CLIKS_MODULES } from './landingData';
+import { useRegion } from '../../context/RegionContext';
+import { getLandingCopy } from '../../i18n/landingTranslations';
+import RegionLanguageSelector from './RegionLanguageSelector';
 
 const BETA_PUBLIC_APPS = [
     {
@@ -55,6 +58,8 @@ const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
     const navRef = useRef(null);
 
     const featuredModules = CLIKS_MODULES.filter((p) => FEATURED_MODULE_IDS.includes(p.id));
+    const { language } = useRegion();
+    const copy = getLandingCopy(language).nav;
 
     useEffect(() => {
         const handleClickOutside = (e) => {
@@ -73,13 +78,13 @@ const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
     };
 
     const betaLinks = [
-        { label: 'Experience', target: 'sec-why-cliks' },
-        { label: 'Support', target: 'sec-final-cta' }
+        { label: copy.experience, target: 'sec-why-cliks' },
+        { label: copy.support, target: 'sec-final-cta' }
     ];
 
     const cliksLinks = [
-        { label: 'Pricing', target: 'sec-pricing' },
-        { label: 'Contact Us', target: 'sec-final-cta' }
+        { label: copy.pricing, target: 'sec-pricing' },
+        { label: copy.contactUs, target: 'sec-final-cta' }
     ];
 
     return (
@@ -128,7 +133,7 @@ const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
                                     : 'text-slate-700 hover:text-blue-700 hover:bg-slate-50'
                             }`}
                         >
-                            Products
+                            {copy.products}
                             <ChevronDown
                                 size={14}
                                 className={`transition-transform duration-200 ${activeMenu === 'beta' ? 'rotate-180' : ''}`}
@@ -159,7 +164,7 @@ const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
                                 : 'text-slate-700 hover:text-emerald-800 hover:bg-emerald-50/70'
                         }`}
                     >
-                        Modules
+                        {copy.modules}
                         <ChevronDown
                             size={14}
                             className={`transition-transform duration-200 ${activeMenu === 'modules' ? 'rotate-180' : ''}`}
@@ -179,19 +184,21 @@ const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
 
                     <div className="h-5 w-px bg-slate-200 mx-1.5" />
 
+                    <RegionLanguageSelector />
+
                     <button
                         type="button"
                         onClick={onLogin}
                         className="px-3.5 py-2 rounded-lg text-[13px] font-bold text-slate-700 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
                     >
-                        Login
+                        {copy.login}
                     </button>
                     <button
                         type="button"
                         onClick={onLogin}
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-900 text-white text-[13px] font-bold shadow-md shadow-emerald-900/20 hover:shadow-lg hover:shadow-emerald-900/30 hover:-translate-y-0.5 transition-all"
                     >
-                        Start Free Trial
+                        {copy.startTrial}
                         <ArrowRight size={14} />
                     </button>
                 </div>

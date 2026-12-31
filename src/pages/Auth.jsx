@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context';
+import { syncRegionCookiesFromOAuthState } from '../lib/config';
 import { referralService } from '../services/referralService';
 import logoPng from '../assets/cliks.png';
 
@@ -122,8 +123,13 @@ const Auth = () => {
     // Read the code ONCE from the URL at mount time
     const urlParams = new URLSearchParams(window.location.search);
     const code = urlParams.get('code');
+    const oauthState = urlParams.get('state');
     const oauthError = urlParams.get('error');
     const isAddingAccount = sessionStorage.getItem('cliks_adding_account') === 'true';
+
+    if (oauthState) {
+        syncRegionCookiesFromOAuthState(oauthState);
+    }
 
     if (oauthError && isAddingAccount && localStorage.getItem('books_auth_token')) {
         sessionStorage.removeItem('cliks_adding_account');

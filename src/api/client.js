@@ -9,10 +9,9 @@
 // Configuration
 // ---------------------------------------------------------------------------
 
-import { config } from '../lib/config';
+import { config, getRegionalBaseUrl } from '../lib/config';
 
-const API_BASE_URL = config.api.baseUrl;
-console.info('[API Config] Calling API Base URL:', API_BASE_URL || '(same-origin)');
+console.info('[API Config] Initial API Base URL:', getRegionalBaseUrl() || '(same-origin)');
 
 const DEFAULT_HEADERS = {
     'Content-Type': 'application/json',
@@ -35,7 +34,7 @@ import { ApiError, normalizeError } from './errors';
  * Build the full URL for an API request.
  */
 export function buildUrl(endpoint, params = null) {
-    let baseUrl = API_BASE_URL;
+    let baseUrl = getRegionalBaseUrl();
     if (!baseUrl) {
         if (import.meta.env.DEV && typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
             baseUrl = 'http://localhost:3000/api/v1';

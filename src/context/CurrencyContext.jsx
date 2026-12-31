@@ -2,7 +2,7 @@ import { parseEntryAmount } from '../lib/bookEntry';
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState } from 'react';
 
-const CurrencyContext = createContext();
+export const CurrencyContext = createContext();
 
 export const CurrencyProvider = ({ children }) => {
     // Default to INR (₹)
@@ -37,7 +37,8 @@ export const CurrencyProvider = ({ children }) => {
     // Global helper function to format any numeric amount
     const formatCurrency = (amount) => {
         const num = parseEntryAmount(amount) ?? 0;
-        return `${num < 0 ? '-' : ''}${currency.symbol}${Math.abs(num).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+        const locale = currency.locale || (currency.code === 'INR' ? 'en-IN' : 'en-IE');
+        return `${num < 0 ? '-' : ''}${currency.symbol}${Math.abs(num).toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
     };
 
     // Default to India

@@ -5,8 +5,12 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Mail, ShieldCheck } from 'lucide-react';
 import logoPng from '../../assets/cliks.png';
 import { CLIKS_MODULES } from './landingData';
+import { useRegion } from '../../context/RegionContext';
+import { getLandingCopy } from '../../i18n/landingTranslations';
 
 const LandingFooter = ({ onLogin, scrollToSection }) => {
+    const { isEurope, language } = useRegion();
+    const copy = getLandingCopy(language).footer;
     return (
         <>
             {/* Final CTA */}
@@ -31,14 +35,13 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                         transition={{ duration: 0.5 }}
                     >
                         <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold uppercase tracking-wider mb-5">
-                            <ShieldCheck size={14} /> Personal Finance • One Platform
+                            <ShieldCheck size={14} /> {isEurope ? copy.ctaBadgeEU : copy.ctaBadgeIN}
                         </span>
                         <h2 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-                            Ready to Take Charge of Every Rupee?
+                            {copy.ctaTitle}
                         </h2>
                         <p className="mt-5 text-base sm:text-lg text-emerald-100/85 max-w-2xl mx-auto leading-relaxed">
-                            Bring your daily expenses, salary segregation, group splits, peer ledgers, financial
-                            planners, and calculators together with CLIKS.
+                            {copy.ctaSubtitle}
                         </p>
 
                         <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
@@ -49,7 +52,7 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                                 onClick={onLogin}
                                 className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-white text-emerald-950 text-sm font-black shadow-xl shadow-black/25 hover:bg-emerald-50 transition-all"
                             >
-                                Get Started Free
+                                {copy.ctaPrimary}
                                 <ArrowRight size={16} />
                             </motion.button>
                             <motion.a
@@ -58,7 +61,7 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                                 className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-white/10 border border-white/25 text-white text-sm font-bold hover:bg-white/15 transition-all"
                             >
                                 <Mail size={16} />
-                                Contact Support
+                                {copy.ctaSecondary}
                             </motion.a>
                         </div>
                     </motion.div>
@@ -211,7 +214,7 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                     <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
                         <span>© {new Date().getFullYear()} CLIKS. All rights reserved.</span>
                         <span>
-                            Built for Indian Households &amp; Individuals • Powered by{' '}
+                            {isEurope ? copy.builtForEU : copy.builtForIN} • Powered by{' '}
                             <a
                                 href="https://beta-softnet.com"
                                 target="_blank"

@@ -22,6 +22,7 @@ if (typeof window !== 'undefined') {
   }, true);
 }
 import { CurrencyProvider } from './context/CurrencyContext'
+import { RegionProvider } from './context/RegionContext'
 import { LanguageProvider } from './context/LanguageContext'
 import './styles/tokens.css'
 import './index.css'
@@ -43,9 +44,11 @@ createRoot(document.getElementById('root')).render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <CurrencyProvider>
-          <LanguageProvider>
-            <App />
-          </LanguageProvider>
+          <RegionProvider>
+            <LanguageProvider>
+              <App />
+            </LanguageProvider>
+          </RegionProvider>
         </CurrencyProvider>
       </AuthProvider>
     </QueryClientProvider>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context';
+import { useRegion } from '../context/RegionContext';
 import LandingNavbar from '../components/landing/LandingNavbar';
 import LandingHero from '../components/landing/LandingHero';
 import ProductCardsSection from '../components/landing/ProductCardsSection';
@@ -10,6 +11,7 @@ import LandingFooter from '../components/landing/LandingFooter';
 const Landing = () => {
     const navigate = useNavigate();
     const { isAuthenticated } = useAuth();
+    const { buildOAuthState } = useRegion();
     const [scrolled, setScrolled] = useState(false);
 
     useEffect(() => {
@@ -47,7 +49,7 @@ const Landing = () => {
         const CLIENT_ID = 'cliks-app';
         const redirectUri = encodeURIComponent(window.location.origin + '/auth');
         const BNX_AUTH_URL = 'https://www.b2auth.com';
-        const state = 'cliks-auth-state';
+        const state = encodeURIComponent(buildOAuthState('cliks-auth-state'));
         window.location.href = `${BNX_AUTH_URL}/?client_id=${CLIENT_ID}&redirect_uri=${redirectUri}&state=${state}`;
     };
 

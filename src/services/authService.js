@@ -1,4 +1,5 @@
 import { apiClient } from '../api/client';
+import { getRegionPreferencesFromCookies } from '../lib/config';
 import { profileService } from './profileService';
 
 /**
@@ -11,11 +12,16 @@ export const authService = {
      * SSO Login using BNX Token
      */
     ssoLogin: async (bnxToken, code = null) => {
+        const { region, country, currency, language } = getRegionPreferencesFromCookies();
         return apiClient.post('/auth/sso', {
             bnxToken,
             code,
             clientId: 'cliks-app',
             appType: 'PERSONAL',
+            region,
+            country,
+            currency,
+            language
         });
     },
 

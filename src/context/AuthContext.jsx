@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { authService } from '../services/authService';
 import { AuthContext } from './auth-context';
+import { syncRegionCookiesFromAccount } from '../lib/config';
 import { accountAccessToken, mergeAccountProfiles, normalizeAccountProfile, unwrapAccountResponse } from '../lib/accountProfile';
 import {
     MULTI_ACCOUNTS_KEY,
@@ -409,13 +410,30 @@ export const AuthProvider = ({ children }) => {
     }, [startSession]);
 
     const ssoLogin = useCallback(async (bnxToken, code = null) => {
-        const response = await authService.ssoLogin(bnxToken, code);
-        const data = unwrapAccountResponse(response);
+        let response = await authService.ssoLogin(bnxToken, code);
+        let data = unwrapAccountResponse(response);
+        if (data?.redirectRegion) {
+            syncRegionCookiesFromAccount({
+                region: data.redirectRegion,
+                country: data.home_country,
+                language: data.home_language
+            });
+            response = await authService.ssoLogin(bnxToken, code);
+            data = unwrapAccountResponse(response);
+        }
         const accessToken = accountAccessToken(data) || accountAccessToken(response);
         if (!accessToken) {
             throw new Error('Authentication failed: Backend did not return an access token.');
         }
-        let sessionUser = normalizeAccountProfile({ user: data?.user ?? response?.user, profile: data?.profile ?? response?.profile });
+        const rawUser = data?.user ?? response?.user;
+        if (rawUser?.home_region || rawUser?.home_country || rawUser?.home_language) {
+            syncRegionCookiesFromAccount({
+                region: rawUser.home_region,
+                country: rawUser.home_country,
+                language: rawUser.home_language
+            });
+        }
+        let sessionUser = normalizeAccountProfile({ user: rawUser, profile: data?.profile ?? response?.profile });
 
         if (!sessionUser && bnxToken) {
             sessionUser = normalizeAccountProfile(safeDecodeJwt(bnxToken));

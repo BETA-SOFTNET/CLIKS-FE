@@ -9,9 +9,9 @@
 // Configuration
 // ---------------------------------------------------------------------------
 
-import { config, getRegionalBaseUrl } from '../lib/config';
+import { config, getRegionalBaseUrl, getActiveRegionFromCookie } from '../lib/config';
 
-console.info('[API Config] Initial API Base URL:', getRegionalBaseUrl() || '(same-origin)');
+let lastLoggedApiBase = null;
 
 const DEFAULT_HEADERS = {
     'Content-Type': 'application/json',
@@ -52,6 +52,15 @@ export function buildUrl(endpoint, params = null) {
     
     // Final slash for URL constructor
     baseUrl = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+
+    if (lastLoggedApiBase !== baseUrl && typeof console !== 'undefined') {
+        lastLoggedApiBase = baseUrl;
+        const activeRegion = getActiveRegionFromCookie();
+        const source = config.api.regionMap[activeRegion]
+            ? `VITE_REGION_API_MAP (${activeRegion})`
+            : 'VITE_API_BASE_URL';
+        console.info(`[API Config] Active API Base URL: ${baseUrl.replace(/\/+$/, '')} | Source: ${source}`);
+    }
 
     // Remove leading slash from endpoint if present. 
     // If endpoint has a leading slash, new URL(endpoint, baseUrl) resets to the root of the domain.

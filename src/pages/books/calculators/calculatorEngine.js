@@ -859,6 +859,30 @@ export function runCalculator(id, inputs = {}, { empty = false } = {}) {
             };
         }
 
+        case 'eu-vat': {
+            const amount = f('amount', 1000);
+            const vatRate = f('rate', 19);
+            const mode = inputs.mode === 'inclusive' ? 'inclusive' : 'exclusive';
+            let netAmount = amount;
+            let vatAmt = 0;
+            let grossAmount = amount;
+            if (mode === 'exclusive') {
+                vatAmt = (amount * vatRate) / 100;
+                grossAmount = amount + vatAmt;
+            } else {
+                netAmount = amount / (1 + vatRate / 100);
+                vatAmt = amount - netAmount;
+            }
+            return {
+                summaryMetrics: [
+                    { label: 'Gross Amount (Incl. VAT)', value: grossAmount, format: 'currency', primary: true },
+                    { label: 'Net Amount (Excl. VAT)', value: netAmount, format: 'currency' },
+                    { label: `VAT (${vatRate}%)`, value: vatAmt, format: 'currency' },
+                ],
+                assumptions: `Mode: ${mode === 'inclusive' ? 'VAT Inclusive (Gross → Net)' : 'VAT Exclusive (Net → Gross)'} at ${vatRate}% VAT.`,
+            };
+        }
+
         case 'hra': {
             const basic = f('basicSalary', 600000);
             const hraReceived = f('hraReceived', 240000);

@@ -32,6 +32,7 @@ import '../App.css';
 import './subscription-responsive.css';
 import { formatCurrency } from '../lib/formatCurrency';
 import { useAuth } from '../context';
+import { useRegion } from '../context/RegionContext';
 
 import { individualPlans, individualMatrixCategories, matchIndividualPlan } from '../config/individualSubscription';
 import { resolveSubscriptionWorkspace } from '../lib/workspaceContext';
@@ -311,7 +312,8 @@ const SHOW_SUBSCRIPTION_CATEGORY_TABS = false;
 const Subscription = () => {
     const navigate = useNavigate();
     const { user, changePlan } = useAuth();
-    const currency = { code: 'INR' };
+    const { isEU, currency: regionCurrency } = useRegion();
+    const currency = isEU ? regionCurrency : { code: 'INR' };
     const { data: profileRes, refetch, isLoading } = useQuery({
         queryKey: ['profile', user?.id ?? user?.email],
         queryFn: () => profileService.getProfile(),
@@ -394,6 +396,20 @@ const Subscription = () => {
             const isFyActive = alignToFinancialYear && proration?.isFyAligned;
             const effectiveBase = (proration?.isProratedUpgrade || isFyActive) ? Number(proration.payableExclGst) : baseAmount;
             const amount = Math.round(effectiveBase * 1.18 * 100) / 100;
+            if (isEU) {
+                const stripeRes = await apiClient.post('/payments/create-stripe-session', {
+                    amount,
+                    currency: (currency?.code || 'EUR').toLowerCase(),
+                    planName: tier.name,
+                    successUrl: `${window.location.origin}/subscription?provider=stripe&session_id={CHECKOUT_SESSION_ID}`,
+                    cancelUrl: `${window.location.origin}/subscription?cancelled=true`,
+                    customerEmail: user?.email
+                });
+                const checkoutUrl = stripeRes?.data?.checkoutUrl || stripeRes?.checkoutUrl;
+                if (!checkoutUrl) throw new Error('Stripe checkout URL unavailable.');
+                window.location.href = checkoutUrl;
+                return;
+            }
             const order = await apiClient.post('/payments/create-order', {
                 amount,
                 orderId: `SUB_${Date.now()}_${Math.floor(Math.random() * 999)}`,

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context';
 import { useRegion } from '../context/RegionContext';
 import LandingNavbar from '../components/landing/LandingNavbar';
@@ -10,15 +10,25 @@ import LandingFooter from '../components/landing/LandingFooter';
 
 const Landing = () => {
     const navigate = useNavigate();
+    const location = useLocation();
     const { isAuthenticated } = useAuth();
-    const { buildOAuthState } = useRegion();
+    const { buildOAuthState, regionSlug, geoResolved, syncDisplayCountryFromSlug } = useRegion();
     const [scrolled, setScrolled] = useState(false);
 
     useEffect(() => {
         if (isAuthenticated) {
             navigate('/books/dashboard', { replace: true });
+            return;
         }
-    }, [isAuthenticated, navigate]);
+        const urlParams = new URLSearchParams(location.search);
+        if (!urlParams.get('code') && geoResolved) {
+            if (location.pathname === '/' && regionSlug) {
+                navigate(`/${regionSlug}${location.search}`, { replace: true });
+            } else if (location.pathname !== '/') {
+                syncDisplayCountryFromSlug(location.pathname);
+            }
+        }
+    }, [isAuthenticated, navigate, location.pathname, location.search, geoResolved, regionSlug, syncDisplayCountryFromSlug]);
 
     useEffect(() => {
         const handleScroll = () => setScrolled(window.scrollY > 36);

@@ -114,6 +114,14 @@ function AuthenticatedApp() {
                 <Routes location={contentLocation}>
                 {/* Root Redirect */}
                 <Route path="/" element={<Navigate to="/books/dashboard" replace />} />
+                <Route path="/in" element={<Navigate to="/books/dashboard" replace />} />
+                <Route path="/eu" element={<Navigate to="/books/dashboard" replace />} />
+                <Route path="/uk" element={<Navigate to="/books/dashboard" replace />} />
+                <Route path="/de" element={<Navigate to="/books/dashboard" replace />} />
+                <Route path="/fr" element={<Navigate to="/books/dashboard" replace />} />
+                <Route path="/nl" element={<Navigate to="/books/dashboard" replace />} />
+                <Route path="/es" element={<Navigate to="/books/dashboard" replace />} />
+                <Route path="/it" element={<Navigate to="/books/dashboard" replace />} />
                 <Route path="/payments" element={<Navigate to="/payments/people" replace />} />
                 <Route path="/social" element={<Navigate to="/social/meetup" replace />} />
                 
@@ -231,6 +239,14 @@ function AppContent() {
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<Landing />} />
+        <Route path="/in" element={<Landing />} />
+        <Route path="/eu" element={<Landing />} />
+        <Route path="/uk" element={<Landing />} />
+        <Route path="/de" element={<Landing />} />
+        <Route path="/fr" element={<Landing />} />
+        <Route path="/nl" element={<Landing />} />
+        <Route path="/es" element={<Landing />} />
+        <Route path="/it" element={<Landing />} />
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
         <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
         <Route path="/terms" element={<TermsAndConditions />} />

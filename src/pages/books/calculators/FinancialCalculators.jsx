@@ -3,8 +3,10 @@ import { Calculator, Search, ArrowRight } from 'lucide-react';
 import { useHorizontalTabScroll } from '../../../hooks/useHorizontalTabScroll';
 import { CALCULATOR_CATEGORIES, ALL_CALCULATORS } from './calculatorsCatalog';
 import CalculatorModal from './CalculatorModal';
+import { useRegion } from '../../../context/RegionContext';
 
 const FinancialCalculators = () => {
+    const { isEU } = useRegion();
     const [activeCategory, setActiveCategory] = useState('all');
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedCalculator, setSelectedCalculator] = useState(null);
@@ -13,6 +15,8 @@ const FinancialCalculators = () => {
     const visibleCalculators = useMemo(() => {
         const q = searchTerm.trim().toLowerCase();
         return ALL_CALCULATORS.filter((calc) => {
+            if (isEU && calc.isIndiaStatutory) return false;
+            if (!isEU && calc.isEuOnly) return false;
             const matchesCategory = activeCategory === 'all' || calc.category === activeCategory;
             const matchesSearch =
                 !q ||
@@ -21,7 +25,7 @@ const FinancialCalculators = () => {
                 (calc.keywords || []).some((keyword) => keyword.toLowerCase().includes(q));
             return matchesCategory && matchesSearch;
         });
-    }, [activeCategory, searchTerm]);
+    }, [activeCategory, searchTerm, isEU]);
 
     return (
         <div className="cliks-page" style={{ paddingBottom: '4rem' }}>

@@ -331,6 +331,32 @@ export const ALL_CALCULATORS = [
         fields: [numField('amount', 'Amount', 10000), selectField('rate', 'GST Slab (%)', '18', [{ value: '5', label: '5%' }, { value: '12', label: '12%' }, { value: '18', label: '18%' }, { value: '28', label: '28%' }]), selectField('mode', 'Calculation Mode', 'exclusive', [{ value: 'exclusive', label: 'Add GST (Exclusive)' }, { value: 'inclusive', label: 'Remove GST (Inclusive)' }])],
     },
     {
+        id: 'eu-vat',
+        name: 'EU VAT Calculator',
+        category: 'tax_salary',
+        icon: Receipt,
+        description: 'Calculate VAT-inclusive and VAT-exclusive amounts for European & UK VAT rates.',
+        isEuOnly: true,
+        fields: [
+            numField('amount', 'Amount', 1000),
+            selectField('rate', 'VAT Rate (%)', '19', [
+                { value: '5', label: '5% (Reduced)' },
+                { value: '7', label: '7% (DE Reduced)' },
+                { value: '9', label: '9% (NL / IE Reduced)' },
+                { value: '13.5', label: '13.5% (IE Reduced)' },
+                { value: '19', label: '19% (DE Standard)' },
+                { value: '20', label: '20% (FR / UK Standard)' },
+                { value: '21', label: '21% (ES / NL Standard)' },
+                { value: '22', label: '22% (IT Standard)' },
+                { value: '23', label: '23% (IE Standard)' }
+            ]),
+            selectField('mode', 'Calculation Mode', 'exclusive', [
+                { value: 'exclusive', label: 'Add VAT (Net → Gross)' },
+                { value: 'inclusive', label: 'Remove VAT (Gross → Net)' }
+            ])
+        ],
+    },
+    {
         id: 'hra',
         name: 'HRA Calculator',
         category: 'tax_salary',
